@@ -26,7 +26,7 @@ def check(page, url, width):
             page.click("#menuBtn")
             assert get("#menuBtn").get_attribute("aria-expanded") == "true"
         page.click(f'nav [data-page="{target}"]')
-        assert get("#" + target).is_visible()
+        get("#" + target).wait_for()
         assert get("#menuBtn").get_attribute("aria-expanded") == "false"
         fits()
 
@@ -97,6 +97,7 @@ def check(page, url, width):
         page.select_option("#quickClass", "3B")
         preview = get("#previewLessons span").all_text_contents()
         page.click("#openPreview")
+        get("#schedule").wait_for()
         assert get("#classSelect").input_value() == "3B"
         assert get("#daySelect").input_value() == "0"
         assert get(".lesson-card:not(.break-card) .lesson-subject").all_text_contents() == preview
