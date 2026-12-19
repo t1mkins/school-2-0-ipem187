@@ -18,12 +18,19 @@ def check(browser, origin, width):
     posts = []
     drafts = []
     admin = False
+    verified = []
+    token = 'mock-invitation-' + 'a'*32
+    link = 'https://'+'x'*20+'.supabase.co/auth/v1/verify?token='+token+'&type=invite&redirect_to=https%3A%2F%2Fexample.org'
+
     def respond(url, method, data):
         path = urlparse(url).path
         response = []
         if path.endswith('/publications'):
             response = posts if 'archived_at=is.null' not in url else [x for x in posts if not x['archived_at']]
         elif path.endswith('/token') or path.endswith('/verify'):
+            if path.endswith('/verify'):
+                assert method=='POST'
+                verified.append(data)
             response = {'access_token':'mock','refresh_token':'mock','expires_in':3600,
                         'token_type':'bearer','user':{'id':'staff','email':'invite@example.org'}}
         elif path.endswith('/auth/v1/user'):
@@ -70,10 +77,21 @@ def check(browser, origin, width):
     page.goto(origin+'index.html#news')
     expect(get('#news .feed')).to_contain_text('Todavía')
     get('#news .open-staff').click()
-    get('#staff').get_by_text('Tengo un código').click()
+    get('#staff').get_by_text('Tengo una invitación').click()
     page.fill('[name=email]','invite@example.org')
-    page.fill('[name=secret]','00000000')
+    for invalid in [link.replace('x'*20,'z'*20),link.replace('type=invite','type=recovery'),
+                    link+'&token=other',link.replace('verify','unexpected'),'not a link']:
+        page.fill('[name=secret]',invalid)
+        page.click('#staff [type=submit]')
+        expect(get('#staff .feedback')).to_contain_text('Copiá el enlace')
+        assert not verified
+        assert get('[name=secret]').input_value()==''
+    page.fill('[name=secret]',link)
     page.click('#staff [type=submit]')
+    expect(get('[name=password]')).to_be_visible()
+    assert verified[0]['type']=='invite' and verified[0]['token_hash']==token
+    assert 'email' not in verified[0] and 'redirect_to' not in verified[0]
+    assert token not in page.url and token not in page.content()
     page.fill('[name=password]','Example local test')
     page.fill('[name=repeat]','Example local test')
     page.click('#staff [type=submit]')
@@ -95,6 +113,21 @@ def check(browser, origin, width):
     expect(get('#news .feed')).to_contain_text('Test title')
     admin=True
     get('#news .open-staff').click()
+    get('#staff').get_by_text('I have an invitation').click()
+    page.fill('[name=email]','different@example.org')
+    page.fill('[name=secret]',link)
+    page.click('#staff [type=submit]')
+    expect(get('#staff .feedback')).to_contain_text('does not match')
+    assert not get('[name=password]').count()
+    get('#staff').get_by_text('I have a code').click()
+    page.fill('[name=email]','invite@example.org')
+    page.fill('[name=secret]','00000000')
+    page.click('#staff [type=submit]')
+    expect(get('[name=password]')).to_be_visible()
+    assert verified[-1]['token']=='00000000' and verified[-1]['email']=='invite@example.org'
+    page.click('#staff .exit')
+    page.wait_for_function("!document.querySelector('#staff[open]') && !!document.querySelector('#staff [name=secret]')")
+    get('#news .open-staff').click()
     page.fill('[name=email]','admin@example.org')
     page.fill('[name=secret]','Admin local test')
     page.click('#staff [type=submit]')
@@ -104,7 +137,7 @@ def check(browser, origin, width):
     expect(get('#news .feed')).to_contain_text('Test title')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("#staff").scrollWidth<=document.querySelector("#staff").clientWidth')
     assert not errors, errors
-    print('PASS',width,'setup, invite code, password, draft, publish, text, admin archive/restore')
+    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, admin archive/restore')
     page.close()
 
 with TemporaryDirectory() as temp, sync_playwright() as pw:

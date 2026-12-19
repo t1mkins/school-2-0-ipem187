@@ -1,6 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 
-const supabase = createClient('IPEM_PROJECT_URL','IPEM_PUBLIC_KEY',{
+const projectUrl = 'IPEM_PROJECT_URL';
+const supabase = createClient(projectUrl,'IPEM_PUBLIC_KEY',{
   auth:{persistSession:false, detectSessionInUrl:false, autoRefreshToken:true}
 });
 const dialog = document.querySelector('#staff');
@@ -163,28 +164,69 @@ async function checkRole() {
   renderFeed();
   await dashboard();
 }
-function signIn(useCode=false) {
+// Accept the standard Supabase invitation without navigating to its redirect.
+// Never fetch the pasted URL, log it, or forward its other query parameters.
+function inviteParams(value) {
+  let url;
+  try { url=new URL(value); } catch { return null; }
+  const tokens=url.searchParams.getAll('token');
+  const types=url.searchParams.getAll('type');
+  if (url.origin!==projectUrl || url.username || url.password || url.hash ||
+      url.pathname!=='/auth/v1/verify' || types.length!==1 || types[0]!=='invite' ||
+      tokens.length!==1 || !/^[a-zA-Z0-9_-]{16,256}$/.test(tokens[0])) return null;
+  return {type:'invite',token_hash:tokens[0]};
+}
+
+function signIn(mode='password') {
+  const link=mode==='link';
+  const code=mode==='code';
   const form=element('form');
   const email=field(form,'email',tr('Correo electrónico','Email'),'email');
   email.autocomplete='email';
-  const secret = field(form,'secret',useCode ? tr('Código de invitación','Invitation code') : tr('Contraseña','Password'),
-    useCode?'text':'password');
-  secret.autocomplete=useCode?'one-time-code':'current-password';
-  if (useCode) secret.inputMode='numeric';
-  submit(form,useCode ? tr('Verificar código','Verify code') : tr('Ingresar','Sign in'), async()=>{
-    if (useCode) {
-      const data=await result(supabase.auth.verifyOtp({type:'invite',email:email.value.trim(),token:secret.value.trim()}));
-      if (!data.session || !data.user?.email) throw new Error('Missing session');
+  const label=link ? tr('Enlace de invitación','Invitation link')
+    : code ? tr('Código de invitación','Invitation code') : tr('Contraseña','Password');
+  const secret=field(form,'secret',label,code?'text':'password');
+  secret.autocomplete=link?'off':code?'one-time-code':'current-password';
+  if (code) secret.inputMode='numeric';
+  const inviteButton=button(tr('Tengo una invitación','I have an invitation'),()=>signIn('link'));
+  const codeButton=button(tr('Tengo un código','I have a code'),()=>signIn('code'));
+  const loginButton=button(access(),()=>signIn());
+  const actions=link ? [codeButton,loginButton] : code ? [inviteButton,loginButton] : [inviteButton,codeButton];
+  const caption=link ? tr('Verificar enlace','Verify link') : code ? tr('Verificar código','Verify code') : tr('Ingresar','Sign in');
+  submit(form,caption,async()=>{
+    const address=email.value.trim();
+    if (link || code) {
+      const params=link ? inviteParams(secret.value.trim()) : {type:'invite',email:address,token:secret.value.trim()};
+      secret.value='';
+      if (!params) {
+        feedback.textContent=tr('Copiá el enlace original de invitación de este proyecto de Supabase.',
+          'Copy the original invitation link for this Supabase project.');
+        return;
+      }
+      const {data,error}=await supabase.auth.verifyOtp(params);
+      if (error || !data?.session || !data.user?.email) {
+        feedback.textContent=tr('No se pudo verificar la invitación. Revisá la conexión y si la invitación sigue vigente.',
+          'Could not verify the invitation. Check your connection and whether the invitation is still valid.');
+        return;
+      }
+      if (data.user.email.toLowerCase()!==address.toLowerCase()) {
+        await endSession();
+        feedback.textContent=tr('El correo no coincide. Solicitalo de nuevo a la administración.',
+          'The email does not match. Ask your administrator for a new invitation.');
+        return;
+      }
       invitation=true;
       choosePassword(data.user.email);
     } else {
-      await result(supabase.auth.signInWithPassword({email:email.value.trim(),password:secret.value}));
+      await result(supabase.auth.signInWithPassword({email:address,password:secret.value}));
       await checkRole();
     }
-  },button(useCode ? access() : tr('Tengo un código','I have a code'),()=>signIn(!useCode)));
-  screen(useCode ? tr('Aceptar invitación','Accept invitation') : access(),
-    element('p',useCode ? tr('Usá el código que recibiste por correo.','Use the code in your invitation email.')
-      : tr('Solo para personal invitado.','For invited staff only.')),form);
+  },...actions);
+  const hint=link ? tr('En tu correo, mantené presionado “Accept invitation” y copiá el enlace sin abrirlo. Pegalo acá. No lo compartas.',
+    'In your email, press and hold “Accept invitation” and copy the link without opening it. Paste it here. Keep it private.')
+    : code ? tr('Usá el código que recibiste por correo.','Use the code in your invitation email.')
+    : tr('Solo para personal invitado.','For invited staff only.');
+  screen(link||code ? tr('Aceptar invitación','Accept invitation') : access(),element('p',hint),form);
 }
 function choosePassword(email) {
   const form=element('form');
