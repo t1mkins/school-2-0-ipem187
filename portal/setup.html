@@ -11,10 +11,13 @@ main:after{content:"";background:#ffce36;position:absolute;top:0;right:32px;widt
 h1,strong,label{color:#781333}h1{font:600 32px/1.16 Georgia,serif;margin:20px 0 12px}
 label{font-weight:600;display:block;margin-top:20px}input,button{display:block;width:100%;font:inherit;border-radius:8px;padding:12px;margin-top:6px;border:1px solid #ac8262}
 button{margin-top:24px;background:#781333;color:#fffdf5;border:0;font-weight:600;cursor:pointer}
-small{display:block;color:#604a3d;margin-block:6px}#result{font-weight:600;color:#781333}body{padding:0 16px 24px}
+input[type=file]{font-size:14px;border:1px dashed #781333;background:#fff4c6}small{display:block;color:#604a3d;margin-block:6px}#result{font-weight:600;color:#781333}body{padding:0 16px 24px}
 </style></head><body><main>
 <strong>IPEM 187 · School 2.0</strong><h1>Подключение тестового портала</h1>
-<p>Укажи публичные данные проекта Supabase. Этот файл соберёт <b>index.html</b> на твоём устройстве. Оба значения будут видны в нём.</p>
+<p>Для обновления выбери свой предыдущий <b>index.html</b> с работающим входом. Установщик прочитает на устройстве только два публичных параметра подключения. Их также можно ввести вручную.</p>
+<label for="previous">Предыдущий index.html</label>
+<input id="previous" type="file" accept=".html,.htm,text/html">
+<small role="status" id="importNote">Выбирай только свой файл. Проверь адрес проекта перед скачиванием.</small>
 <form autocomplete="off">
 <label for="url">Project URL</label><input type="url" required id="url" placeholder="https://….supabase.co" spellcheck="false">
 <small>Скопируй из окна Connect в своём проекте.</small>
@@ -26,6 +29,26 @@ small{display:block;color:#604a3d;margin-block:6px}#result{font-weight:600;color
 <small>Сборка не запускает SQL, не отправляет письма и не публикует сайт. Для новостей и входа в готовом портале нужен интернет.</small>
 </main><script>
 const template = 'PORTAL_BASE64';
+document.querySelector('#previous').onchange=async event=>{
+  const file=event.target.files[0];
+  if(!file) return;
+  const note=document.querySelector('#importNote');
+  document.querySelector('#url').value='';
+  document.querySelector('#key').value='';
+  try {
+    if(file.size>4000000) throw new Error();
+    // Read text only. Never render, parse as HTML or run the selected file.
+    const text=await file.text();
+    const urls=new Set(text.match(/https:\/\/[a-z0-9]{20}\.supabase\.co(?=["'])/g));
+    const keys=new Set(text.match(/sb_publishable_[A-Za-z0-9_-]{16,200}(?=["'])/g));
+    if (urls.size!==1 || keys.size!==1 || !text.includes('my_staff_role')) throw new Error();
+    document.querySelector('#url').value=[...urls][0];
+    document.querySelector('#key').value=[...keys][0];
+    note.textContent='Настройки прочитаны. Сверь адрес проекта и нажми «Скачать index.html».';
+  } catch {
+    note.textContent='Не удалось прочитать настройки. Выбери подключённую версию или заполни поля вручную.';
+  }
+};
 document.querySelector('form').onsubmit = e => {
   e.preventDefault();
   const url = document.querySelector('#url').value.trim().replace(/\/$/,'');

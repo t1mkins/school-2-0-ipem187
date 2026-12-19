@@ -114,6 +114,46 @@ async function check() {
   assert.deepEqual(await rows(),[]);
   await login(0);
   assert.equal((await feed()).length,3);
+  // Re-applying the incremental patch to a populated project must be harmless.
+  await db.exec('reset role');
+  const patch = readFileSync(join(__dirname,'../supabase/migrations/20261218000300_delete_news.sql'),'utf8');
+  await db.exec(patch);
+  const remove = (id, version) => `select public.delete_news('${id}',${version})`;
+  const removeDraft = id => `select public.delete_news_draft('${id}','${JSON.stringify(content)}')`;
+  for (const n of [0,1,3,5,6]) {
+    await login(n);
+    await denied(remove(news,4));
+    await denied(removeDraft(last));
+    await denied('delete from public.submissions');
+  }
+  await login(2);
+  await denied('delete from public.publications');
+  await denied('delete from public.submissions');
+  assert.equal((await feed()).length,3);
+  const [{id: timetable}] = await query("select id from public.publications where kind='schedule'");
+  await assert.rejects(query(remove(timetable,1)),/missing or changed/);
+  const timetableDraft = await create(schedule);
+  await assert.rejects(query(removeDraft(timetableDraft)),/missing or changed/);
+  await assert.rejects(query(removeDraft(draft)),/missing or changed/); // previously published
+  await assert.rejects(query(remove(news,3)),/missing or changed/);
+  await assert.rejects(query(remove(news,4)),{code:'23503'}); // drafts still linked
+  assert.equal((await query("select id from public.submissions where publication_id=$1",[news])).length,4);
+  await assert.rejects(query(removeDraft(stale)),/missing or changed/); // wrong contents
+  for (const id of [stale, oldEdit]) {
+    await query('select public.delete_news_draft(id, content) from public.submissions where id=$1',[id]);
+  }
+  await query(removeDraft(last));
+  await assert.rejects(query(removeDraft(last)),/missing or changed/);
+  await query(remove(news,4));
+  await assert.rejects(query(remove(news,4)),/missing or changed/);
+  assert.deepEqual(await query('select id from public.submissions where publication_id=$1',[news]),[]);
+  const [{id: other}] = await query("select id from public.publications where kind='news'");
+  await query(`select public.set_news_archived('${other}',1,true)`);
+  await query(remove(other,2));
+  assert.deepEqual((await feed()).map(r=>r.id),[timetable]);
+  assert.deepEqual(await query("select id from public.submissions where kind='news'"),[]);
+  assert.equal((await rows()).length,2);
+  console.log('PASS admin deletion, unpublished revisions, stale records, archive history and schedule isolation');
   await db.close();
   console.log('PASS invitation-only roles, drafts, direct news, bilingual fields, admin edits, archive, schedules and revocation');
 }

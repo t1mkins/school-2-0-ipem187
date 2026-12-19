@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
+from os import getenv
 from threading import Thread
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -19,6 +20,12 @@ def check(browser, origin, width):
     drafts = []
     admin = False
     verified = []
+    removed = []
+    delete_error = None
+    def snap(name):
+        if getenv('PANEL_SCREENSHOTS'):
+            page.wait_for_timeout(400)
+            page.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'panel-{width}-{name}.png'))
     token = 'mock-invitation-' + 'a'*32
     link = 'https://'+'x'*20+'.supabase.co/auth/v1/verify?token='+token+'&type=invite&redirect_to=https%3A%2F%2Fexample.org'
 
@@ -45,9 +52,23 @@ def check(browser, origin, width):
             response = drafts if method=='GET' else {'id':'new'}
         elif path.endswith('/publish_news'):
             assert data['draft_id']=='new'
-            posts.append({'id':'sample','version':1,'published_at':'2027-03-11T20:00:00Z',
-                          'archived_at':None,'content':drafts.pop()['content']})
+            item=drafts.pop()
+            if item.get('publication_id'):
+                assert posts[0]['id']==item['publication_id'] and item['base_version']==posts[0]['version']
+                posts[0]['content']=item['content']
+                posts[0]['version']+=1
+            else:
+                posts.append({'id':'sample','version':1,'published_at':'2027-03-11T20:00:00Z',
+                              'archived_at':None,'content':item['content']})
             response = 'sample'
+        elif path.endswith('/delete_news_draft'):
+            assert admin and data=={'draft_id':drafts[0]['id'],'expected_content':drafts[0]['content']}
+            removed.append(drafts.pop()['id'])
+        elif path.endswith('/delete_news'):
+            assert admin and data=={'news_id':posts[0]['id'],'expected_version':posts[0]['version']}
+            if delete_error:
+                return {'code':delete_error,'message':'Rejected'}
+            removed.append(posts.pop(0)['id'])
         elif path.endswith('/set_news_archived'):
             assert admin
             posts[0]['archived_at']='now' if data['archive'] else None
@@ -61,7 +82,7 @@ def check(browser, origin, width):
       if (new URL(request.url).hostname !== 'x'.repeat(20) + '.supabase.co') throw new Error('Unexpected URL');
       const body = await request.text();
       const data = await window.mockApi(request.url,request.method,body ? JSON.parse(body) : {});
-      return Response.json(data);
+      return Response.json(data,{status:data?.code ? 400 : 200});
     }''')
     page.route('https://**',lambda r:r.abort())
     page.goto(origin+'setup.html')
@@ -74,6 +95,10 @@ def check(browser, origin, width):
         page.click('button')
     assert dl.value.suggested_filename=='index.html'
     dl.value.save_as(folder/'index.html')
+    page.reload()
+    page.set_input_files('#previous',folder/'index.html')
+    expect(get('#url')).to_have_value('https://'+'x'*20+'.supabase.co')
+    expect(get('#key')).to_have_value('sb_publishable_'+'x'*25)
     page.goto(origin+'index.html#news')
     expect(get('#news .feed')).to_contain_text('Todavía')
     get('#news .open-staff').click()
@@ -100,6 +125,7 @@ def check(browser, origin, width):
     for key,value in [('title_es','Título de prueba'),('title_en','Test title'),('body_es','<img src=x>'),('body_en','Text')]:
         page.fill(f'[name={key}]',value)
     get('#staff').get_by_text('Guardar borrador').click()
+    expect(get('#staff .remove')).to_have_count(0)
     get('#staff').get_by_text('Título de prueba').click()
     page.click('#staff [type=submit]')
     expect(get('#staff .feedback')).to_have_text('Noticia publicada.')
@@ -133,11 +159,80 @@ def check(browser, origin, width):
     page.click('#staff [type=submit]')
     get('#staff').get_by_text('Unpublish').click()
     expect(get('#news .feed')).to_contain_text('No news')
+    get('.record .remove').click()
+    expect(get('.confirm-delete')).to_contain_text('Delete permanently')
+    get('.confirm-delete').get_by_text('Cancel').click()
+    get('.record-title').click()
+    get('#staff').get_by_text('Save in archive').click()
+    expect(get('#staff .feedback')).to_have_text('Changes saved in archive.')
+    expect(get('#news .feed')).to_contain_text('No news')
     get('#staff').get_by_text('Restore').click()
     expect(get('#news .feed')).to_contain_text('Test title')
-    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("#staff").scrollWidth<=document.querySelector("#staff").clientWidth')
+    def fits():
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('#staff').scrollWidth<=document.querySelector('#staff').clientWidth")
+    fits()
+    content={'title_es':'¡Bienvenidos a School 2.0!','title_en':'Welcome to School 2.0!',
+             'body_es':'Estamos probando el nuevo portal escolar del IPEM 187. Pronto podrás consultar noticias y horarios.',
+             'body_en':'We are testing the school portal.'}
+    get('#staff .exit').click()
+    posts[0]['content']=content.copy()
+    page.reload()
+    expect(get('#news .feed')).to_contain_text('Welcome')
+    page.click('#langBtn')
+    posts.append({'id':'second','version':1,'published_at':'2027-03-10T20:00:00Z',
+                  'archived_at':None,'content':{**content,'title_es':'Feria de ciencias','body_es':'Los cursos presentan sus proyectos en el patio de la escuela.'}})
+    drafts.append({'id':'draft','content':{**content,'title_es':'Reunión de familias'}})
+    get('#news .open-staff').click()
+    page.fill('[name=email]','admin@example.org')
+    page.fill('[name=secret]','Admin local test')
+    page.click('#staff [type=submit]')
+    expect(get('.record')).to_have_count(2)
+    snap('list')
+    fits()
+    page.fill('.desk-search input','CIÉNCIAS')
+    expect(get('.record')).to_have_count(1)
+    page.fill('.desk-search input','xyz')
+    expect(get('.desk-empty')).to_contain_text('No hay coincidencias')
+    page.fill('.desk-search input','')
+    get('.record .remove').first.click()
+    expect(get('.confirm-delete')).to_contain_text('Bienvenidos')
+    snap('confirm')
+    fits()
+    get('.confirm-delete').get_by_text('Cancelar').click()
+    assert not removed
+    get('.record .remove').first.click()
+    page.keyboard.press('Escape')
+    expect(get('.record')).to_have_count(2)
+    assert not removed
+    get('.record .remove').first.click()
+    for delete_error,warning in [('PGRST202','delete-news.sql'),('23503','revisión pendiente'),('P0001','registro cambió')]:
+        get('.confirm-delete .primary').click()
+        expect(get('#staff .feedback')).to_contain_text(warning)
+        assert not removed
+    delete_error=None
+    get('.confirm-delete').get_by_text('Cancelar').click()
+    get('[data-section=draft]').click()
+    get('.record .remove').click()
+    get('.confirm-delete .primary').click()
+    expect(get('#staff .feedback')).to_have_text('Borrador eliminado.')
+    assert removed==['draft']
+    get('[data-section=news]').click()
+    get('.record .remove').first.click()
+    get('.confirm-delete .primary').click()
+    expect(get('#staff .feedback')).to_have_text('Noticia eliminada.')
+    assert removed==['draft','sample']
+    expect(get('#news .feed')).not_to_contain_text('Bienvenidos')
+    expect(get('#home .feed')).to_contain_text('Feria de ciencias')
+    get('#staff').get_by_text('Retirar').click()
+    expect(get('[data-section=archive]')).to_have_attribute('aria-pressed','true')
+    get('.record .remove').click()
+    get('.confirm-delete .primary').click()
+    expect(get('#staff .feedback')).to_have_text('Noticia eliminada.')
+    assert removed==['draft','sample','second']
+    expect(get('.record')).to_have_count(0)
+    fits()
     assert not errors, errors
-    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, admin archive/restore')
+    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, admin archive/restore, search, cancel and deletion')
     page.close()
 
 with TemporaryDirectory() as temp, sync_playwright() as pw:

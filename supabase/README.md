@@ -1,11 +1,15 @@
 # Supabase · Personal y noticias
 
-La demo pública sigue funcionando sin conexión. El HTML todavía no usa Supabase. Las migraciones no crean usuarios ni envían invitaciones.
+La demo pública sigue funcionando sin conexión. La [versión conectada](../portal/README.md) se genera por separado. Las migraciones no crean usuarios ni envían invitaciones.
+
+## Actualización de un proyecto con noticias y acceso ya configurados
+
+Ejecutá solo [la migración de eliminación](migrations/20261218000300_delete_news.sql) en SQL Editor. Verificá el resultado `news deletion ready`. La instalación no elimina registros. Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
 ## Instalación en un proyecto nuevo de prueba
 
 1. En Supabase, desactivá el registro abierto (**Allow new users to sign up**), las sesiones anónimas de Auth y los proveedores que no se usen. Conservá el acceso por correo. La configuración local de `config.toml` no modifica el proyecto alojado. Los visitantes usan el rol de base `anon` sin iniciar sesión.
-2. Desde la raíz ejecutá `node scripts/setup-sql.cjs > ipem187-setup.sql` y pegá el contenido en **SQL Editor** del proyecto vacío. Ejecutalo una sola vez como propietario. El resultado esperado es `IPEM 187 | schema ready`. Otra opción es aplicar las dos migraciones en orden con la CLI. Usá un solo método. Si ya se aplicó la primera migración, revisá los datos existentes antes de aplicar solo la segunda. Las noticias existentes deben cumplir el formato bilingüe.
+2. Desde la raíz ejecutá `node scripts/setup-sql.cjs > ipem187-setup.sql` y pegá el contenido en **SQL Editor** del proyecto vacío. Ejecutalo una sola vez como propietario. El resultado esperado es `IPEM 187 | schema ready`. Otra opción es aplicar las tres migraciones en orden con la CLI. Usá un solo método. Si ya se aplicó la primera migración, revisá los datos existentes antes de aplicar la segunda y la tercera. Las noticias existentes deben cumplir el formato bilingüe.
 3. Mantené `school_private` fuera de los esquemas expuestos a la API. No incluyas claves privilegiadas, contraseñas ni tokens en el HTML o en Git. No uses datos de estudiantes.
 4. Conservá el correo predeterminado de Supabase para probar con la dirección del propietario. Prepará el archivo con [el generador](../portal/README.md) y verificá que aparezca Noticias → Ingreso del personal → Tengo una invitación. Con SMTP propio también podés configurar [la plantilla opcional](../portal/invite.html) con código.
 5. En Authentication → Users → Invite user, invitá al propietario de prueba. Con el servicio de correo incorporado puede ser necesario usar una dirección del equipo de Supabase. Verificá el correo y copiá el UUID del usuario invitado.
@@ -19,6 +23,7 @@ Los permisos de la cuenta se activan al confirmar el correo. Para invitar a más
 - **Visitante**. Lee `public.publications` con `kind = 'news'` y `archived_at is null`. La base oculta los archivos y borradores. Para mostrar la misma lista al administrador, mantené el filtro de archivo en la consulta.
 - **Personal** (`editor`). Inserta en `public.submissions` solo `kind = 'news'` y `content`. Puede leer y editar únicamente sus propios borradores de noticias nuevas. Llama a `publish_news(draft_id)` y obtiene el UUID de la publicación. La operación directa consume el borrador en una transacción. No puede volver a editarlo, crear revisiones, retirar noticias ni proponer horarios.
 - **Administración** (`admin`). Puede publicar noticias, incluso propias. Para corregir una noticia, crea un borrador con el UUID de `publication_id` y la versión vigente en `base_version`. Usa la misma función para publicarlo. Una edición desactualizada se rechaza. `set_news_archived(news_id, expected_version, archive)` permite retirar o restaurar. Una corrección de una noticia archivada conserva su estado. Se mantiene la revisión independiente previa para horarios entre administradores.
+- **Eliminación**. Solo administración puede ejecutar con éxito `delete_news_draft(draft_id, expected_content)` o `delete_news(news_id, expected_version)`. El primer procedimiento comprueba el contenido del borrador. El segundo bloquea la noticia, valida su versión y elimina también sus revisiones finalizadas. Si hay una revisión en borrador o pendiente, la operación se cancela. Para ocultar una publicación temporalmente usá Retirar. La eliminación es definitiva y no afecta a los horarios.
 - **Cuentas**. `my_staff_role()` devuelve el rol de la sesión confirmada. Un administrador autenticado usa `set_staff_role(account_id, new_role)` con `editor`, `admin` o `null` para otorgar, cambiar o revocar acceso editorial de otra persona invitada. La revocación se aplica en la próxima consulta y conserva la cuenta de Auth. Los clientes no escriben directamente en la tabla de roles. No se confía en metadatos editables por la persona.
 
 ## Formato público de las noticias
@@ -36,4 +41,4 @@ Se permiten borradores incompletos. Al publicar se requieren los cuatro campos d
 
 ## Verificación local
 
-`npm ci --prefix tests --ignore-scripts` y `npm test --prefix tests` ejecutan dos bases PostgreSQL aisladas con PGlite. La primera prueba comprueba la migración histórica. La segunda ejecuta el SQL combinado y comprueba los permisos actuales, la publicación, los idiomas, el archivo, los conflictos de versión y la revocación. Se simulan Auth y los roles de la API. Falta verificar las invitaciones, los tokens, la API REST y el acceso con sesiones reales en el proyecto de prueba. No se desplegó el sitio.
+`npm ci --prefix tests --ignore-scripts` y `npm test --prefix tests` ejecutan dos bases PostgreSQL aisladas con PGlite. La primera prueba comprueba la migración histórica. La segunda ejecuta el SQL combinado y comprueba los permisos actuales, la publicación, los idiomas, el archivo, la eliminación, los conflictos de versión y la revocación. Se simulan Auth y los roles de la API. Falta verificar las invitaciones, los tokens, la API REST y el acceso con sesiones reales en el proyecto de prueba. No se desplegó el sitio.

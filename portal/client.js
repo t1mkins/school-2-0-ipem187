@@ -11,7 +11,13 @@ const body = element('div');
 const feedback = element('p','','feedback');
 feedback.setAttribute('role','status');
 const close = button('×',()=>dialog.close(),'text-link exit');
-dialog.append(close,title,body,feedback);
+const head=element('div','','staff-head');
+const crest=element('span','','crest');
+crest.setAttribute('aria-hidden','true');
+const brand=element('div');
+brand.append(element('small','IPEM 187'),title);
+head.append(crest,brand,close);
+dialog.append(head,feedback,body);
 
 const es = () => document.documentElement.lang.startsWith('es');
 const tr = (spanish,english) => es() ? spanish : english;
@@ -58,6 +64,8 @@ function submit(form,text,action,...extras) {
   form.append(group(send,...extras));
 }
 function screen(heading,...children) {
+  cancelDelete=null;
+  dialog.classList.toggle('wide',!!role);
   title.textContent=heading;
   feedback.textContent='';
   body.replaceChildren(...children);
@@ -78,10 +86,17 @@ async function run(action) {
   catch (error) {
     const accessError = error.code==='42501' || error.status===401;
     if (accessError && role) await endSession();
-    feedback.textContent = error.code==='23514'
+    dialog.scrollTop=0;
+    feedback.textContent = error.code==='23503'
+      ? tr('Hay una revisión pendiente. Resolvé el borrador vinculado antes de eliminar la noticia.',
+           'An unfinished revision exists. Resolve the linked draft before deleting this story.')
+      : error.code==='PGRST202' || error.code==='42883'
+      ? tr('Falta la actualización de la base de datos. Aplicá delete-news.sql en Supabase.',
+           'Database update required. Run delete-news.sql in Supabase.')
+      : error.code==='23514'
       ? tr('Revisá los títulos y textos en ambos idiomas.','Check both titles and both texts.')
       : error.code==='P0001'
-      ? tr('Hay una versión más nueva. Volvé a cargar la lista.','A newer version exists. Reload the list.')
+      ? tr('El registro cambió o ya no existe. Volvé a abrir el panel.','This record changed or no longer exists. Reopen the panel.')
       : accessError ? tr('Acceso denegado. Verificá tu rol.','Access denied. Check your role.')
       : tr('No se completó la operación. Revisá los datos y la conexión.','Action failed. Check your details and connection.');
   } finally {
@@ -89,8 +104,12 @@ async function run(action) {
     disabled.forEach(node=>node.disabled=false);
   }
 }
-dialog.oncancel=e=>{if(busy) e.preventDefault()};
+dialog.oncancel=e=>{
+  if (busy || cancelDelete) e.preventDefault();
+  if (!busy && cancelDelete) cancelDelete();
+};
 dialog.onclose=()=>{
+  cancelDelete=null;
   body.replaceChildren();
   feedback.textContent='';
   if (invitation) run(endSession);
@@ -249,16 +268,19 @@ function choosePassword(email) {
 }
 
 function edit(draft=null,original=null) {
-  const form=element('form');
+  const form=element('form','','story-form');
   const source=draft || original;
+  const archived=!!(original || draft?.parent)?.archived_at;
   const fields={};
   let id=draft?.id;
   for (const code of ['es','en']) {
-    form.append(element('h3',code==='es'?'Español':'English'));
+    const pane=element('fieldset');
+    pane.append(element('legend',code==='es'?'Español':'English'));
+    form.append(pane);
     for (const part of ['title','body']) {
       const key=part+'_'+code;
       const header=part==='title';
-      const f=field(form,key,header?tr('Título','Title'):tr('Texto','Body'),header?'text':'textarea',source?.content[key]||'');
+      const f=field(pane,key,header?tr('Título','Title'):tr('Texto','Body'),header?'text':'textarea',source?.content[key]||'');
       f.lang=code;
       f.maxLength=header?180:20000;
       fields[key]=f;
@@ -273,49 +295,218 @@ function edit(draft=null,original=null) {
     const row=await result(action.select('id').single());
     id=row.id;
   }
-  submit(form,tr('Publicar','Publish'),async()=>{
-    if(!window.confirm(tr('¿Publicar esta noticia para todos los visitantes?','Publish this story for all visitors?'))) return;
+  submit(form,archived?tr('Guardar en el archivo','Save in archive'):tr('Publicar','Publish'),async()=>{
+    const prompt=archived
+      ? tr('¿Guardar los cambios? La noticia seguirá archivada.','Save changes? The story will stay archived.')
+      : tr('¿Publicar esta noticia para todos los visitantes?','Publish this story for all visitors?');
+    if(!window.confirm(prompt)) return;
     await save();
     await result(supabase.rpc('publish_news',{draft_id:id}));
     await refresh();
-    await dashboard();
-    feedback.textContent=tr('Noticia publicada.','Story published.');
+    await dashboard(archived?'archive':'news');
+    feedback.textContent=archived?tr('Cambios guardados en el archivo.','Changes saved in archive.'):
+      tr('Noticia publicada.','Story published.');
   },button(tr('Guardar borrador','Save draft'),async()=>{
     await save();
-    await dashboard();
+    await dashboard('draft');
     feedback.textContent=tr('Borrador guardado.','Draft saved.');
-  }),button(tr('Volver','Back'),dashboard));
+  }),button(tr('Volver','Back'),()=>dashboard(source?sectionOf(source):undefined)));
   screen(source ? tr('Editar noticia','Edit story') : tr('Nueva noticia','New story'),form);
 }
 
-async function dashboard() {
-  const list=element('div');
-  screen(role==='admin'?tr('Administración','Administration'):tr('Redacción','News desk'),
-    group(button(tr('Nueva noticia','New story'),()=>edit(),'btn primary'),
-      button(tr('Cerrar sesión','Sign out'),endSession)),list);
-  const drafts=await result(supabase.from('submissions').select('id,content').eq('kind','news').eq('state','draft'));
-  list.append(element('h3',tr('Borradores','Drafts')));
-  if(!drafts.length) list.append(element('p',tr('No hay borradores.','No drafts.')));
-  for(const draft of drafts) {
-    const name=draft.content[es()?'title_es':'title_en'] || tr('Sin título','Untitled');
-    list.append(button(name,()=>edit(draft),'text-link entry'));
+const icons = {
+  add:'M12 4v16M4 12h16',
+  logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  edit:'m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4',
+  archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+  restore:'M4 10a8 8 0 1 1 1 7M4 4v6h6M12 9v4l3 2',
+  remove:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+  draft:'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4',
+  news:'M5 4h16v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h2m0-4v15a2 2 0 0 0 2 2M9 8h8m-8 4h8m-8 4h5',
+  reload:'M4 10a8 8 0 1 1 1 7M4 4v6h6'
+};
+function icon(key) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('class','icon');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',icons[key]);
+  svg.append(path);
+  return svg;
+}
+function tool(key,text,action,cls='') {
+  const node=button(text,action,'tool '+cls);
+  node.prepend(icon(key));
+  return node;
+}
+const localized = (row,field) => row.content[field+(es()?'_es':'_en')] || row.content[field+(es()?'_en':'_es')];
+const titleFor = row => String(localized(row,'title') || tr('Sin título','Untitled'));
+const isDraft = row => row.version===undefined;
+const sectionOf = row => isDraft(row)?'draft':row.archived_at?'archive':'news';
+
+function recordSummary(row) {
+  const summary=element('div','','summary');
+  if (isDraft(row)) {
+    const mark=element('span','','stamp');
+    mark.append(icon('draft'));
+    summary.append(mark);
+  } else {
+    const date=new Date(row.published_at);
+    const stamp=element('time','','stamp');
+    const format=part=>date.toLocaleDateString(es()?'es-AR':'en-GB',
+      {timeZone:'America/Argentina/Cordoba',...part});
+    stamp.dateTime=row.published_at;
+    stamp.title=format({dateStyle:'medium'});
+    stamp.append(element('b',format({day:'2-digit'})),element('span',format({month:'short'}).replace('.','')));
+    summary.append(stamp);
   }
-  if(role!=='admin') return;
-  const all=await result(published());
-  list.append(element('h3',tr('Noticias','News')));
-  for(const row of all) {
-    const item=element('div','','entry');
-    const archive=!row.archived_at;
-    const verb=archive ? tr('Retirar','Unpublish') : tr('Restaurar','Restore');
-    const name=row.content[es()?'title_es':'title_en'];
-    item.append(element('strong',name),group(button(tr('Editar','Edit'),()=>edit(null,row)),button(verb,async()=>{
-      if(!window.confirm(verb+' · '+name+'?')) return;
-      await result(supabase.rpc('set_news_archived',{news_id:row.id,expected_version:row.version,archive}));
-      await refresh();
-      await dashboard();
-    })));
-    list.append(item);
+  const copy=element('div');
+  if (row.publication_id) copy.append(element('small',tr('Revisión','Revision')+(row.parent?' · '+titleFor(row.parent):'')));
+  copy.append(element('h3',titleFor(row)));
+  const snippet=localized(row,'body');
+  if (snippet) copy.append(element('p',String(snippet).slice(0,220)));
+  summary.append(copy);
+  return summary;
+}
+
+let cancelDelete=null;
+function confirmDelete(row,back) {
+  const draft=isDraft(row);
+  const cancel=button(tr('Cancelar','Cancel'),back,'btn secondary');
+  const remove=tool('remove',tr('Eliminar definitivamente','Delete permanently'),async()=>{
+    if (draft) {
+      await result(supabase.rpc('delete_news_draft',{draft_id:row.id,expected_content:row.content}));
+    } else {
+      await result(supabase.rpc('delete_news',{news_id:row.id,expected_version:row.version}));
+    }
+    // Replace the confirmation immediately after success, even if reloading fails.
+    screen(tr('Registro eliminado','Record deleted'));
+    if (!draft) await refresh();
+    await dashboard(sectionOf(row));
+    feedback.textContent=draft?tr('Borrador eliminado.','Draft deleted.'):tr('Noticia eliminada.','Story deleted.');
+  },'btn primary');
+  const warning=draft
+    ? tr('Se eliminará este borrador para siempre. Las noticias publicadas no cambiarán.',
+         'This draft will be permanently deleted. Published stories will stay unchanged.')
+    : tr('Se eliminarán la noticia y sus versiones anteriores. No se puede deshacer.',
+         'This story and its previous versions will be deleted. This cannot be undone.');
+  const box=element('div','','confirm-delete');
+  box.append(recordSummary(row),element('p',warning));
+  if(!draft && !row.archived_at) {
+    box.append(element('p',tr('Para ocultarla temporalmente, cancelá y elegí «Retirar».',
+      'To hide it temporarily, cancel and choose “Unpublish”.')));
   }
+  box.append(group(cancel,remove));
+  screen(draft?tr('¿Eliminar borrador?','Delete draft?'):tr('¿Eliminar noticia?','Delete story?'),box);
+  cancelDelete=back;
+  cancel.focus({preventScroll:true});
+}
+
+function recordItem(row) {
+  const draft=isDraft(row);
+  const item=element('article','','record');
+  const open=()=>draft ? edit(row) : edit(null,row);
+  const summary=recordSummary(row);
+  const heading=summary.querySelector('h3');
+  heading.replaceChildren(button(titleFor(row),open,'record-title'));
+  const actions=group(tool('edit',tr('Editar','Edit'),open));
+  if (role==='admin') {
+    if (!draft) {
+      const archive=!row.archived_at;
+      const verb=archive?tr('Retirar','Unpublish'):tr('Restaurar','Restore');
+      actions.append(tool(archive?'archive':'restore',verb,async()=>{
+        if(!window.confirm(verb+' · '+titleFor(row)+'?')) return;
+        await result(supabase.rpc('set_news_archived',{news_id:row.id,expected_version:row.version,archive}));
+        await refresh();
+        await dashboard(archive?'archive':'news');
+        feedback.textContent=archive?tr('Noticia archivada.','Story archived.'):tr('Noticia restaurada.','Story restored.');
+      }));
+    }
+    const remove=tool('remove',tr('Eliminar','Delete'),()=>{
+      const scroll=dialog.scrollTop;
+      const saved=[...body.childNodes];
+      confirmDelete(row,()=>{
+        screen(tr('Administración','Administration'),...saved);
+        dialog.scrollTop=scroll;
+        remove.focus({preventScroll:true});
+      });
+    },'remove');
+    actions.append(remove);
+  }
+  item.append(summary,actions);
+  return item;
+}
+
+async function dashboard(section) {
+  const admin=role==='admin';
+  const tools=group(tool('add',tr('Nueva noticia','New story'),()=>edit(),'btn primary'),
+    tool('logout',tr('Cerrar sesión','Sign out'),endSession));
+  tools.classList.add('desk-actions');
+  const list=element('div',tr('Cargando…','Loading…'),'desk');
+  screen(admin?tr('Administración','Administration'):tr('Redacción','News desk'),tools,list);
+  const [drafts,all]=await Promise.all([
+    result(supabase.from('submissions').select('id,content,publication_id').eq('kind','news').eq('state','draft')),
+    admin?result(published()):[]
+  ]).catch(error=>{
+    list.replaceChildren(tool('reload',tr('Reintentar','Retry'),()=>dashboard(section)));
+    throw error;
+  });
+  const parents=new Map(all.map(row=>[row.id,row]));
+  for (const draft of drafts) draft.parent=parents.get(draft.publication_id);
+  const groups={
+    news:{name:tr('Publicadas','Published'),rows:all.filter(r=>!r.archived_at),empty:tr('No hay noticias publicadas.','No published stories.')},
+    draft:{name:tr('Borradores','Drafts'),rows:drafts,empty:tr('No hay borradores.','No drafts.')},
+    archive:{name:tr('Archivo','Archive'),rows:all.filter(r=>r.archived_at),empty:tr('El archivo está vacío.','The archive is empty.')}
+  };
+  const filters=element('div','','desk-filters');
+  filters.setAttribute('role','group');
+  filters.setAttribute('aria-label',tr('Estado de la noticia','Story status'));
+  const search=element('label','','desk-search');
+  const input=element('input');
+  input.type='search';
+  input.placeholder=tr('Buscar por título o texto','Search titles or text');
+  input.setAttribute('aria-label',input.placeholder);
+  search.append(icon('search'),input);
+  const items=element('div','','records');
+  const normalize=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  function draw() {
+    const query=normalize(input.value.trim());
+    const rows=groups[section].rows.filter(row=>!query ||
+      Object.values(row.content).some(value=>normalize(String(value)).includes(query)));
+    items.replaceChildren(...rows.map(recordItem));
+    if (!rows.length) {
+      const empty=element('div','','desk-empty');
+      empty.append(icon(query?'search':section),element('p',query ?
+        tr('No hay coincidencias.','No matching stories.') : groups[section].empty));
+      items.append(empty);
+    }
+  }
+  function select(key) {
+    section=key;
+    for (const btn of filters.children) btn.setAttribute('aria-pressed',String(btn.dataset.section===section));
+    feedback.textContent='';
+    input.value='';
+    search.hidden=!groups[section].rows.length;
+    draw();
+  }
+  if (admin) {
+    for (const [key,group] of Object.entries(groups)) {
+      const btn=element('button');
+      btn.type='button';
+      btn.dataset.section=key;
+      btn.append(element('span',group.name),element('b',String(group.rows.length)));
+      btn.onclick=()=>select(key);
+      filters.append(btn);
+    }
+  } else {
+    filters.className='draft-label';
+    filters.append(element('h3',groups.draft.name+' · '+drafts.length));
+  }
+  input.oninput=draw;
+  list.replaceChildren(filters,search,items);
+  select(admin ? (section || (groups.news.rows.length?'news':drafts.length?'draft':all.length?'archive':'news')) : 'draft');
 }
 
 document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async()=>{
