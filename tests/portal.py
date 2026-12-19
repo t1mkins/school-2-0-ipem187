@@ -17,6 +17,10 @@ def check(page, url, width):
     page.goto(url, wait_until="domcontentloaded")
     get = page.locator
 
+    icons = get("nav a svg use").evaluate_all("""nodes => nodes.map(node =>
+        document.querySelector(node.getAttribute('href')).id)""")
+    assert len(icons) == len(set(icons)) == 7
+
     def fits():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
         assert "undefined" not in get("body").inner_text()
@@ -114,6 +118,38 @@ def check(page, url, width):
     print(f"PASS {width}px ES/EN")
 
 
+def check_motion(page, width):
+    # Capture events, including short transitions that finish before click() returns.
+    page.evaluate("""() => {
+        window.effects = [];
+        document.addEventListener('animationstart', e => effects.push(e.animationName));
+        document.addEventListener('transitionrun', e => {
+            if (e.propertyName === 'transform') {
+                if (e.target.matches('nav')) effects.push('menu');
+                if (e.target.matches('.turns')) effects.push('selector');
+            }
+        });
+    }""")
+    for preference, target in [("no-preference", "schedule"), ("reduce", "news")]:
+        page.emulate_media(reduced_motion=preference)
+        # Flush queued events from the preceding preference before measuring.
+        page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        page.evaluate("effects.length = 0")
+        if width == 360:
+            page.click("#menuBtn")
+        page.click(f'nav [data-page="{target}"]')
+        page.locator("#" + target).wait_for()
+        if preference == "no-preference":
+            page.click('[data-view="detail"]')
+            expected = ["page-in", "update-in", "selector", "menu" if width == 360 else "mark-tab"]
+            page.wait_for_function("names => names.every(n => effects.includes(n))", arg=expected)
+        else:
+            page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+            assert not page.evaluate("effects"), page.evaluate("effects")
+            assert not page.evaluate("document.getAnimations().length")
+    print(f"PASS {width}px motion and reduced motion")
+
+
 if __name__ == "__main__":
     handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).resolve().parents[1] / "demo")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
@@ -122,6 +158,7 @@ if __name__ == "__main__":
         for width in (360, 1280):
             page = browser.new_page(viewport={"width": width, "height": 800})
             check(page, f"http://127.0.0.1:{server.server_port}", width)
+            check_motion(page, width)
             page.close()
         browser.close()
         server.shutdown()

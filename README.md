@@ -80,4 +80,8 @@ La portada usa una agenda escolar interactiva. Tanto la vista rápida como el ho
 
 The planner and full timetable share the same sample entries. The standalone file embeds DM Sans and Newsreader with their SIL Open Font License 1.1 notices.
 
+Las siete secciones tienen íconos y transiciones breves. El menú, los filtros y el horario respetan la opción de accesibilidad de reducir movimiento. Para ajustar los tiempos, editá `--feedback`, `--panel` y `--entrance` en `demo/index.html`. En Chromium, `tests/portal.py` comprueba los íconos y ambos modos de movimiento a 360 y 1280 px.
+
+All seven sections have icons and short transitions. The menu, filters and timetable respect the system’s reduced motion setting. Edit `--feedback`, `--panel` and `--entrance` in `demo/index.html` to adjust the timing. In Chromium, `tests/portal.py` checks the icons and both motion settings at 360 and 1280 px.
+
 Design review guided by [unslop](https://github.com/heydamir/unslop/tree/main/skills/unslop) by [Damir Sokolovsky](https://x.com/heydamir), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

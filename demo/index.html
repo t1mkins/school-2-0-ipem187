@@ -210,6 +210,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --muted:#755e4b;
   --line:rgba(57,32,10,.14);
   --soft:rgba(57,32,10,.09);
+  --feedback:160ms;
+  --panel:220ms;
+  --entrance:320ms;
   --ease:cubic-bezier(.22,1,.36,1);
   --display:"Newsreader",Georgia,serif;
 }
@@ -218,7 +221,11 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "DM San
 .wrap{width:min(1168px,100% - 64px);margin-inline:auto}
 a{text-decoration:none;color:inherit}
 button,select{cursor:pointer;font:inherit;color:inherit;background:transparent;border:0;padding:0}
-a,button,select{transition:background-color 160ms var(--ease),color 160ms var(--ease),border-color 160ms var(--ease)}
+a,button,select,label.lang{
+ transition-property:background-color,color,border-color,transform;
+ transition-duration:var(--feedback);
+ transition-timing-function:var(--ease)
+}
 :is(a,button,select):focus-visible,#english:focus-visible ~ header label.lang,.paper-options input:focus-visible + b{outline:3px solid var(--wine);outline-offset:4px}
 [tabindex="-1"]:focus{outline:none}
 body:not(.interactive) .live,.interactive .preview-only,[hidden]{display:none!important}
@@ -262,10 +269,8 @@ header{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px
 nav,.foot-links{display:flex;gap:24px}
 nav a{display:flex;align-items:center;position:relative;min-height:44px;font-size:15px;font-weight:500}
 nav a:hover,nav a.active{color:var(--wine)}
-nav a.active:after{content:"";position:absolute;left:0;right:0;height:4px;bottom:0;background:var(--sun)}
 .lang,.menu-btn{min-width:44px;border:1px solid var(--line);padding:8px;cursor:pointer}
-.menu-btn,.menu-btn .close,.menu-btn.on .bars{display:none}
-.menu-btn.on .close{display:block}
+.menu-btn{display:none}
 
 /* One working page of the school planner */
 .hero{background:var(--butter);border-bottom:1px solid var(--soft)}
@@ -412,12 +417,11 @@ a.cal-day:hover{background:var(--sun)}
 @media(max-width:1000px){
  .wrap{width:min(100% - 48px,840px)}
  .nav{min-height:72px}
- .menu-btn{display:inline-flex}
  .close-link,nav{display:none}
  nav{position:absolute;top:100%;left:16px;right:16px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:0 8px 24px rgba(0,0,0,.06);padding:8px;flex-direction:column;gap:0;max-height:calc(100vh - 124px);max-height:calc(100dvh - 124px);overflow:auto}
  nav a{padding:8px 12px;min-height:48px;font-size:16px;border-radius:8px}
  nav.open,body:not(.interactive) nav:target,body:not(.interactive) nav:target + .nav-actions .close-link{display:flex}
- body:not(.interactive) nav:target + .nav-actions .menu-link,nav a.active:after{display:none}
+ body:not(.interactive) nav:target + .nav-actions .menu-link{display:none}
  nav a.active{background:var(--butter)}
  .hero-grid{grid-template-columns:4fr 5fr;gap:20px;padding-block:40px}
  .hero h1{font-size:48px}
@@ -515,7 +519,120 @@ a.cal-day:hover{background:var(--sun)}
  .filters select,.paper-options b{font-size:13px}
  .hero h1{font-size:36px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}button:active,.btn:active{transform:none}}
+/* Navigation and feedback share the planner's paper-and-ink palette. */
+.icon,.crest,.bookmark,.cal-day b{transition:transform var(--feedback) var(--ease)}
+nav a,.turns button{gap:8px;white-space:nowrap}
+nav a{color:var(--secondary)}
+nav a.active .icon{stroke-width:1.8}
+nav a::after{
+ content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:2px;
+ background:var(--sun);transform-origin:left;transform:scaleX(0)
+}
+nav a.active::after{transform:scaleX(1)}
+nav a:not(.active):focus-visible::after{transform:scaleX(.28)}
+nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon:first-child{transform:translateY(-2px)}
+:is(.btn,.text-link,.read,.event,.quick a):is(:active,:focus-visible) .icon:last-child{transform:translateX(3px)}
+.menu-btn .icon{grid-area:1/1;transition:opacity var(--feedback) var(--ease),transform var(--panel) var(--ease)}
+.menu-btn .close,.menu-btn.on .bars{opacity:0;transform:rotate(-45deg) scale(.8)}
+.menu-btn.on .close{opacity:1;transform:none}
+.menu-btn.on{background:var(--butter)}
+.menu-btn{gap:0}
+.brand:focus-visible .crest{transform:rotate(-4deg)}
+.planner:focus-within .bookmark{transform:scaleY(1.12)}
+.bookmark{transform-origin:top}
+.turns button{display:inline-flex;align-items:center;justify-content:center}
+.news-body h3,.event strong,.quick strong{transition:color var(--feedback) var(--ease)}
+.listing-item,.news-card,.paper-options b,tbody tr{transition:background-color var(--feedback) var(--ease)}
+.cal-day b{display:inline-block}
+@media(hover:hover) and (pointer:fine){
+ nav a:not(.active):hover::after{transform:scaleX(.28);transition:transform var(--feedback) var(--ease)}
+ nav a:hover .icon,.quick a:hover .icon:first-child{transform:translateY(-2px)}
+ :is(.btn,.text-link,.read,.event,.quick a):hover .icon:last-child{transform:translateX(3px)}
+ .brand:hover .crest{transform:rotate(-4deg)}
+ .lang:hover .icon{transform:rotate(20deg)}
+ .quick a:hover strong,.event:hover strong,.news-card:has(.read:hover) h3{color:var(--ink)}
+ a.cal-day:hover b{transform:translateY(-2px)}
+}
+@media(min-width:1001px) and (max-width:1180px){
+ nav{gap:12px}
+ nav a{font-size:14px;gap:4px}
+}
+@media(max-width:1000px){
+ nav a::after{display:none}
+ .menu-btn{display:grid;place-items:center}
+ .close-link{display:none}
+}
+@media(max-width:380px){
+ .turns button{font-size:14px;gap:4px}
+}
+
+/* The indicator follows the selected button without animating layout. */
+@supports selector(:has(*)){
+ .turns{position:relative;isolation:isolate}
+ .turns::before{
+  content:"";position:absolute;z-index:-1;left:4px;top:4px;bottom:4px;
+  width:calc(50% - 6px);border-radius:8px;background:var(--wine);
+  transition:transform var(--panel) var(--ease)
+ }
+ .turns:has(button:last-child.selected)::before{transform:translateX(calc(100% + 4px))}
+ .turns button.selected{background:transparent}
+ .turns button:not(.selected):hover{background:transparent;color:var(--wine)}
+}
+
+@keyframes page-in{
+ from{opacity:.25;transform:translateY(8px)}
+ to{opacity:1;transform:none}
+}
+@keyframes update-in{
+ from{opacity:.45;transform:translateY(4px)}
+ to{opacity:1;transform:none}
+}
+@keyframes mark-tab{
+ from{transform:translateX(var(--previous-x,0px)) scaleX(var(--previous-scale,0))}
+ to{transform:translateX(0) scaleX(1)}
+}
+@keyframes mark-page{
+ from{transform:scaleY(.3)}
+ to{transform:scaleY(1)}
+}
+@keyframes mark-target{
+ from{transform:scaleY(0)}
+ to{transform:scaleY(1)}
+}
+@keyframes language-in{
+ from{opacity:.6}
+ to{opacity:1}
+}
+:is(.news-card,.listing-item):target{position:relative}
+:is(.news-card,.listing-item):target::before{
+ content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--sun);transform-origin:top
+}
+#eventList .listing-item{padding-left:16px}
+@media(prefers-reduced-motion:no-preference){
+ .interactive :is(.home-page,.page){animation:page-in var(--entrance) var(--ease)}
+ .interactive nav a.active::after{animation:mark-tab var(--entrance) var(--ease)}
+ .interactive .bookmark{animation:mark-page var(--entrance) var(--ease) 60ms backwards}
+ .interactive :is(#scheduleTable tbody,#scheduleCards .schedule-day,#previewLessons .lesson,#scheduleEmpty),
+ .preview-set,.paper-group,.paper-day{animation:update-in var(--panel) var(--ease)}
+ #previewLessons .lesson:nth-child(2){animation-delay:24ms;animation-fill-mode:backwards}
+ #previewLessons .lesson:nth-child(3){animation-delay:48ms;animation-fill-mode:backwards}
+ #previewLessons .lesson:nth-child(4){animation-delay:72ms;animation-fill-mode:backwards}
+ :is(.news-card,.listing-item):target::before{animation:mark-target var(--entrance) var(--ease)}
+ :is(.page-title,.hero-copy,nav,.lang) :is(.es,.en){animation:language-in var(--panel) var(--ease)}
+ body:not(.interactive) :is(main,.page):target{animation:page-in var(--entrance) var(--ease)}
+}
+@media(max-width:1000px) and (prefers-reduced-motion:no-preference){
+ .interactive nav{
+  display:flex;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-8px);
+  transition:opacity var(--feedback) var(--ease),transform var(--panel) var(--ease),visibility 0s linear var(--feedback)
+ }
+ .interactive nav.open{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
+ body:not(.interactive) nav:target{animation:update-in var(--panel) var(--ease)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ button:active,.btn:active,.icon,.crest,.bookmark,.cal-day b{transform:none!important}
+}
 /* START generated filters */
 #paper:has(#group-1A:checked) .paper-group:not(.g1A){display:none}
 #paper:has(#group-1B:checked) .paper-group:not(.g1B){display:none}
@@ -553,6 +670,11 @@ a.cal-day:hover{background:var(--sun)}
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></symbol>
+<symbol id="i-school" viewBox="0 0 24 24"><path d="m5 8 7-5 7 5v13H5ZM5 11H2v10h20V11h-3M10 21v-6h4v6"/><circle cx="12" cy="9.5" r="1.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="i-sunset" viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M7 16a5 5 0 0 1 10 0M12 4v3M4 8l2 2m14-2-2 2"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
 <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
@@ -578,13 +700,13 @@ a.cal-day:hover{background:var(--sun)}
    <div class="crest" aria-hidden="true"></div><div><strong>IPEM 187</strong><span>José Américo Malanca</span></div>
   </a>
   <nav id="nav">
-   <a href="#home" data-page="home" data-i18n="navHome"><x-es class="es">Inicio</x-es><x-en class="en" lang="en">Home</x-en></a>
-   <a href="#schedule" data-page="schedule" data-i18n="navSchedule"><x-es class="es">Horarios</x-es><x-en class="en" lang="en">Timetable</x-en></a>
-   <a href="#calendar" data-page="calendar" data-i18n="navCalendar"><x-es class="es">Calendario</x-es><x-en class="en" lang="en">Calendar</x-en></a>
-   <a href="#news" data-page="news" data-i18n="navNews"><x-es class="es">Noticias</x-es><x-en class="en" lang="en">News</x-en></a>
-   <a href="#announcements" data-page="announcements" data-i18n="quick4"><x-es class="es">Avisos</x-es><x-en class="en" lang="en">Notices</x-en></a>
-   <a href="#about" data-page="about" data-i18n="navAbout"><x-es class="es">La escuela</x-es><x-en class="en" lang="en">Our school</x-en></a>
-   <a href="#contact" data-page="contact" data-i18n="navContact"><x-es class="es">Contacto</x-es><x-en class="en" lang="en">Contact</x-en></a>
+   <a href="#home" data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span data-i18n="navHome"><x-es class="es">Inicio</x-es><x-en class="en" lang="en">Home</x-en></span></a>
+   <a href="#schedule" data-page="schedule"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span data-i18n="navSchedule"><x-es class="es">Horarios</x-es><x-en class="en" lang="en">Timetable</x-en></span></a>
+   <a href="#calendar" data-page="calendar"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span data-i18n="navCalendar"><x-es class="es">Calendario</x-es><x-en class="en" lang="en">Calendar</x-en></span></a>
+   <a href="#news" data-page="news"><svg class="icon" aria-hidden="true"><use href="#i-news"/></svg><span data-i18n="navNews"><x-es class="es">Noticias</x-es><x-en class="en" lang="en">News</x-en></span></a>
+   <a href="#announcements" data-page="announcements"><svg class="icon" aria-hidden="true"><use href="#i-notices"/></svg><span data-i18n="quick4"><x-es class="es">Avisos</x-es><x-en class="en" lang="en">Notices</x-en></span></a>
+   <a href="#about" data-page="about"><svg class="icon" aria-hidden="true"><use href="#i-school"/></svg><span data-i18n="navAbout"><x-es class="es">La escuela</x-es><x-en class="en" lang="en">Our school</x-en></span></a>
+   <a href="#contact" data-page="contact"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg><span data-i18n="navContact"><x-es class="es">Contacto</x-es><x-en class="en" lang="en">Contact</x-en></span></a>
   </nav>
   <div class="nav-actions">
    <label for="english" class="lang preview-only"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="es">EN</span><span class="en">ES</span></label>
@@ -652,9 +774,9 @@ a.cal-day:hover{background:var(--sun)}
    <a class="text-link" href="#news"><span data-i18n="seeAll"><x-es class="es">Ver todas</x-es><x-en class="en" lang="en">View all</x-en></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="cards">
-   <article class="news-card"><div class="news-body"><div class="meta" data-i18n="sampleNews"><x-es class="es">Comunidad · Ejemplo</x-es><x-en class="en" lang="en">Community · Sample</x-en></div><h3 data-i18n="n1title"><x-es class="es">Un mapa con las historias del barrio</x-es><x-en class="en" lang="en">A map of neighbourhood stories</x-en></h3><p data-i18n="n1text"><x-es class="es">Cada curso reúne relatos de las familias para armar un mapa colectivo</x-es><x-en class="en" lang="en">Each class gathers family stories to put together a shared map</x-en></p><a class="read" href="#story-1" data-i18n="readMore"><x-es class="es">Leer más →</x-es><x-en class="en" lang="en">Read more →</x-en></a></div></article>
-   <article class="news-card"><div class="news-body"><div class="meta" data-i18n="sampleActivities"><x-es class="es">Actividades · Ejemplo</x-es><x-en class="en" lang="en">Activities · Sample</x-en></div><h3 data-i18n="n2title"><x-es class="es">Del cuento a la historieta</x-es><x-en class="en" lang="en">From story to comic</x-en></h3><p data-i18n="n2text"><x-es class="es">Un taller para contar una historia con dibujos y diálogos</x-es><x-en class="en" lang="en">A workshop on telling a story through drawings and dialogue</x-en></p><a class="read" href="#story-2" data-i18n="readMore"><x-es class="es">Leer más →</x-es><x-en class="en" lang="en">Read more →</x-en></a></div></article>
-   <article class="news-card"><div class="news-body"><div class="meta" data-i18n="sampleSchool"><x-es class="es">Escuela · Ejemplo</x-es><x-en class="en" lang="en">School · Sample</x-en></div><h3 data-i18n="n3title"><x-es class="es">Un jardín en el patio</x-es><x-en class="en" lang="en">A schoolyard garden</x-en></h3><p data-i18n="n3text"><x-es class="es">Ideas para aprovechar un rincón del patio con plantas que necesitan poca agua</x-es><x-en class="en" lang="en">Ideas for planting a corner of the schoolyard with plants that need little water</x-en></p><a class="read" href="#story-3" data-i18n="readMore"><x-es class="es">Leer más →</x-es><x-en class="en" lang="en">Read more →</x-en></a></div></article>
+   <article class="news-card"><div class="news-body"><div class="meta" data-i18n="sampleNews"><x-es class="es">Comunidad · Ejemplo</x-es><x-en class="en" lang="en">Community · Sample</x-en></div><h3 data-i18n="n1title"><x-es class="es">Un mapa con las historias del barrio</x-es><x-en class="en" lang="en">A map of neighbourhood stories</x-en></h3><p data-i18n="n1text"><x-es class="es">Cada curso reúne relatos de las familias para armar un mapa colectivo</x-es><x-en class="en" lang="en">Each class gathers family stories to put together a shared map</x-en></p><a class="read" href="#story-1"><span data-i18n="readMore"><x-es class="es">Leer más</x-es><x-en class="en" lang="en">Read more</x-en></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></article>
+   <article class="news-card"><div class="news-body"><div class="meta" data-i18n="sampleActivities"><x-es class="es">Actividades · Ejemplo</x-es><x-en class="en" lang="en">Activities · Sample</x-en></div><h3 data-i18n="n2title"><x-es class="es">Del cuento a la historieta</x-es><x-en class="en" lang="en">From story to comic</x-en></h3><p data-i18n="n2text"><x-es class="es">Un taller para contar una historia con dibujos y diálogos</x-es><x-en class="en" lang="en">A workshop on telling a story through drawings and dialogue</x-en></p><a class="read" href="#story-2"><span data-i18n="readMore"><x-es class="es">Leer más</x-es><x-en class="en" lang="en">Read more</x-en></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></article>
+   <article class="news-card"><div class="news-body"><div class="meta" data-i18n="sampleSchool"><x-es class="es">Escuela · Ejemplo</x-es><x-en class="en" lang="en">School · Sample</x-en></div><h3 data-i18n="n3title"><x-es class="es">Un jardín en el patio</x-es><x-en class="en" lang="en">A schoolyard garden</x-en></h3><p data-i18n="n3text"><x-es class="es">Ideas para aprovechar un rincón del patio con plantas que necesitan poca agua</x-es><x-en class="en" lang="en">Ideas for planting a corner of the schoolyard with plants that need little water</x-en></p><a class="read" href="#story-3"><span data-i18n="readMore"><x-es class="es">Leer más</x-es><x-en class="en" lang="en">Read more</x-en></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></article>
   </div>
  </section>
  <section class="content wrap">
@@ -871,14 +993,14 @@ a.cal-day:hover{background:var(--sun)}
  <div class="controls filters">
   <div class="turns" role="group" aria-labelledby="scheduleView">
    <span class="sr-only" id="scheduleView" data-i18n="view"><x-es class="es">Vista</x-es><x-en class="en" lang="en">View</x-en></span>
-   <button data-view="week" data-i18n="week"><x-es class="es">Semana</x-es><x-en class="en" lang="en">Week</x-en></button>
-   <button data-view="detail" data-i18n="detail"><x-es class="es">Por curso</x-es><x-en class="en" lang="en">By class</x-en></button>
+   <button data-view="week"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span data-i18n="week"><x-es class="es">Semana</x-es><x-en class="en" lang="en">Week</x-en></span></button>
+   <button data-view="detail"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span data-i18n="detail"><x-es class="es">Por curso</x-es><x-en class="en" lang="en">By class</x-en></span></button>
   </div>
   <label><span data-i18n="group"><x-es class="es">Curso y división</x-es><x-en class="en" lang="en">Class and group</x-en></span><select id="classSelect"></select></label>
   <div><span id="shiftLabel" data-i18n="shift"><x-es class="es">Turno</x-es><x-en class="en" lang="en">Shift</x-en></span>
    <div class="turns" role="group" aria-labelledby="shiftLabel">
-    <button data-shift="M" data-i18n="turnM"><x-es class="es">Mañana</x-es><x-en class="en" lang="en">Morning</x-en></button>
-    <button data-shift="T" data-i18n="turnT"><x-es class="es">Tarde</x-es><x-en class="en" lang="en">Afternoon</x-en></button>
+    <button data-shift="M"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span data-i18n="turnM"><x-es class="es">Mañana</x-es><x-en class="en" lang="en">Morning</x-en></span></button>
+    <button data-shift="T"><svg class="icon" aria-hidden="true"><use href="#i-sunset"/></svg><span data-i18n="turnT"><x-es class="es">Tarde</x-es><x-en class="en" lang="en">Afternoon</x-en></span></button>
    </div>
   </div>
   <label><span data-i18n="thDay"><x-es class="es">Día</x-es><x-en class="en" lang="en">Day</x-en></span><select id="daySelect"></select></label>
@@ -1011,7 +1133,7 @@ const translations = {
     "n2text": "Un taller para contar una historia con dibujos y diálogos",
     "n3title": "Un jardín en el patio",
     "n3text": "Ideas para aprovechar un rincón del patio con plantas que necesitan poca agua",
-    "readMore": "Leer más →",
+    "readMore": "Leer más",
     "upcoming": "Agenda de marzo",
     "calendarLink": "Ver calendario",
     "eventsTitle": "En la agenda",
@@ -1134,7 +1256,7 @@ const translations = {
     "n2text": "A workshop on telling a story through drawings and dialogue",
     "n3title": "A schoolyard garden",
     "n3text": "Ideas for planting a corner of the schoolyard with plants that need little water",
-    "readMore": "Read more →",
+    "readMore": "Read more",
     "upcoming": "March events",
     "calendarLink": "View calendar",
     "eventsTitle": "On the agenda",
@@ -1422,6 +1544,16 @@ function displayPage() {
   document.querySelectorAll('.home-page,.page').forEach(page => {
     page.style.display = page === current ? 'block' : 'none';
   });
+  // Animate the new underline from the previous tab's position. Its final
+  // width follows the translated label automatically, including on resize.
+  const previous = nav.querySelector('a.active');
+  const next = nav.querySelector(`[data-page="${current.id}"]`);
+  if (previous && previous !== next && !smallScreen.matches) {
+    const from = previous.getBoundingClientRect();
+    const to = next.getBoundingClientRect();
+    next.style.setProperty('--previous-x', (from.left - to.left) + 'px');
+    next.style.setProperty('--previous-scale', String(from.width / to.width));
+  }
   nav.querySelectorAll('a').forEach(a => {
     const active = a.dataset.page === current.id;
     a.classList.toggle('active', active);
