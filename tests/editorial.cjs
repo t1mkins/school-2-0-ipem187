@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const assert = require('node:assert/strict');
 
-async function check() {
+async function fixture() {
   const db = new PGlite();
   const query = async (sql, args = []) => (await db.query(sql, args)).rows;
   const denied = async statement => assert.rejects(query(statement), { code: '42501' });
@@ -28,6 +28,11 @@ async function check() {
       ('${uid(4)}', null, now()), ('${uid(5)}', now(), null), ('${uid(6)}', now(), now());
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `);
+  return { db, query, denied, login, uid };
+}
+
+async function check() {
+  const { db, query, denied, login, uid } = await fixture();
   const migration = join(__dirname, '../supabase/migrations/20261218000100_editorial.sql');
   await db.exec(readFileSync(migration, 'utf8'));
   await db.exec(`insert into school_private.staff values
@@ -106,4 +111,5 @@ async function check() {
   console.log('PASS invitation checks, role isolation, review, rejection and version conflicts');
 }
 
-check().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = fixture;
+if (require.main === module) check().catch(error => { console.error(error); process.exitCode = 1; });

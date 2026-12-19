@@ -1,24 +1,45 @@
-# Supabase · Revisión de noticias y horarios
+# Supabase · Personal y noticias
 
-Preparación local para un futuro panel de personal. La demo HTML no se conecta a Supabase. No se aplicó la migración a un proyecto remoto.
+La demo pública sigue funcionando sin conexión. El HTML todavía no usa Supabase. Las migraciones no crean usuarios ni envían invitaciones.
 
-## Acceso
+## Instalación en un proyecto nuevo de prueba
 
-1. Usar un proyecto de prueba aislado. [config.toml](config.toml) desactiva el registro y las sesiones anónimas de Auth localmente. En un proyecto alojado también hay que desactivar el registro público, el acceso anónimo de Auth y los proveedores de identidad que no se usen. Las consultas públicas con el rol PostgreSQL `anon` no requieren sesión de Auth.
-2. Aplicar [la migración](migrations/20261218000100_editorial.sql) como propietario de la base de prueba. Mantener `school_private` fuera de los esquemas expuestos por la API.
-3. Invitar exclusivamente al personal desde el panel de Supabase o un servidor de confianza con `auth.admin.inviteUserByEmail`. Un operador autorizado asigna el UUID devuelto a `school_private.staff` con rol `editor` o `admin`. No usar metadatos editables por el usuario. Se exige invitación y correo confirmado. Eliminar la fila de personal revoca los permisos editoriales en la próxima consulta.
-4. No poner credenciales privilegiadas en el navegador, el repositorio ni los registros de prueba. No incluir cuentas, notas ni datos personales de estudiantes.
+1. En Supabase, desactivá el registro abierto (**Allow new users to sign up**), las sesiones anónimas de Auth y los proveedores que no se usen. Conservá el acceso por correo. La configuración local de `config.toml` no modifica el proyecto alojado. Los visitantes usan el rol de base `anon` sin iniciar sesión.
+2. Desde la raíz ejecutá `node scripts/setup-sql.cjs > ipem187-setup.sql` y pegá el contenido en **SQL Editor** del proyecto vacío. Ejecutalo una sola vez como propietario. El resultado esperado es `IPEM 187 | schema ready`. Otra opción es aplicar las dos migraciones en orden con la CLI. Usá un solo método. Si ya se aplicó la primera migración, revisá los datos existentes antes de aplicar solo la segunda. Las noticias existentes deben cumplir el formato bilingüe.
+3. Mantené `school_private` fuera de los esquemas expuestos a la API. No incluyas claves privilegiadas, contraseñas ni tokens en el HTML o en Git. No uses datos de estudiantes.
+4. Antes de enviar invitaciones, configurá la URL de retorno de Auth hacia una página de aceptación que permita elegir la contraseña. Esa página aún no está implementada. A continuación, un operador del proyecto podrá usar **Authentication → Users → Invite user** para la primera cuenta. Verificá la identidad y copiá el UUID de esa cuenta.
+5. Solo el propietario ejecuta la siguiente consulta inicial en SQL Editor, reemplazando `UUID_DE_LA_INVITACION`. Verificá que devuelva una fila. Ningún visitante se convierte automáticamente en administrador.
 
-## Flujo de datos
+```sql
+insert into school_private.staff (user_id, role)
+select id, 'admin' from auth.users
+where id = 'UUID_DE_LA_INVITACION'::uuid and invited_at is not null
+  and not exists (select 1 from school_private.staff where role = 'admin')
+returning user_id, role;
+```
 
-- El visitante solo consulta `public.publications`. No contiene autores, revisores ni borradores.
-- El editor inserta `kind` (`news` o `schedule`) y `content` en `public.submissions`. Para modificar una publicación incluye también su `publication_id` y la versión que está editando en `base_version`. La versión vigente sigue publicada.
-- El autor puede editar el contenido mientras esté en `draft`. Al pasar a `pending` queda bloqueado. RLS limita a cada editor a sus propias filas. Los permisos por columna impiden asignarse autor, identidad de revisión o estado inicial.
-- Un administrador distinto del autor revisa la solicitud mediante `review_submission(submission_id, approve)`. La función comprueba el rol, bloquea la fila y aprueba o rechaza en una sola transacción. Si cambió la versión publicada, exige una nueva revisión. Para corregir un rechazo se crea otro borrador.
-- Ningún cliente, incluido el administrador autenticado, tiene permisos de escritura directa en publicaciones. El propietario de la base y los servicios privilegiados quedan fuera de este modelo de cliente.
+Los permisos de la cuenta se activan al confirmar el correo. Para invitar a más personas se necesita un operador de Supabase o un servicio de confianza que verifique el rol administrativo antes de llamar a `auth.admin.inviteUserByEmail`. El administrador de la escuela no necesita acceso al panel de infraestructura.
 
-## Verificación pendiente
+## Permisos y API
 
-`npm test --prefix tests` ejecuta la migración en PostgreSQL con PGlite. Simula `auth.users`, `auth.uid()` y los roles de API. Prueba los permisos de lectura y escritura, la revisión independiente, la revocación de acceso y los conflictos de versión. No simula entrega de correos, JWT ni PostgREST.
+- **Visitante**. Lee `public.publications` con `kind = 'news'` y `archived_at is null`. La base oculta los archivos y borradores. Para mostrar la misma lista al administrador, mantené el filtro de archivo en la consulta.
+- **Personal** (`editor`). Inserta en `public.submissions` solo `kind = 'news'` y `content`. Puede leer y editar únicamente sus propios borradores de noticias nuevas. Llama a `publish_news(draft_id)` y obtiene el UUID de la publicación. La operación directa consume el borrador en una transacción. No puede volver a editarlo, crear revisiones, retirar noticias ni proponer horarios.
+- **Administración** (`admin`). Puede publicar noticias, incluso propias. Para corregir una noticia, crea un borrador con el UUID de `publication_id` y la versión vigente en `base_version`. Usa la misma función para publicarlo. Una edición desactualizada se rechaza. `set_news_archived(news_id, expected_version, archive)` permite retirar o restaurar. Una corrección de una noticia archivada conserva su estado. Se mantiene la revisión independiente previa para horarios entre administradores.
+- **Cuentas**. `my_staff_role()` devuelve el rol de la sesión confirmada. Un administrador autenticado usa `set_staff_role(account_id, new_role)` con `editor`, `admin` o `null` para otorgar, cambiar o revocar acceso editorial de otra persona invitada. La revocación se aplica en la próxima consulta y conserva la cuenta de Auth. Los clientes no escriben directamente en la tabla de roles. No se confía en metadatos editables por la persona.
 
-Antes de conectar la interfaz, verificar en Supabase local el rechazo del registro libre, la aceptación de dos invitaciones y el flujo de permisos con sesiones reales. Definir y validar la estructura bilingüe de cada tipo de `content`. Por ahora la base solo exige un objeto JSON no vacío. Publicar exclusivamente campos aptos para visitantes y representar texto externo con `textContent`. La demo usa textos locales de confianza.
+## Formato público de las noticias
+
+Se permiten borradores incompletos. Al publicar se requieren los cuatro campos del ejemplo, sin campos adicionales. Los títulos admiten hasta 180 caracteres y los cuerpos hasta 20 000. La interfaz debe usar `textContent` para el texto externo.
+
+```json
+{
+  "title_es": "Ejemplo de noticia",
+  "body_es": "Texto de prueba.",
+  "title_en": "Sample news",
+  "body_en": "Test content."
+}
+```
+
+## Verificación local
+
+`npm ci --prefix tests --ignore-scripts` y `npm test --prefix tests` ejecutan dos bases PostgreSQL aisladas con PGlite. La primera prueba comprueba la migración histórica. La segunda ejecuta el SQL combinado y comprueba los permisos actuales, la publicación, los idiomas, el archivo, los conflictos de versión y la revocación. Se simulan Auth y los roles de la API. Falta verificar las invitaciones, los tokens, la API REST y el acceso con sesiones reales en el proyecto de prueba. No se desplegó el sitio.
