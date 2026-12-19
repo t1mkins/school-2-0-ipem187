@@ -19,7 +19,7 @@ def check_links(page, scripted, width):
     def home():
         follow(get(".brand"))
 
-    for selector in [".actions a", ".quick a", ".text-link", ".read", ".foot-links a"]:
+    for selector in [".actions a", ".quick a", "a.text-link:visible", ".read", ".foot-links a"]:
         links = get(selector)
         assert links.count() > 0
         for link in links.all():
@@ -45,11 +45,17 @@ def check_links(page, scripted, width):
 def check_preview(page, width):
     get = page.locator
     assert get(".live:visible").count() == 0
+    page.select_option("#paperClass", "4B")
+    assert get(".preview-set:visible").count() == 1
+    assert get(".preview-set.g4B .lesson:visible").count() == 4
+    page.select_option("#paperClass", "1A")
     assert get(".page:visible").count() == 6
     for monday, lesson, empty in [
         ("Lunes", "Ciencias Naturales", "No hay horarios"),
         ("Monday", "Natural Sciences", "No timetable"),
     ]:
+        assert get("#previewTitle").inner_text() == monday
+        assert lesson in get(".preview-set:visible").inner_text()
         page.click(".actions .primary")
         expect(get("#paper")).to_be_in_viewport()
         assert get(".paper-day:visible").count() == 5

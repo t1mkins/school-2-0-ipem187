@@ -60,8 +60,21 @@ for (let day = 1; day <= 31; day++) {
     : `<div class="cal-day"><b>${day}</b></div>`);
 }
 const agenda = events.map(e => `<div class="listing-item" id="date-${e.day}">
-<div class="symbol" aria-hidden="true">${e.icon}</div>
-<div><small>${e.day} MAR · DEMO</small><h3>${t(e.title)}</h3><p>${t(e.title+'s')}</p></div></div>`);
+<div><small>${e.day} mar · Demo</small><h3>${t(e.title)}</h3><p>${t(e.title+'s')}</p></div></div>`);
+
+// Both interactive and static readers use the same calendar and event links.
+const eventLinks = events.map(e => `<a class="event" href="#date-${e.day}">
+  <div class="datebox"><b>${e.day}</b><small>Mar</small></div>
+  <div><strong>${t(e.title)}</strong><p>${t(e.title+'s')}</p></div>
+  <svg class="icon chevron" aria-hidden="true"><use href="#i-right"/></svg>
+</a>`);
+const monday = classes.map(group => {
+  const lessons = schedule.filter(r => r.group === group && r.shift === 'M' && r.day === 0 && r.subject);
+  rules.push(`.planner:has(#paperClass option[value="${group}"]:checked) .preview-set:not(.g${group}){display:none}`);
+  return `<div class="preview-set g${group}">${lessons.map(r =>
+    `<div class="lesson"><b>${r.time}</b><span>${both(...subjects[r.subject])}</span><small>${r.room ? t('thRoom') + ' ' + r.room : t('yard')}</small></div>`
+  ).join('')}</div>`;
+});
 
 let output = source.replace(/<([a-z0-9]+)([^<>]* data-i18n="(\w+)"[^<>]*)>.*?<\/\1>/g,
   (_, tag, attrs, key) => `<${tag}${attrs}>${t(key)}</${tag}>`);
@@ -73,6 +86,9 @@ function fill(name, rendered) {
   if (a < 0 || b < a) throw new Error('Missing markers for ' + name);
   output = output.slice(0, a + start.length) + '\n' + rendered + '\n' + output.slice(b);
 }
+fill('groups', classes.map(g => `<option value="${g}">${g}</option>`).join(''));
+fill('monday', monday.join('\n'));
+fill('agenda', eventLinks.join('\n'));
 fill('filters', rules.join('\n'));
 fill('schedule', form);
 fill('calendar', calendar.join(''));

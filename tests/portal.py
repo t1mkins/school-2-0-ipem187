@@ -43,7 +43,9 @@ def check(page, url, width):
         ("en", "Monday", "Wednesday", "Natural Sciences", "No timetable"),
     ]:
         assert get("html").get_attribute("lang") == lang
-        assert ("Prototipo no oficial" if lang == "es-AR" else "Unofficial prototype") in get(".topline").text_content()
+        assert ("Prototipo no oficial" if lang == "es-AR" else "Unofficial prototype") in get(".topline").inner_text()
+        assert get("#previewTitle").inner_text() == monday
+        assert get("#previewLessons .lesson").count() == 4
         navigate("schedule")
         page.click('[data-view="week"]')
         assert get("#scheduleTable").is_visible() != mobile
@@ -61,6 +63,7 @@ def check(page, url, width):
         page.select_option("#daySelect", "2")
         assert day in get("#scheduleInfo").inner_text()
         assert "13:30" in get("#results").inner_text()
+        assert get("#quickClass").input_value() == "4B"
         assert get(".schedule-day").count() == 1
         week = get(".lesson-subject").all_text_contents()
         assert all(get("#scheduleTable tbody td").nth(i).text_content().startswith(s)
@@ -90,11 +93,12 @@ def check(page, url, width):
         assert get("#daySelect").input_value() == "all"
         navigate("calendar")
         assert get(".cal-day:has(span) b").all_text_contents() == ["12", "18", "24"]
-        assert get("#eventList small").all_text_contents() == ["12 MAR · DEMO", "18 MAR · DEMO", "24 MAR · DEMO"]
+        assert get("#eventList small").all_text_contents() == ["12 mar · Demo", "18 mar · Demo", "24 mar · Demo"]
         for target in ["news", "announcements", "about", "contact", "home"]:
             navigate(target)
         assert get(".event b").all_text_contents() == ["12", "18", "24"]
         page.select_option("#quickClass", "3B")
+        assert get("#classSelect").input_value() == "3B"
         preview = get("#previewLessons span").all_text_contents()
         page.click("#openPreview")
         get("#schedule").wait_for()
