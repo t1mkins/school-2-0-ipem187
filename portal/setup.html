@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>IPEM 187 · Настройка тестового портала</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff4c6;color:#321d1a;font:16px/1.55 system-ui,sans-serif}
+main{max-width:580px;margin:6vh auto;padding:clamp(20px,5vw,40px);background:#fffdf5;border-radius:16px;box-shadow:6px 8px #ffce36;position:relative}
+main:after{content:"";background:#ffce36;position:absolute;top:0;right:32px;width:24px;height:44px;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+h1,strong,label{color:#781333}h1{font:600 32px/1.16 Georgia,serif;margin:20px 0 12px}
+label{font-weight:600;display:block;margin-top:20px}input,button{display:block;width:100%;font:inherit;border-radius:8px;padding:12px;margin-top:6px;border:1px solid #ac8262}
+button{margin-top:24px;background:#781333;color:#fffdf5;border:0;font-weight:600;cursor:pointer}
+small{display:block;color:#604a3d;margin-block:6px}#result{font-weight:600;color:#781333}body{padding:0 16px 24px}
+</style></head><body><main>
+<strong>IPEM 187 · School 2.0</strong><h1>Подключение тестового портала</h1>
+<p>Укажи публичные данные проекта Supabase. Этот файл соберёт <b>index.html</b> на твоём устройстве. Оба значения будут видны в нём.</p>
+<form autocomplete="off">
+<label for="url">Project URL</label><input type="url" required id="url" placeholder="https://….supabase.co" spellcheck="false">
+<small>Скопируй из окна Connect в своём проекте.</small>
+<label for="key">Publishable key</label><input required id="key" placeholder="sb_publishable_…" spellcheck="false">
+<small>В разделе API Keys выбери публичный ключ. Пароль, service_role и sb_secret сюда не вводи.</small>
+<button>Скачать index.html</button>
+</form>
+<p role="status" id="result"></p>
+<small>Сборка не запускает SQL, не отправляет письма и не публикует сайт. Для новостей и входа в готовом портале нужен интернет.</small>
+</main><script>
+const template = 'PORTAL_BASE64';
+document.querySelector('form').onsubmit = e => {
+  e.preventDefault();
+  const url = document.querySelector('#url').value.trim().replace(/\/$/,'');
+  const key = document.querySelector('#key').value.trim();
+  const result = document.querySelector('#result');
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)) {
+    result.textContent='Нужен стандартный Project URL без пути и параметров.';return;
+  }
+  if (!/^sb_publishable_[A-Za-z0-9_-]{16,200}$/.test(key)) {
+    result.textContent='Разрешён только публичный ключ с префиксом sb_publishable_.';return;
+  }
+  const html = new TextDecoder().decode(Uint8Array.from(atob(template), c=>c.charCodeAt(0)))
+    .replace('IPEM_PROJECT_URL',url).replace('IPEM_PUBLIC_KEY',key);
+  const a=document.createElement('a');
+  a.download='index.html';
+  a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  result.textContent='Открой скачанный index.html в браузере. В разделе Noticias выбери Ingreso del personal.';
+};
+</script></body></html>

@@ -7,16 +7,10 @@ La demo pública sigue funcionando sin conexión. El HTML todavía no usa Supaba
 1. En Supabase, desactivá el registro abierto (**Allow new users to sign up**), las sesiones anónimas de Auth y los proveedores que no se usen. Conservá el acceso por correo. La configuración local de `config.toml` no modifica el proyecto alojado. Los visitantes usan el rol de base `anon` sin iniciar sesión.
 2. Desde la raíz ejecutá `node scripts/setup-sql.cjs > ipem187-setup.sql` y pegá el contenido en **SQL Editor** del proyecto vacío. Ejecutalo una sola vez como propietario. El resultado esperado es `IPEM 187 | schema ready`. Otra opción es aplicar las dos migraciones en orden con la CLI. Usá un solo método. Si ya se aplicó la primera migración, revisá los datos existentes antes de aplicar solo la segunda. Las noticias existentes deben cumplir el formato bilingüe.
 3. Mantené `school_private` fuera de los esquemas expuestos a la API. No incluyas claves privilegiadas, contraseñas ni tokens en el HTML o en Git. No uses datos de estudiantes.
-4. Antes de enviar invitaciones, configurá la URL de retorno de Auth hacia una página de aceptación que permita elegir la contraseña. Esa página aún no está implementada. A continuación, un operador del proyecto podrá usar **Authentication → Users → Invite user** para la primera cuenta. Verificá la identidad y copiá el UUID de esa cuenta.
-5. Solo el propietario ejecuta la siguiente consulta inicial en SQL Editor, reemplazando `UUID_DE_LA_INVITACION`. Verificá que devuelva una fila. Ningún visitante se convierte automáticamente en administrador.
-
-```sql
-insert into school_private.staff (user_id, role)
-select id, 'admin' from auth.users
-where id = 'UUID_DE_LA_INVITACION'::uuid and invited_at is not null
-  and not exists (select 1 from school_private.staff where role = 'admin')
-returning user_id, role;
-```
+4. En Authentication → Emails → Templates → Invite user, guardá [la plantilla de invitación](../portal/invite.html) antes de invitar. Usa el código de un solo uso `{{ .Token }}`. La versión conectada funciona sin URL de redirección. Prepará el archivo con [el generador](../portal/README.md).
+5. En Authentication → Users → Invite user, invitá al propietario de prueba. Con el servicio de correo incorporado puede ser necesario usar una dirección del equipo de Supabase. Verificá el correo y copiá el UUID del usuario invitado.
+6. Solo el propietario ejecuta [first-admin.sql](first-admin.sql) en SQL Editor, reemplazando el UUID de ceros por el de su invitación. Comprobá el resultado `first admin assigned`. El script se detiene si ya hay un administrador. Nadie recibe acceso por ser el primer visitante.
+7. En el archivo generado, abrí Noticias → Ingreso del personal → Tengo un código. Ingresá correo y código y elegí una contraseña de al menos 12 caracteres. Verificá que aparezca Administración.
 
 Los permisos de la cuenta se activan al confirmar el correo. Para invitar a más personas se necesita un operador de Supabase o un servicio de confianza que verifique el rol administrativo antes de llamar a `auth.admin.inviteUserByEmail`. El administrador de la escuela no necesita acceso al panel de infraestructura.
 

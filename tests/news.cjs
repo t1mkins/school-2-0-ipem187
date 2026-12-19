@@ -1,11 +1,18 @@
 const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
 const fixture = require('./editorial.cjs');
 const setupSQL = require('../scripts/setup-sql.cjs');
 
 async function check() {
   const { db, query, denied, login, uid } = await fixture();
   await db.exec(setupSQL());
-  await db.exec(`insert into school_private.staff values ('${uid(2)}','admin')`);
+  const bootstrap = readFileSync(join(__dirname,'../supabase/first-admin.sql'),'utf8');
+  const appoint = n => db.exec(bootstrap.replace(":= '00000000-0000-0000-0000-000000000000'", ":= '"+uid(n)+"'"));
+  await assert.rejects(db.exec(bootstrap), /Check the invited user/);
+  await assert.rejects(appoint(4), /Check the invited user/);
+  await appoint(2);
+  await assert.rejects(appoint(1), /already exists/);
   const invite = (n, role) => `select public.set_staff_role('${uid(n)}',${role ? "'"+role+"'" : 'null'})`;
   const role = async () => (await query('select public.my_staff_role() as role'))[0].role;
   const content = { title_es:'Ejemplo', body_es:'Texto', title_en:'Example', body_en:'Text' };

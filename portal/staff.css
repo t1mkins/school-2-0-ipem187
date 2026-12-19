@@ -1,0 +1,21 @@
+#staff{width:min(620px,100% - 28px);max-height:90vh;max-height:90dvh;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px;padding:clamp(16px,4vw,32px);background:var(--paper);color:var(--ink);box-shadow:4px 6px var(--sun)}
+#staff::backdrop{background:rgba(50,29,26,.46)}
+@media(prefers-reduced-motion:no-preference){#staff[open]{animation:page-in var(--entrance) var(--ease)}}
+body:has(#staff[open]){overflow:hidden}
+#staff h2{font-size:32px;margin:12px 40px 16px 0}
+#staff h3{color:var(--wine);margin:24px 0 8px}
+#staff .exit{position:absolute;top:16px;right:16px;min-width:44px;color:var(--wine);font-size:25px}
+#staff .actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+#staff label{display:block;margin:12px 0;font-size:15px;color:var(--wine);font-weight:500}
+#staff input,#staff textarea{width:100%;display:block;padding:10px 12px;margin-top:4px;background:#fffef9;border:1px solid var(--muted);border-radius:8px;font:400 16px/1.45 "DM Sans",sans-serif;color:var(--ink)}
+#staff textarea{min-height:104px;resize:vertical}
+#staff .entry{border-top:1px solid var(--line);padding:12px 0}
+#staff .entry .actions{margin-top:4px}
+#staff .feedback:not(:empty){padding:12px 16px;background:var(--butter);border-radius:8px;color:var(--wine);margin-top:12px}
+#staff button:disabled{opacity:.6;cursor:wait}
+#staff,.feed .news-body{overflow-wrap:anywhere}
+.feed .news-body p{white-space:pre-wrap}
+.feed .news-body{min-width:0}
+.feed>.feed-message{grid-column:1/-1}
+.open-staff{gap:8px}
+#news .open-staff{margin-top:8px}
