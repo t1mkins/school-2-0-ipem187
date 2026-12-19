@@ -249,3 +249,64 @@ body:has(#staff[open]){overflow:hidden}
  #staff .story-form .actions button{padding:8px 4px;font-size:14px;line-height:1.3}
  #staff .story-form .actions button:nth-child(2){border-radius:8px;border:1px solid var(--line)}
 }
+
+/* Administrator directory */
+.team,.role-sheet{max-width:880px}
+.role-sheet{max-width:630px}
+.team-guide{border-left:4px solid var(--sun);background:var(--butter);margin-top:18px;padding:0 16px}
+.team-guide summary{padding:12px 0;cursor:pointer;color:var(--wine);font-weight:500}
+.team-guide p{padding-bottom:16px;font-size:15px}
+#staff .team .desk-search{margin:20px 0 12px}
+.team-filters{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.role-filter{border-radius:8px;padding:10px 16px;min-height:44px;font-size:15px;color:var(--wine);border:1px solid var(--line);font-weight:500}
+.role-filter:hover{background:var(--butter)}
+.role-filter[aria-pressed=true]{background:var(--sun);color:var(--ink);border-color:transparent}
+.team-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 176px;gap:12px;align-items:center;border-top:1px solid var(--line);padding:18px 0}
+.team-person{display:flex;align-items:center;gap:14px;min-width:0}
+.team-person>div{min-width:0}
+#staff .team-person h3{font:500 17px/1.35 "DM Sans",sans-serif}
+.team-person small{display:block;margin-top:2px}
+.team-person .initial{width:44px;height:44px;background:var(--butter);border-radius:12px;font:500 26px/1 var(--display);padding-top:4px}
+.role-badge{color:var(--wine);font-size:14px;font-weight:500;justify-self:start;line-height:1.4}
+.role-badge[data-role=admin]{font-weight:600;text-decoration:underline;text-decoration-color:var(--sun);text-decoration-thickness:3px;text-underline-offset:4px}
+.role-badge[data-role=none]{color:var(--secondary)}
+#staff .role-action,.self-role{justify-self:end}
+#staff .role-action{border:1px solid var(--line);font-size:14px}
+.self-role{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+.role-sheet .team-person{padding:20px 0;border-bottom:1px solid var(--line)}
+#staff .role-sheet .back-link{padding:0}
+.current-role,.role-change{color:var(--wine);padding:18px 0}
+.role-change{display:flex;align-items:center;gap:12px;font-size:18px}
+.team-note{background:var(--butter);border-left:4px solid var(--sun);padding:14px;margin:12px 0}
+.role-choice{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:20px 12px;text-align:left;color:var(--wine);border-top:1px solid var(--line)}
+.role-choice:hover{background:var(--butter)}
+.role-choice small{display:block;margin-top:4px;color:var(--secondary)}
+.role-choice b{font-size:18px}
+.role-choice .icon:first-child{width:22px;height:22px}
+#staff .role-sheet .actions{margin-top:28px}
+@media(prefers-reduced-motion:no-preference){
+ #staff :is(.team,.role-sheet,.people){animation:update-in var(--panel) var(--ease)}
+}
+@media(max-width:1020px){
+ .team-row{grid-template-columns:1fr auto;gap:8px 4px;padding:16px 0 12px}
+ .team-person{grid-column:1/-1;gap:12px}
+ .role-badge{margin-left:56px}
+ .self-role{min-height:44px}
+ .role-filter{padding:8px 10px}
+}
+@media(max-width:850px){
+ #staff .rail-menu .tool{flex:1 1 auto;min-width:44px}
+}
+@media(max-width:560px){
+ .team-filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+ .role-filter{font-size:14px;padding-inline:4px}
+ .team-guide{margin-top:12px;padding:0 12px;font-size:14px}
+ #staff .team-person h3{font-size:16px}
+ .team-person .initial{width:40px;height:44px}
+ .role-badge{margin-left:0}
+ .self-role{font-size:12px}
+ #staff .role-action{font-size:13px;padding-inline:10px}
+ .role-sheet .btn{flex:1;padding:10px 6px;line-height:1.2;font-size:14px}
+ .role-choice{padding-inline:4px}
+ .role-change{gap:8px;font-size:16px}
+}

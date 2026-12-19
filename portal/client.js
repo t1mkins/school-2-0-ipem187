@@ -111,7 +111,17 @@ async function run(action) {
     const accessError = error.code==='42501' || error.status===401;
     if (accessError && role) await endSession();
     dialog.scrollTop=pageArea.scrollTop=0;
-    feedback.textContent = error.code==='23503'
+    const teamError=section==='team' && role==='admin';
+    if (teamError && (error.code==='P0001' || error.code==='22023')) {
+      screen(tr('Equipo y roles','Team & roles'),tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory()));
+    }
+    feedback.textContent = teamError && (error.code==='P0001' || error.code==='22023')
+      ? tr('Los datos de la cuenta cambiaron. Actualizá la lista antes de volver a intentarlo.',
+           'Account details changed. Refresh the directory before trying again.')
+      : teamError && (error.code==='PGRST202' || error.code==='42883')
+      ? tr('Para gestionar roles, aplicá staff-roles.sql en Supabase y actualizá la lista.',
+           'To manage roles, run staff-roles.sql in Supabase and refresh this list.')
+      : error.code==='23503'
       ? tr('Hay una revisión pendiente. Resolvé el borrador vinculado antes de eliminar la noticia.',
            'An unfinished revision exists. Resolve the linked draft before deleting this story.')
       : error.code==='PGRST202' || error.code==='42883'
@@ -212,7 +222,7 @@ async function checkRole() {
   identity=session?.user?.email || '';
   role=next;
   renderFeed();
-  await dashboard();
+  await dashboard('home',next);
 }
 // Accept the standard Supabase invitation without navigating to its redirect.
 // Never fetch the pasted URL, log it, or forward its other query parameters.
@@ -391,6 +401,9 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  team:'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 20a7 6 0 0 1 14 0M17 5a3 3 0 0 1 0 6m1 4q4 1 4 5',
+  shield:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Zm-4 10 3 3 5-6',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2',
   check:'m5 12 5 5L20 6',
   home:'m3 10 9-7 9 7v10H15v-7H9v7H3z',
   account:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
@@ -531,7 +544,7 @@ function recordItem(row) {
 
 const sectionNames=()=>({
   home:tr('Inicio','Home'), news:tr('Noticias','News'), draft:tr('Borradores','Drafts'),
-  archive:tr('Archivo','Archive'), account:tr('Cuenta','Account')
+  archive:tr('Archivo','Archive'), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
 });
 function navigation() {
   const school=element('div','','rail-school');
@@ -542,7 +555,7 @@ function navigation() {
   menu.setAttribute('role','navigation');
   menu.setAttribute('aria-label',roleName());
   for (const [key,name] of Object.entries(sectionNames())) {
-    if (key==='archive' && role!=='admin') continue;
+    if ((key==='archive' || key==='team') && role!=='admin') continue;
     const item=tool(key,name,()=>{
       if (!canLeave()) return;
       searchText='';
@@ -553,6 +566,153 @@ function navigation() {
     menu.append(item);
   }
   rail.replaceChildren(school,menu,element('small',tr('Prototipo no oficial','Unofficial prototype'),'rail-note'));
+}
+
+// The directory is fetched only inside Equipo. Keep it out of the public feed and storage.
+function roleLabel(value) {
+  if (value==='admin') return tr('Administración','Administrator');
+  if (value==='editor') return tr('Personal','Staff');
+  return tr('Sin rol','No role');
+}
+function roleHelp(value) {
+  if (value==='admin') return tr('Puede gestionar roles y editar, publicar, archivar o eliminar noticias.',
+    'Can manage roles and edit, publish, archive or delete news.');
+  if (value==='editor') return tr('Puede crear borradores propios y publicar noticias nuevas.',
+    'Can write their own drafts and publish new stories.');
+  return tr('Pierde el acceso al panel. Se conservan la cuenta, los borradores y las noticias.',
+    'Loses panel access. The account, drafts and stories are kept.');
+}
+function personSummary(person) {
+  const summary=element('div','','team-person');
+  const label=element('div');
+  label.append(element('h3',person.email));
+  const status=person.is_self?tr('Tu cuenta','Your account'):!person.confirmed?
+    tr('Invitación pendiente','Invitation pending'):tr('Correo confirmado','Email confirmed');
+  label.append(element('small',status));
+  const initial=element('span',person.email.slice(0,1).toUpperCase(),'initial');
+  initial.setAttribute('aria-hidden','true');
+  summary.append(initial,label);
+  return summary;
+}
+
+function chooseRole(person,back) {
+  const panel=element('div','','role-sheet');
+  panel.append(tool('back',tr('Equipo','Team'),back,'back-link'),personSummary(person));
+  const current=person.assigned_role;
+  panel.append(element('p',tr('Rol actual · ','Current role · ')+roleLabel(current),'current-role'));
+  if (!person.confirmed) panel.append(element('p',tr(
+    'El acceso se activa cuando la persona confirma su correo.',
+    'Access starts when the person confirms their email.'),'team-note'));
+  for (const value of ['editor','admin',null]) {
+    if (value===current) continue;
+    const label=value?roleLabel(value):tr('Quitar acceso','Revoke access');
+    const choice=button('',()=>confirmRole(person,value,back),'role-choice');
+    choice.dataset.role=value || 'none';
+    const info=element('span');
+    info.append(element('b',label),element('small',roleHelp(value)));
+    choice.append(icon(value==='admin'?'shield':value?'edit':'lock'),info,icon('arrow'));
+    panel.append(choice);
+  }
+  screen(current?tr('Cambiar rol','Change role'):tr('Asignar rol','Assign role'),panel);
+  goBack=back;
+}
+
+function confirmRole(person,next,back) {
+  const cancel=()=>chooseRole(person,back);
+  const panel=element('div','','role-sheet');
+  const change=element('div','','role-change');
+  change.append(element('b',roleLabel(person.assigned_role)),icon('arrow'),element('b',roleLabel(next)));
+  panel.append(personSummary(person),change,element('p',roleHelp(next)));
+  if (next && !person.confirmed) panel.append(element('p',tr(
+    'El permiso quedará pendiente hasta que confirme su correo.',
+    'Permission will stay pending until the email is confirmed.'),'team-note'));
+  const confirm=button(next ? tr('Confirmar cambio','Confirm change') : tr('Quitar acceso','Revoke access'),async()=>{
+    await result(supabase.rpc('change_staff_role',{
+      account_id:person.account_id, expected_email:person.email,
+      expected_role:person.assigned_role, new_role:next
+    }));
+    const message=next ? roleLabel(next)+' · '+person.email : tr('Acceso retirado · ','Access revoked · ')+person.email;
+    await teamDirectory(message);
+  },'btn primary');
+  const stop=button(tr('Cancelar','Cancel'),cancel,'btn secondary');
+  panel.append(group(stop,confirm));
+  screen(next?tr('¿Confirmás el cambio?','Confirm role change?'):tr('¿Quitar acceso?','Revoke access?'),panel);
+  goBack=cancel;
+  stop.focus({preventScroll:true});
+}
+
+async function teamDirectory(message='') {
+  const heading=element('div','','list-heading');
+  const again=tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory());
+  heading.append(element('h2',tr('Equipo y roles','Team & roles')),again);
+  const team=element('div','','team');
+  const people=element('div',tr('Cargando…','Loading…'),'people');
+  team.append(heading,people);
+  screen('',team);
+  const members=await result(supabase.rpc('list_staff_accounts')).catch(error=>{
+    people.textContent=message;
+    throw error;
+  });
+  const search=element('label','','desk-search');
+  const input=element('input');
+  input.type='search';
+  input.autocomplete='off';
+  input.placeholder=tr('Buscar por correo','Search by email');
+  input.setAttribute('aria-label',input.placeholder);
+  search.append(icon('search'),input);
+  const filters=element('div','','team-filters');
+  filters.setAttribute('role','group');
+  filters.setAttribute('aria-label',tr('Filtrar por rol','Filter by role'));
+  let filter='all';
+  function draw() {
+    const query=input.value.trim().toLowerCase();
+    people.replaceChildren();
+    for (const person of members) {
+      if (filter!=='all' && filter!==person.assigned_role) continue;
+      if (!person.email.toLowerCase().includes(query)) continue;
+      const row=element('div','','team-row');
+      const badge=element('span',roleLabel(person.assigned_role),'role-badge');
+      badge.dataset.role=person.assigned_role || 'none';
+      row.append(personSummary(person),badge);
+      if (!person.is_self) {
+        const change=tool('edit',person.assigned_role?tr('Cambiar rol','Change role'):tr('Asignar rol','Assign role'),()=>{
+          const scroll=pageArea.scrollTop;
+          chooseRole(person,()=>{
+            screen('',team);
+            pageArea.scrollTop=scroll;
+            change.focus({preventScroll:true});
+          });
+        },'role-action');
+        change.setAttribute('aria-label',change.textContent+' · '+person.email);
+        row.append(change);
+      } else {
+        const own=element('span','','self-role');
+        own.append(icon('lock'),tr('Tu rol está protegido','Your role is protected'));
+        row.append(own);
+      }
+      people.append(row);
+    }
+    if (!people.children.length) people.append(element('p',tr('Sin coincidencias.','No matches.'),'desk-empty'));
+  }
+  for (const key of ['all','admin','editor',null]) {
+    const label=key==='all'?tr('Todos','All'):roleLabel(key);
+    const count=members.filter(p=>key==='all' || p.assigned_role===key).length;
+    const tab=button(label+' · '+count,()=>{
+      filter=key;
+      for (const item of filters.children) item.setAttribute('aria-pressed',String(item===tab));
+      draw();
+    },'role-filter');
+    tab.setAttribute('aria-pressed',String(filter===key));
+    filters.append(tab);
+  }
+  input.oninput=draw;
+  const guide=element('details','','team-guide');
+  guide.append(element('summary',tr('¿Cómo agrego a alguien?','How do I add someone?')),
+    element('p',tr('Pedile a quien gestiona Supabase que envíe una invitación desde Authentication → Users → Invite user. Después, actualizá esta lista y elegí «Asignar rol».',
+      'Ask the Supabase project operator to send an invitation from Authentication → Users → Invite user. Then refresh this list and select “Assign role”.')));
+  team.replaceChildren(heading,guide,search,filters,people);
+  draw();
+  feedback.textContent=message;
 }
 
 function account() {
@@ -680,20 +840,32 @@ function listing(group) {
   return list;
 }
 
-async function dashboard(next='home') {
+async function dashboard(next='home',verifiedRole=null) {
+  // Remove the previous view while rechecking permissions on navigation.
+  const list=element('div',tr('Cargando…','Loading…'),'workspace');
+  body.replaceChildren(list);
+  const retry=error=>{
+    list.replaceChildren(tool('reload',tr('Reintentar','Retry'),()=>dashboard(next)));
+    throw error;
+  };
+  const current=verifiedRole || await result(supabase.rpc('my_staff_role')).catch(retry);
+  if (!['admin','editor'].includes(current)) {
+    await endSession();
+    feedback.textContent=tr('Ya no tenés acceso al panel.','You no longer have panel access.');
+    return;
+  }
+  role=current;
   const admin=role==='admin';
+  if (!admin && ['team','archive'].includes(next)) next='home';
   if (section!==next) searchText='';
   section=next;
+  if (section==='team') return teamDirectory();
   if (section==='account') return account();
-  const list=element('div',tr('Cargando…','Loading…'),'workspace');
   screen('',list);
   const [drafts,all]=await Promise.all([
     result(supabase.from('submissions').select('id,content,publication_id').eq('kind','news').eq('state','draft')),
     result(admin?published():published().is('archived_at',null))
-  ]).catch(error=>{
-    list.replaceChildren(tool('reload',tr('Reintentar','Retry'),()=>dashboard(section)));
-    throw error;
-  });
+  ]).catch(retry);
   const parents=new Map(all.map(row=>[row.id,row]));
   for (const draft of drafts) draft.parent=parents.get(draft.publication_id);
   const groups={

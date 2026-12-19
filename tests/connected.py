@@ -35,6 +35,14 @@ def check(browser, origin, width):
     verified = []
     removed = []
     delete_error = None
+    staff_error = None
+    revoked = False
+    changes = []
+    members = [
+        dict(account_id='staff', email='admin@example.org', assigned_role='admin', confirmed=True, is_self=True),
+        dict(account_id='two', email='biblioteca@example.org', assigned_role='editor', confirmed=True, is_self=False),
+        dict(account_id='three', email='docencia@example.org', assigned_role=None, confirmed=False, is_self=False),
+    ]
     def snap(name):
         if getenv('PANEL_SCREENSHOTS'):
             page.mouse.move(0,0)
@@ -57,7 +65,20 @@ def check(browser, origin, width):
         elif path.endswith('/auth/v1/user'):
             response = {'id':'staff','email':'invite@example.org'}
         elif path.endswith('/my_staff_role'):
-            response = 'admin' if admin else 'editor'
+            response = None if revoked else 'admin' if admin else 'editor'
+        elif path.endswith('/list_staff_accounts'):
+            assert admin
+            if staff_error:
+                return {'code':staff_error,'message':'Rejected'}
+            response = members
+        elif path.endswith('/change_staff_role'):
+            assert admin and method=='POST'
+            person=next(m for m in members if data['account_id']==m['account_id'])
+            assert not person['is_self'] and data['expected_email']==person['email']
+            if data['expected_role']!=person['assigned_role']:
+                return {'code':'P0001','message':'Conflict'}
+            person['assigned_role']=data['new_role']
+            changes.append(data['new_role'])
         elif path.endswith('/submissions'):
             if method == 'POST':
                 drafts.append({**data,'id':'new'})
@@ -100,13 +121,24 @@ def check(browser, origin, width):
     }''')
     page.route('https://**',lambda r:r.abort())
     page.goto(origin+'setup.html')
+    page.click('summary')
+    sql=(Path(__file__).resolve().parents[1]/'supabase/migrations/20261218000400_staff_roles.sql').read_text()
+    assert get('#sql').input_value()==sql
+    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedSQL=text}}})")
+    page.click('#copy')
+    assert page.evaluate('window.copiedSQL')==sql
+    page.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw new Error('blocked')}}")
+    page.click('#copy')
+    expect(get('#copied')).to_contain_text('вручную')
+    assert get('#sql').evaluate('n=>n.selectionStart===0 && n.selectionEnd===n.value.length')
+    page.click('summary')
     page.fill('#url','https://'+'x'*20+'.supabase.co')
     page.fill('#key','sb_secret_invalid')
-    page.click('button')
+    page.click('form button')
     assert 'sb_publishable_' in get('#result').inner_text()
     page.fill('#key','sb_publishable_'+'x'*25)
     with page.expect_download() as dl:
-        page.click('button')
+        page.click('form button')
     assert dl.value.suggested_filename=='index.html'
     dl.value.save_as(folder/'index.html')
     page.reload()
@@ -136,6 +168,7 @@ def check(browser, origin, width):
     page.click('#staff [type=submit]')
     expect(get('#staffTitle')).to_have_text('Redacción')
     expect(tab('archive')).to_have_count(0)
+    expect(tab('team')).to_have_count(0)
     expect(get('.notebook')).to_be_visible()
     fits()
     get('#staff').get_by_text('Nueva noticia').click()
@@ -249,8 +282,66 @@ def check(browser, origin, width):
     expect(get('.notebook')).to_contain_text('New story')
     fits()
     snap('home-en')
+    tab('team').click()
+    expect(get('.team-row')).to_have_count(3)
+    expect(get('.team')).to_contain_text('Your role is protected')
+    expect(get('.team')).to_contain_text('Invitation pending')
+    fits()
+    snap('team-en')
     tab('account').click()
     get('.account-options button').click()
+    staff_error='PGRST202'
+    tab('team').click()
+    expect(get('.feedback')).to_contain_text('staff-roles.sql')
+    staff_error=None
+    get('.team').get_by_text('Actualizar').click()
+    expect(get('.team-row')).to_have_count(3)
+    expect(get('.team-row').first.locator('button')).to_have_count(0)
+    expect(get('.team')).to_contain_text('Invitación pendiente')
+    fits()
+    snap('team')
+    for size in [320,390,600,768,851,1024,1101,1440]:
+        page.set_viewport_size({'width':size,'height':740})
+        fits()
+    page.set_viewport_size({'width':width,'height':820})
+    get('.role-filter').last.click()
+    expect(get('.team-row')).to_have_count(1)
+    get('.role-filter').first.click()
+    page.fill('.team input','DOCENCIA')
+    expect(get('.team-row')).to_have_count(1)
+    get('.role-action').click()
+    expect(get('.role-sheet')).to_contain_text('docencia@example.org')
+    fits()
+    snap('choices')
+    get('[data-role=editor].role-choice').click()
+    expect(get('.role-sheet')).to_contain_text('Sin rol')
+    get('.role-sheet').get_by_text('Cancelar').click()
+    page.keyboard.press('Escape')
+    expect(get('.team input')).to_have_value('DOCENCIA')
+    assert not changes
+    get('.role-action').click()
+    get('[data-role=editor].role-choice').click()
+    get('.role-sheet .primary').click()
+    expect(get('.feedback')).to_contain_text('Personal · docencia')
+    expect(get('.team-row').last).to_contain_text('Personal')
+    assert changes==['editor']
+    # Another administrator made a change while the confirmation was open.
+    get('.role-action').first.click()
+    get('[data-role=admin].role-choice').click()
+    members[1]['assigned_role']=None
+    get('.role-sheet .primary').click()
+    expect(get('.feedback')).to_contain_text('cambiaron')
+    assert changes==['editor']
+    get('#staff').get_by_text('Actualizar',exact=True).click()
+    for value,label in [('admin','Administración'),('editor','Personal'),('none','Sin rol')]:
+        get('.role-action').first.click()
+        get('.role-choice[data-role='+value+']').click()
+        expect(get('.role-sheet')).to_contain_text('biblioteca@example.org')
+        if value=='admin':
+            snap('confirm-role')
+        get('.role-sheet .primary').click()
+        expect(get('.team-row').nth(1).locator('.role-badge')).to_have_text(label)
+    assert changes==['editor','admin','editor',None]
     tab('news').click()
     expect(get('.record')).to_have_count(2)
     snap('list')
@@ -277,7 +368,9 @@ def check(browser, origin, width):
         assert not removed
     delete_error=None
     get('.confirm-delete').get_by_text('Cancelar').click()
-    get('[data-section=draft]').click()
+    tab('draft').click()
+    expect(get('.record')).to_have_count(1)
+    expect(get('.record')).to_contain_text('Reunión de familias')
     get('.record .remove').click()
     get('.confirm-delete .primary').click()
     expect(get('#staff .feedback')).to_have_text('Borrador eliminado.')
@@ -297,8 +390,16 @@ def check(browser, origin, width):
     assert removed==['draft','sample','second']
     expect(get('.record')).to_have_count(0)
     fits()
+    admin=False
+    tab('team').click()
+    expect(tab('team')).to_have_count(0)
+    expect(get('.notebook')).to_be_visible()
+    revoked=True
+    tab('draft').click()
+    expect(get('#staffTitle')).to_have_text('Ingreso del personal')
+    expect(get('.feedback')).to_contain_text('Ya no tenés acceso')
     assert not errors, errors
-    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, cancel and deletion')
+    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management and session revocation')
     page.close()
 
 with TemporaryDirectory() as temp, sync_playwright() as pw:

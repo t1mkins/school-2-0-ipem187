@@ -30,6 +30,46 @@ async function check() {
   await assert.rejects(query(invite(4,'editor')), {code:'22023'}); // no invitation
   await assert.rejects(query(invite(3,'owner')), {code:'22023'});
   for (const n of [1,3,5]) await query(invite(n,'editor'));
+
+  const directory = 'select * from public.list_staff_accounts()';
+  const change = (n, expected, next, email='user'+n+'@example.org') =>
+    query('select public.change_staff_role($1,$2,$3,$4)',[uid(n),email,expected,next]);
+  const accounts = await query(directory);
+  assert.deepEqual(accounts.map(a=>a.account_id), [2,1,3,5,6].map(uid));
+  assert.deepEqual(accounts[0], {account_id:uid(2),email:'user2@example.org',assigned_role:'admin',confirmed:true,is_self:true});
+  assert.equal(accounts[3].confirmed,false);
+  assert.equal(accounts[4].assigned_role,null);
+  // The patch can be run again on an existing school without changing roles.
+  await db.exec('reset role');
+  await db.exec(readFileSync(join(__dirname,'../supabase/migrations/20261218000400_staff_roles.sql'),'utf8'));
+  await login(2);
+  assert.deepEqual(await query(directory),accounts);
+  await denied('select * from auth.users');
+  await denied('select * from school_private.staff');
+  for (const next of ['editor',null]) await assert.rejects(change(2,'admin',next),{code:'42501'});
+  await assert.rejects(change(4,null,'admin'),{code:'22023'});
+  await assert.rejects(change(6,null,'owner'),{code:'22023'});
+  await assert.rejects(change(6,null,'admin','other@example.org'),{code:'P0001'});
+  await change(6,null,'editor');
+  await assert.rejects(change(6,null,'admin'),{code:'P0001'});
+  await change(6,'editor','admin');
+  await login(6);
+  assert.equal(await role(),'admin');
+  assert.equal((await query(directory)).length,5);
+  await login(2);
+  await change(6,'admin','editor');
+  await login(6);
+  assert.equal(await role(),'editor');
+  await denied(directory);
+  await login(2);
+  await change(6,'editor',null);
+  assert.deepEqual(await query(directory),accounts);
+  for (const n of [0,1,4,5,6]) {
+    await login(n);
+    await denied(directory);
+    await assert.rejects(change(3,'editor','admin'),{code:'42501'});
+  }
+  console.log('PASS private staff directory, self protection, stale changes, promotions, demotion and revocation');
   for (const n of [0,4,5,6]) { // visitor, no invite, unconfirmed, no assigned role
     await login(n);
     await denied(start);

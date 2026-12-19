@@ -26,6 +26,8 @@ async function fixture() {
     insert into auth.users values
       ('${uid(1)}', now(), now()), ('${uid(2)}', now(), now()), ('${uid(3)}', now(), now()),
       ('${uid(4)}', null, now()), ('${uid(5)}', now(), null), ('${uid(6)}', now(), now());
+    alter table auth.users add column email varchar(255), add column deleted_at timestamptz;
+    update auth.users set email='user' || right(id::text,1) || '@example.org';
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `);
   return { db, query, denied, login, uid };

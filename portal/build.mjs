@@ -30,5 +30,8 @@ for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
 }
 const dir = join(root,'dist');
 await mkdir(dir,{recursive:true});
-const setup = (await read('setup.html')).replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
+const rolePatch = await read('../supabase/migrations/20261218000400_staff_roles.sql');
+const setup = (await read('setup.html'))
+  .replace('STAFF_ROLES_SQL',()=>rolePatch.replaceAll('&','&amp;').replaceAll('<','&lt;'))
+  .replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
 await writeFile(join(dir,'setup.html'),setup);
