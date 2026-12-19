@@ -47,7 +47,7 @@ En Chromium se verificaron 360 y 1280 px, ambos idiomas, persistencia al recarga
 
 Firefox también se probó sin conexión abriendo el archivo local con y sin JavaScript.
 
-La demo sigue siendo estática. [La preparación para Supabase](supabase/README.md) incluye roles por invitación, publicación directa de noticias nuevas por el personal y edición, archivo y eliminación definitiva por administración. La [versión de prueba conectada](portal/README.md) se genera por separado. El acceso y la publicación se probaron con respuestas simuladas. No hay despliegue ni cuentas de estudiantes.
+La demo sigue siendo estática. [La preparación para Supabase](supabase/README.md) incluye roles por invitación, publicación directa de noticias nuevas por el personal y edición, archivo y eliminación definitiva por administración. La [versión de prueba conectada](portal/README.md) se genera por separado. Incluye el panel a pantalla completa con inicio, noticias, borradores, archivo, cuenta y vista previa bilingüe. Si ya funciona la eliminación, solo necesitás actualizar el HTML. El acceso y la publicación se probaron con respuestas simuladas. No hay despliegue ni cuentas de estudiantes.
 
 ## English
 
@@ -59,7 +59,7 @@ Run the Python command above from the repository root, then open [the local port
 
 In [demo/index.html](demo/index.html), edit `buildDemoSchedule()`, `SLOTS` and `classes` for sample entries, `subjects` for bilingual subject names, both `translations` dictionaries for page content and `events` for March 2027 dates. After edits to the `portal-data` block, run `node scripts/preview.cjs` to refresh the bilingual markup and script-free timetable from the same records. The Monday morning preview, Week and By class views read the same records. Choose **Year 6 B · Afternoon · Friday** for the empty state.
 
-Chromium checks covered 360 and 1280 px, both locales, persistence, timetable views and filters, reset, navigation, mobile menu, preview and calendar. Firefox also opened the local file offline with JavaScript enabled and disabled. Physical phones were not tested. The [Supabase setup](supabase/README.md) includes invitation-based roles, direct publication of new stories by staff, and admin-only revisions, archiving and permanent deletion. For an empty test project, generate the single SQL Editor script with `node scripts/setup-sql.cjs > ipem187-setup.sql`. The separate [connected build](portal/README.md) supports invitations, staff sign-in and news. Browser tests used simulated Auth and API responses. Live verification is pending. No site deployment.
+Chromium checks covered 360 and 1280 px, both locales, persistence, timetable views and filters, reset, navigation, mobile menu, preview and calendar. Firefox also opened the local file offline with JavaScript enabled and disabled. Physical phones were not tested. The [Supabase setup](supabase/README.md) includes invitation-based roles, direct publication of new stories by staff, and admin-only revisions, archiving and permanent deletion. For an empty test project, generate the single SQL Editor script with `node scripts/setup-sql.cjs > ipem187-setup.sql`. The separate [connected build](portal/README.md) supports invitations, staff sign-in and a full-screen news desk with bilingual previews. Projects that already support deletion need only a new HTML file. Browser tests used simulated Auth and API responses. Live verification is pending. No site deployment.
 
 ## Pruebas locales / Local checks
 

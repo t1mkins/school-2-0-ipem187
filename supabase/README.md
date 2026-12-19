@@ -4,7 +4,7 @@ La demo pública sigue funcionando sin conexión. La [versión conectada](../por
 
 ## Actualización de un proyecto con noticias y acceso ya configurados
 
-Ejecutá solo [la migración de eliminación](migrations/20261218000300_delete_news.sql) en SQL Editor. Verificá el resultado `news deletion ready`. La instalación no elimina registros. Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
+Si ya funciona la eliminación, solo hace falta generar el nuevo HTML. Si todavía falta esa función, ejecutá solo [la migración de eliminación](migrations/20261218000300_delete_news.sql) en SQL Editor. Verificá el resultado `news deletion ready`. La instalación no elimina registros. Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
 ## Instalación en un proyecto nuevo de prueba
 

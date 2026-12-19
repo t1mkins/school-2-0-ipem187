@@ -11,6 +11,7 @@ const js = await build({
 });
 const code = js.outputFiles[0].text;
 const css = await read('staff.css');
+const flight = await read('flight.svg');
 let template = await read('../demo/index.html');
 // Remove sample stories from both locations before loading the test feed.
 template = template.replace(/<div class="cards">\s*<article (?:id="story-1" )?class="news-card">[\s\S]*?<\/article>\s*<\/div>/g,
@@ -23,7 +24,7 @@ template = template
   .replace('class="foot-links">','class="foot-links"><button class="text-link live open-staff" type="button"></button>')
   .replace('</style>', () => css + '</style>')
   .replace('</head>', '<meta name="referrer" content="no-referrer"></head>')
-  .replace('</body>', () => '<dialog id="staff" aria-labelledby="staffTitle"></dialog><script>'+code+'</script></body>');
+  .replace('</body>', () => '<template id="paper-flight">'+flight+'</template><dialog id="staff" aria-labelledby="staffTitle"></dialog><script>'+code+'</script></body>');
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
   if (template.split(token).length !== 2) throw new Error('Missing or duplicate configuration');
 }

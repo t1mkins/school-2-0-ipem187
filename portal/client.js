@@ -10,19 +10,34 @@ title.id='staffTitle';
 const body = element('div');
 const feedback = element('p','','feedback');
 feedback.setAttribute('role','status');
-const close = button('×',()=>dialog.close(),'text-link exit');
+const close = button('×',()=>{if (canLeave()) dialog.close()},'text-link exit');
 const head=element('div','','staff-head');
 const crest=element('span','','crest');
 crest.setAttribute('aria-hidden','true');
 const brand=element('div');
 brand.append(element('small','IPEM 187'),title);
 head.append(crest,brand,close);
-dialog.append(head,feedback,body);
+const rail=element('div','','staff-rail');
+const paper=element('div','','staff-paper');
+const pageArea=element('div','','staff-scroll');
+paper.append(feedback,body);
+pageArea.append(paper);
+dialog.append(rail,head,pageArea);
 
 const es = () => document.documentElement.lang.startsWith('es');
 const tr = (spanish,english) => es() ? spanish : english;
 const access = () => tr('Ingreso del personal','Staff sign-in');
 let role = null;
+let identity = '';
+let section = 'home';
+let dirty = false;
+let goBack = null;
+let searchText = '';
+const roleName=()=>role==='admin'?tr('Administración','Administration'):tr('Redacción','News desk');
+const canLeave=()=>!dirty || window.confirm(tr('¿Salir sin guardar los cambios?','Leave without saving your changes?'));
+window.addEventListener('beforeunload',e=>{
+  if (dirty) { e.preventDefault(); e.returnValue=''; }
+});
 let invitation = false;
 let busy = false;
 let articles = [];
@@ -64,12 +79,21 @@ function submit(form,text,action,...extras) {
   form.append(group(send,...extras));
 }
 function screen(heading,...children) {
-  cancelDelete=null;
+  goBack=null;
+  dirty=false;
   dialog.classList.toggle('wide',!!role);
-  title.textContent=heading;
+  title.textContent=role ? roleName() : heading;
+  close.textContent=role ? tr('Ver sitio','View site') : '×';
+  if (role) close.append(icon('external'));
+  close.setAttribute('aria-label',role ? close.textContent : tr('Cerrar','Close'));
+  if (role) navigation();
+  else rail.replaceChildren();
   feedback.textContent='';
   body.replaceChildren(...children);
-  dialog.scrollTop=0;
+  if (role && heading) body.prepend(element('h2',heading,'sheet-heading'));
+  dialog.scrollTop=pageArea.scrollTop=0;
+  pageArea.tabIndex=-1;
+  pageArea.focus({preventScroll:true});
 }
 async function result(request) {
   const {data,error}=await request;
@@ -86,7 +110,7 @@ async function run(action) {
   catch (error) {
     const accessError = error.code==='42501' || error.status===401;
     if (accessError && role) await endSession();
-    dialog.scrollTop=0;
+    dialog.scrollTop=pageArea.scrollTop=0;
     feedback.textContent = error.code==='23503'
       ? tr('Hay una revisión pendiente. Resolvé el borrador vinculado antes de eliminar la noticia.',
            'An unfinished revision exists. Resolve the linked draft before deleting this story.')
@@ -105,11 +129,14 @@ async function run(action) {
   }
 }
 dialog.oncancel=e=>{
-  if (busy || cancelDelete) e.preventDefault();
-  if (!busy && cancelDelete) cancelDelete();
+  if (busy || goBack || dirty) e.preventDefault();
+  if (!busy && goBack) run(goBack);
 };
 dialog.onclose=()=>{
-  cancelDelete=null;
+  goBack=null;
+  dirty=false;
+  searchText='';
+  rail.replaceChildren();
   body.replaceChildren();
   feedback.textContent='';
   if (invitation) run(endSession);
@@ -118,7 +145,7 @@ dialog.onclose=()=>{
 function renderFeed() {
   const heading = role ? tr('Panel del personal','Staff panel') : access();
   document.querySelectorAll('.open-staff').forEach(btn=>btn.textContent=heading);
-  close.setAttribute('aria-label',tr('Cerrar','Close'));
+  if (!role) close.setAttribute('aria-label',tr('Cerrar','Close'));
   document.querySelector('#feedNote').textContent=tr('Publicaciones del portal de prueba','Test portal publications');
   for (const root of document.querySelectorAll('.feed')) {
     const compact=!!root.closest('#home');
@@ -166,6 +193,8 @@ async function refresh() {
 }
 async function endSession() {
   role=null;
+  identity='';
+  searchText='';
   invitation=false;
   screen(access());
   await supabase.auth.signOut({scope:'local'});
@@ -179,6 +208,8 @@ async function checkRole() {
     feedback.textContent=tr('La administración debe asignarte un rol.','An administrator must assign your role.');
     return;
   }
+  const {session}=await result(supabase.auth.getSession());
+  identity=session?.user?.email || '';
   role=next;
   renderFeed();
   await dashboard();
@@ -270,12 +301,42 @@ function choosePassword(email) {
 function edit(draft=null,original=null) {
   const form=element('form','','story-form');
   const source=draft || original;
-  const archived=!!(original || draft?.parent)?.archived_at;
+  const archived=Boolean(original?.archived_at || draft?.parent?.archived_at);
   const fields={};
+  const languages=element('div','','editor-languages');
+  form.append(languages);
+  function selectLanguage(code) {
+    form.dataset.language=code;
+    for (const tab of languages.children) tab.setAttribute('aria-pressed',String(tab.lang===code));
+  }
+  function updateChecks() {
+    for (const tab of languages.children) {
+      const complete=['title','body'].every(part=>fields[part+'_'+tab.lang].value.trim());
+      tab.querySelector('svg').style.visibility=complete?'visible':'hidden';
+    }
+  }
+  form.oninput=()=>{dirty=true;updateChecks()};
+  // Reveal the first missing translation before the browser focuses its field.
+  form.addEventListener('invalid',()=>{
+    const missing=Object.values(fields).find(field=>!field.validity.valid);
+    if (missing) selectLanguage(missing.lang);
+  },true);
+  const back=()=>{if (canLeave()) return dashboard(section)};
+  const heading=source ? tr('Editar noticia','Edit story') : tr('Nueva noticia','New story');
+  const showForm=()=>{
+    screen(heading,form);
+    goBack=back;
+  };
   let id=draft?.id;
   for (const code of ['es','en']) {
+    const language=code==='es'?'Español':'English';
+    const tab=button(language,()=>selectLanguage(code),'btn secondary');
+    tab.append(icon('check'));
+    tab.lang=code;
+    languages.append(tab);
     const pane=element('fieldset');
-    pane.append(element('legend',code==='es'?'Español':'English'));
+    pane.dataset.code=code;
+    pane.append(element('legend',language));
     form.append(pane);
     for (const part of ['title','body']) {
       const key=part+'_'+code;
@@ -286,14 +347,18 @@ function edit(draft=null,original=null) {
       fields[key]=f;
     }
   }
+  selectLanguage(es()?'es':'en');
+  updateChecks();
+  const readContent=()=>Object.fromEntries(Object.entries(fields).map(([key,f])=>[key,f.value.trim()]));
   async function save() {
-    const content=Object.fromEntries(Object.entries(fields).map(([key,f])=>[key,f.value.trim()]));
+    const content=readContent();
     const entry={kind:'news',content};
     if (original) Object.assign(entry,{publication_id:original.id,base_version:original.version});
     const table=supabase.from('submissions');
     const action=id ? table.update({content}).eq('id',id).eq('state','draft') : table.insert(entry);
     const row=await result(action.select('id').single());
     id=row.id;
+    dirty=false;
   }
   submit(form,archived?tr('Guardar en el archivo','Save in archive'):tr('Publicar','Publish'),async()=>{
     const prompt=archived
@@ -303,18 +368,37 @@ function edit(draft=null,original=null) {
     await save();
     await result(supabase.rpc('publish_news',{draft_id:id}));
     await refresh();
+    searchText='';
     await dashboard(archived?'archive':'news');
     feedback.textContent=archived?tr('Cambios guardados en el archivo.','Changes saved in archive.'):
       tr('Noticia publicada.','Story published.');
   },button(tr('Guardar borrador','Save draft'),async()=>{
     await save();
+    searchText='';
     await dashboard('draft');
     feedback.textContent=tr('Borrador guardado.','Draft saved.');
-  }),button(tr('Volver','Back'),()=>dashboard(source?sectionOf(source):undefined)));
-  screen(source ? tr('Editar noticia','Edit story') : tr('Nueva noticia','New story'),form);
+  }),tool('eye',tr('Vista previa','Preview'),()=>{
+    const changed=dirty;
+    const scroll=pageArea.scrollTop;
+    preview(readContent(),()=>{
+      showForm();
+      dirty=changed;
+      pageArea.scrollTop=scroll;
+    },matchMedia('(max-width:640px)').matches ? form.dataset.language : undefined);
+    dirty=changed;
+  }),button(tr('Volver','Back'),back));
+  showForm();
 }
 
 const icons = {
+  check:'m5 12 5 5L20 6',
+  home:'m3 10 9-7 9 7v10H15v-7H9v7H3z',
+  account:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  external:'M5 19 19 5M6 5h13v13',
+  arrow:'M4 12h16m-6-6 6 6-6 6',
+  eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  calendar:'M3 6h18v15H3zM7 3v6m10-6v6M3 11h18',
+  back:'M20 12H4m6-6-6 6 6 6',
   add:'M12 4v16M4 12h16',
   logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
@@ -346,12 +430,11 @@ const titleFor = row => String(localized(row,'title') || tr('Sin título','Untit
 const isDraft = row => row.version===undefined;
 const sectionOf = row => isDraft(row)?'draft':row.archived_at?'archive':'news';
 
-function recordSummary(row) {
-  const summary=element('div','','summary');
+function recordStamp(row) {
   if (isDraft(row)) {
     const mark=element('span','','stamp');
     mark.append(icon('draft'));
-    summary.append(mark);
+    return mark;
   } else {
     const date=new Date(row.published_at);
     const stamp=element('time','','stamp');
@@ -360,8 +443,12 @@ function recordSummary(row) {
     stamp.dateTime=row.published_at;
     stamp.title=format({dateStyle:'medium'});
     stamp.append(element('b',format({day:'2-digit'})),element('span',format({month:'short'}).replace('.','')));
-    summary.append(stamp);
+    return stamp;
   }
+}
+function recordSummary(row) {
+  const summary=element('div','','summary');
+  summary.append(recordStamp(row));
   const copy=element('div');
   if (row.publication_id) copy.append(element('small',tr('Revisión','Revision')+(row.parent?' · '+titleFor(row.parent):'')));
   copy.append(element('h3',titleFor(row)));
@@ -371,7 +458,7 @@ function recordSummary(row) {
   return summary;
 }
 
-let cancelDelete=null;
+
 function confirmDelete(row,back) {
   const draft=isDraft(row);
   const cancel=button(tr('Cancelar','Cancel'),back,'btn secondary');
@@ -400,18 +487,21 @@ function confirmDelete(row,back) {
   }
   box.append(group(cancel,remove));
   screen(draft?tr('¿Eliminar borrador?','Delete draft?'):tr('¿Eliminar noticia?','Delete story?'),box);
-  cancelDelete=back;
+  goBack=back;
   cancel.focus({preventScroll:true});
 }
 
 function recordItem(row) {
   const draft=isDraft(row);
   const item=element('article','','record');
-  const open=()=>draft ? edit(row) : edit(null,row);
+  const open=()=>draft ? edit(row) : role==='admin' ? edit(null,row) :
+    preview(row.content,()=>dashboard(section));
   const summary=recordSummary(row);
   const heading=summary.querySelector('h3');
   heading.replaceChildren(button(titleFor(row),open,'record-title'));
-  const actions=group(tool('edit',tr('Editar','Edit'),open));
+  const actions=group();
+  if (draft || role==='admin') actions.append(tool('edit',tr('Editar','Edit'),open));
+  actions.append(tool('eye',tr('Vista previa','Preview'),()=>preview(row.content,()=>dashboard(section))));
   if (role==='admin') {
     if (!draft) {
       const archive=!row.archived_at;
@@ -425,11 +515,11 @@ function recordItem(row) {
       }));
     }
     const remove=tool('remove',tr('Eliminar','Delete'),()=>{
-      const scroll=dialog.scrollTop;
+      const scroll=pageArea.scrollTop;
       const saved=[...body.childNodes];
       confirmDelete(row,()=>{
-        screen(tr('Administración','Administration'),...saved);
-        dialog.scrollTop=scroll;
+        screen('',...saved);
+        pageArea.scrollTop=scroll;
         remove.focus({preventScroll:true});
       });
     },'remove');
@@ -439,16 +529,167 @@ function recordItem(row) {
   return item;
 }
 
-async function dashboard(section) {
+const sectionNames=()=>({
+  home:tr('Inicio','Home'), news:tr('Noticias','News'), draft:tr('Borradores','Drafts'),
+  archive:tr('Archivo','Archive'), account:tr('Cuenta','Account')
+});
+function navigation() {
+  const school=element('div','','rail-school');
+  const name=element('div');
+  name.append(element('b','IPEM 187'),element('span','José Américo Malanca'));
+  school.append(element('span','','crest'),name);
+  const menu=element('div','','rail-menu');
+  menu.setAttribute('role','navigation');
+  menu.setAttribute('aria-label',roleName());
+  for (const [key,name] of Object.entries(sectionNames())) {
+    if (key==='archive' && role!=='admin') continue;
+    const item=tool(key,name,()=>{
+      if (!canLeave()) return;
+      searchText='';
+      return dashboard(key);
+    });
+    item.dataset.section=key;
+    if (key===section) item.setAttribute('aria-current','page');
+    menu.append(item);
+  }
+  rail.replaceChildren(school,menu,element('small',tr('Prototipo no oficial','Unofficial prototype'),'rail-note'));
+}
+
+function account() {
+  const profile=element('div','','profile');
+  const who=element('div');
+  who.append(element('h3',identity),element('p',roleName()));
+  profile.append(element('b',identity.slice(0,1).toUpperCase(),'initial'),who);
+  const settings=element('div','','account-options');
+  const change=button(es()?'English':'Español',()=>{
+    document.querySelector('#langBtn').click();
+    account();
+  },'btn secondary');
+  settings.append(element('p',tr('Idioma del portal','Portal language')),change);
+  screen(sectionNames().account,profile,settings,
+    tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'));
+}
+
+// A local proof only. No draft write and no request to the public feed.
+function preview(content,back,language=es()?'es':'en') {
+  const picker=element('div','','proof-tabs');
+  const article=element('article','','proof');
+  const title=element('h3');
+  const text=element('p');
+  article.append(title,text);
+  function choose(code) {
+    article.lang=code;
+    for (const item of picker.children) item.setAttribute('aria-pressed',String(item.lang===code));
+    title.textContent=content['title_'+code] || tr('Sin título','Untitled');
+    text.textContent=content['body_'+code] || tr('Falta el texto en este idioma.','No text in this language yet.');
+  }
+  for (const [code,label] of [['es','Español'],['en','English']]) {
+    const tab=button(label,()=>choose(code),'btn secondary');
+    tab.lang=code;
+    picker.append(tab);
+  }
+  choose(language);
+  screen(tr('Vista previa','Preview'),tool('back',tr('Volver','Back'),back,'back-link'),picker,article);
+  goBack=back;
+}
+
+const newStory=()=>tool('add',tr('Nueva noticia','New story'),()=>edit(),'btn primary');
+function overview(groups) {
+  const now=new Date();
+  const zone={timeZone:'America/Argentina/Cordoba'};
+  const hour=Number(now.toLocaleTimeString('en-GB',{...zone,hour:'2-digit',hourCycle:'h23'}));
+  const greeting=hour<6 || hour>=20 ? tr('¡Buenas noches!','Good evening!') :
+    hour<12 ? tr('¡Buen día!','Good morning!') : tr('¡Buenas tardes!','Good afternoon!');
+  const date=now.toLocaleDateString(es()?'es-AR':'en-GB',{...zone,weekday:'long',day:'numeric',month:'long'});
+  const notebook=element('div','','planner notebook');
+  const rings=element('div','','rings');
+  for (let i=0;i<5;i++) rings.append(element('i'));
+  const today=element('div','','today');
+  today.append(icon('calendar'),date[0].toUpperCase()+date.slice(1));
+  const totals=element('div','','totals');
+  for (const [key,group] of Object.entries(groups)) {
+    if (key==='archive' && role!=='admin') continue;
+    const entry=button('',()=>dashboard(key),'total');
+    entry.dataset.list=key;
+    entry.append(element('b',String(group.rows.length)),element('span',group.name));
+    totals.append(entry);
+  }
+  const drawing=document.querySelector('#paper-flight').content.cloneNode(true);
+  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',greeting),newStory(),totals);
+  const columns=element('div','','overview-lists');
+  for (const key of ['news','draft']) {
+    const group=groups[key];
+    const block=element('section');
+    const heading=element('div','','list-heading');
+    const more=button(tr('Ver todo','View all'),()=>dashboard(key));
+    more.append(icon('arrow'));
+    more.setAttribute('aria-label',more.textContent+' · '+group.name);
+    heading.append(element('h2',key==='news'?tr('Últimas noticias','Latest news'):group.name),more);
+    block.append(heading);
+    for (const row of group.rows.slice(0,3)) {
+      const open=()=>key==='draft'?edit(row):preview(row.content,()=>dashboard('home'));
+      const link=button('',open,'jump');
+      const label=element('span',titleFor(row),'jump-title');
+      const copy=element('span');
+      copy.append(label);
+      const hint=key==='draft' ? row.parent ? tr('Continuar revisión','Continue revision') :
+        tr('Continuar escribiendo','Continue writing') : localized(row,'body');
+      if (hint) copy.append(element('span',String(hint).slice(0,160),'jump-text'));
+      link.append(recordStamp(row),copy,icon(key==='draft'?'edit':'arrow'));
+      block.append(link);
+    }
+    if (!group.rows.length) block.append(element('p',group.empty,'empty-line'));
+    columns.append(block);
+  }
+  const note=element('small',tr('Prototipo no oficial','Unofficial prototype'),'mobile-note');
+  return [notebook,columns,note];
+}
+
+function listing(group) {
+  const list=element('div','','desk');
+  const heading=element('div','','list-heading');
+  heading.append(element('h2',group.name+' · '+group.rows.length));
+  if (section!=='archive') heading.append(newStory());
+  const search=element('label','','desk-search');
+  const input=element('input');
+  input.type='search';
+  input.placeholder=tr('Buscar por título o texto','Search titles or text');
+  input.setAttribute('aria-label',input.placeholder);
+  input.value=searchText;
+  search.append(icon('search'),input);
+  const items=element('div','','records');
+  const normalize=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  function draw() {
+    searchText=input.value;
+    const query=normalize(searchText.trim());
+    const rows=group.rows.filter(row=>!query ||
+      Object.values(row.content).some(value=>normalize(String(value)).includes(query)));
+    items.replaceChildren(...rows.map(recordItem));
+    if (!rows.length) {
+      const empty=element('div','','desk-empty');
+      empty.append(icon(query?'search':section),element('p',query ?
+        tr('No hay coincidencias.','No matching stories.') : group.empty));
+      items.append(empty);
+    }
+  }
+  input.oninput=draw;
+  list.append(heading);
+  if (group.rows.length) list.append(search);
+  list.append(items);
+  draw();
+  return list;
+}
+
+async function dashboard(next='home') {
   const admin=role==='admin';
-  const tools=group(tool('add',tr('Nueva noticia','New story'),()=>edit(),'btn primary'),
-    tool('logout',tr('Cerrar sesión','Sign out'),endSession));
-  tools.classList.add('desk-actions');
-  const list=element('div',tr('Cargando…','Loading…'),'desk');
-  screen(admin?tr('Administración','Administration'):tr('Redacción','News desk'),tools,list);
+  if (section!==next) searchText='';
+  section=next;
+  if (section==='account') return account();
+  const list=element('div',tr('Cargando…','Loading…'),'workspace');
+  screen('',list);
   const [drafts,all]=await Promise.all([
     result(supabase.from('submissions').select('id,content,publication_id').eq('kind','news').eq('state','draft')),
-    admin?result(published()):[]
+    result(admin?published():published().is('archived_at',null))
   ]).catch(error=>{
     list.replaceChildren(tool('reload',tr('Reintentar','Retry'),()=>dashboard(section)));
     throw error;
@@ -460,53 +701,8 @@ async function dashboard(section) {
     draft:{name:tr('Borradores','Drafts'),rows:drafts,empty:tr('No hay borradores.','No drafts.')},
     archive:{name:tr('Archivo','Archive'),rows:all.filter(r=>r.archived_at),empty:tr('El archivo está vacío.','The archive is empty.')}
   };
-  const filters=element('div','','desk-filters');
-  filters.setAttribute('role','group');
-  filters.setAttribute('aria-label',tr('Estado de la noticia','Story status'));
-  const search=element('label','','desk-search');
-  const input=element('input');
-  input.type='search';
-  input.placeholder=tr('Buscar por título o texto','Search titles or text');
-  input.setAttribute('aria-label',input.placeholder);
-  search.append(icon('search'),input);
-  const items=element('div','','records');
-  const normalize=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  function draw() {
-    const query=normalize(input.value.trim());
-    const rows=groups[section].rows.filter(row=>!query ||
-      Object.values(row.content).some(value=>normalize(String(value)).includes(query)));
-    items.replaceChildren(...rows.map(recordItem));
-    if (!rows.length) {
-      const empty=element('div','','desk-empty');
-      empty.append(icon(query?'search':section),element('p',query ?
-        tr('No hay coincidencias.','No matching stories.') : groups[section].empty));
-      items.append(empty);
-    }
-  }
-  function select(key) {
-    section=key;
-    for (const btn of filters.children) btn.setAttribute('aria-pressed',String(btn.dataset.section===section));
-    feedback.textContent='';
-    input.value='';
-    search.hidden=!groups[section].rows.length;
-    draw();
-  }
-  if (admin) {
-    for (const [key,group] of Object.entries(groups)) {
-      const btn=element('button');
-      btn.type='button';
-      btn.dataset.section=key;
-      btn.append(element('span',group.name),element('b',String(group.rows.length)));
-      btn.onclick=()=>select(key);
-      filters.append(btn);
-    }
-  } else {
-    filters.className='draft-label';
-    filters.append(element('h3',groups.draft.name+' · '+drafts.length));
-  }
-  input.oninput=draw;
-  list.replaceChildren(filters,search,items);
-  select(admin ? (section || (groups.news.rows.length?'news':drafts.length?'draft':all.length?'archive':'news')) : 'draft');
+  if (section==='home') list.replaceChildren(...overview(groups));
+  else list.replaceChildren(listing(groups[section]));
 }
 
 document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async()=>{
