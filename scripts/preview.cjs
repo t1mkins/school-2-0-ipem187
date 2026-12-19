@@ -56,11 +56,17 @@ const calendar = translations.es.shortDays.map((day,i) =>
 for (let day = 1; day <= 31; day++) {
   const event = events.find(e => e.day === day);
   calendar.push(event
-    ? `<a class="cal-day" href="#date-${day}"><b>${day}</b><span>${t(event.short)}</span></a>`
+    ? `<a class="cal-day" href="#date-${day}"><b>${day}</b><span class="sr-only"> ${t("march")} · ${t(event.title)}</span></a>`
     : `<div class="cal-day"><b>${day}</b></div>`);
 }
-const agenda = events.map(e => `<div class="listing-item" id="date-${e.day}">
-<div><small>${e.day} mar · Demo</small><h3>${t(e.title)}</h3><p>${t(e.title+'s')}</p></div></div>`);
+const agenda = events.map(e => {
+  const weekday = (e.day - 1) % 7; // March 2027 starts on Monday.
+  const dayName = days[weekday] || both(translations.es.shortDays[weekday], translations.en.shortDays[weekday]);
+  return `<article class="calendar-entry" id="date-${e.day}" tabindex="-1" aria-labelledby="when-${e.day} title-${e.day}" aria-describedby="detail-${e.day}">
+  <time id="when-${e.day}" datetime="2027-03-${String(e.day).padStart(2,'0')}"><b>${e.day}</b>Mar</time>
+  <div class="entry-copy"><small>${dayName} · ${t('example')}</small><h3 id="title-${e.day}">${t(e.title)}</h3><p id="detail-${e.day}">${t(e.title+'Detail')}</p></div>
+</article>`;
+});
 
 // Both interactive and static readers use the same calendar and event links.
 const eventLinks = events.map(e => `<a class="event" href="#date-${e.day}">
@@ -91,7 +97,11 @@ fill('monday', monday.join('\n'));
 fill('agenda', eventLinks.join('\n'));
 fill('filters', rules.join('\n'));
 fill('schedule', form);
-fill('calendar', calendar.join(''));
+const weeks = [];
+for (let i = 0; i < calendar.length; i += 7) {
+  weeks.push(`<div class="cal-week">${calendar.slice(i, i + 7).join('')}</div>`);
+}
+fill('calendar', weeks.join('\n'));
 fill('events', agenda.join('\n'));
 if (process.argv.includes('--check')) {
   if (output !== source) throw new Error('Refresh with node scripts/preview.cjs');

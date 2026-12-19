@@ -24,6 +24,8 @@ El idioma inicial es español de Argentina. El botón EN/ES guarda la preferenci
 - Elegí curso y división, turno y día. Para probar la búsqueda vacía, elegí **6° Año B · Tarde · Viernes**. Faltan datos de ejemplo para ese día. Usá **Restablecer filtros** para volver.
 - El diario de la portada muestra el lunes a la mañana del curso elegido. Con JavaScript, **Ver detalle** abre el mismo curso, turno y día con los recreos incluidos.
 
+En **Calendario**, elegí el 12, 18 o 24 de marzo de 2027. El día y su evento quedan marcados. En el celular podés volver a la grilla con **Volver al mes**. La página respeta la opción de reducir movimiento. Cada evento tiene un enlace propio, por ejemplo [el día 18](http://127.0.0.1:4173/#date-18).
+
 ### Dónde editar los ejemplos
 
 Editá los datos en el bloque `portal-data` de [demo/index.html](demo/index.html). Después de cambiar textos, horarios o eventos, ejecutá `node scripts/preview.cjs` para actualizar el HTML de ambos modos en el mismo archivo. Comprobá que esté actualizado con `node scripts/preview.cjs --check`. Los archivos históricos de la raíz no forman parte de la demo.
@@ -33,7 +35,7 @@ Editá los datos en el bloque `portal-data` de [demo/index.html](demo/index.html
 | `buildDemoSchedule()`, `SLOTS`, `classes` | Generador de registros, horas y divisiones. La grilla, el detalle y el inicio consumen el mismo arreglo `schedule`. |
 | `subjects`, `BASIC`, `ORIENT` | Nombres ES/EN de las materias y su distribución de ejemplo. |
 | `translations.es` y `translations.en` | Interfaz, noticias (`n1title`, `n1text`…), avisos (`ann1`, `ann1s`…), escuela y contacto. Editá las dos versiones. |
-| `events`, `scripts/preview.cjs` | Fechas compartidas por agenda y calendario. La grilla está limitada a marzo de 2027, que empieza un lunes. |
+| `events`, `scripts/preview.cjs` | Fechas compartidas por agenda y calendario. Para el primer evento, editá `event1` (título), `event1s` (resumen de portada) y `event1Detail` (detalle del calendario) en ambos idiomas. La grilla está limitada a marzo de 2027, que empieza un lunes. |
 
 ### Alcance y pendientes
 
@@ -46,6 +48,8 @@ Firefox también se probó sin conexión abriendo el archivo local con y sin Jav
 La demo sigue siendo estática. [La preparación para Supabase](supabase/README.md) incluye permisos y pruebas locales. El acceso por invitación, la pantalla de revisión y la lectura de publicaciones reales aún no están integrados. No hay despliegue ni cuentas de estudiantes.
 
 ## English
+
+In **Calendar**, select March 12, 18 or 24 to highlight the event. On mobile, use **Back to month** to return to the grid. The transition respects reduced motion. Each event has a direct link such as [March 18](http://127.0.0.1:4173/#date-18). To update the first example, edit `event1`, `event1s` and `event1Detail` in both languages and run `node scripts/preview.cjs`.
 
 The public portal needs no account. Its timetable, news, notices and March 2027 events are unconfirmed examples. No official provincial calendar is included. School contacts and institutional copy still need approval.
 

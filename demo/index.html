@@ -280,7 +280,7 @@ nav a:hover,nav a.active{color:var(--wine)}
 .actions{gap:12px}
 .planner{position:relative;margin:0 12px 16px 8px;padding:28px 32px 12px 52px;background:#fffef9;border:1px solid var(--line);border-radius:12px 16px 16px 12px;box-shadow:0 4px 0 #fffdf5,0 5px 0 #dece9d,0 8px 0 #fffdf5,0 9px 0 #dece9d,8px 12px 0 4px var(--sun),4px 20px 28px rgba(37,24,6,.08)}
 .planner::before{content:"";position:absolute;top:0;bottom:0;left:32px;border-left:1px solid rgba(120,19,51,.22)}
-.bookmark,.schedule-day-title::before,.paper-day h3::before{background:var(--sun);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.bookmark,.calendar-entry::after,.schedule-day-title::before,.paper-day h3::before{background:var(--sun);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
 .bookmark{position:absolute;width:24px;height:40px;top:-1px;right:32px}
 .rings{position:absolute;left:-12px;top:32px;bottom:32px;display:flex;flex-direction:column;justify-content:space-between}
 .rings i{position:relative;display:block;border-radius:50%;background:var(--ink);width:12px;height:12px;margin-left:20px}
@@ -314,7 +314,7 @@ nav a:hover,nav a.active{color:var(--wine)}
 .news-body p{margin-bottom:12px}
 .news-card .read{margin-top:auto}
 .read::after{content:"";position:absolute;inset:0}
-.news-card:target,.listing-item:target{background:var(--butter)}
+.news-card:target{background:var(--butter)}
 #home .news-card:first-child h3{font:500 32px/1.12 var(--display)}
 #home .news-card + .news-card{border-left:1px solid var(--line);padding-left:32px}
 .event,.listing-item{display:flex;align-items:center;gap:20px;min-height:92px;padding:16px 0;border-bottom:1px solid var(--line)}
@@ -380,12 +380,45 @@ tbody tr:hover{background:#fff9d9}
 .lesson-details{margin-top:4px}
 .schedule-day-title::before,.paper-day h3::before{content:"";height:20px;width:12px;position:absolute;top:0;left:16px}
 .schedule-day-title,.paper-day h3{padding-left:40px}
-.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.cal-day{background:var(--paper);min-height:80px;padding:12px;border-radius:8px}
-.cal-day.head{color:var(--muted);font-size:14px;min-height:0;background:transparent}
-.cal-day span{font-size:14px;display:block;overflow-wrap:anywhere}
-a.cal-day{background:var(--butter);color:var(--wine)}
-a.cal-day:hover{background:var(--sun)}
+/* The month uses the same paper, rings and ribbon as the Monday planner. */
+.interactive #calendar{scroll-margin-top:128px}
+.calendar-spread{display:grid;grid-template-columns:1.12fr 1fr;gap:clamp(28px,5vw,72px);align-items:start}
+.month-sheet{scroll-margin-top:100px;padding-bottom:20px}
+.month-sheet h2{padding-right:32px}
+.calendar-grid{margin-top:16px}
+.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-block:2px}
+.cal-week + .cal-week{border-top:1px solid var(--soft)}
+.cal-week:first-child{border-block:1px solid var(--line);padding:0}
+.cal-week:nth-child(2){border-top:0}
+.cal-day{display:grid;place-items:center;min-height:52px;font-size:18px;position:relative}
+.cal-day.head{min-height:36px;font-weight:500;color:var(--wine);font-size:14px}
+a.cal-day{color:var(--wine);background:var(--sun);border-radius:10px;margin-inline:2px;padding-bottom:8px}
+a.cal-day::after,.month-hint::before{content:"";display:block;width:6px;height:6px;border-radius:50%;background:currentColor}
+a.cal-day::after{position:absolute;bottom:7px}
+a.cal-day b{font-weight:600}
+a.cal-day:is(:hover,:focus-visible){background:var(--butter);box-shadow:inset 0 0 0 2px var(--sun)}
+a.cal-day[aria-current]{background:var(--wine);color:var(--paper);box-shadow:none}
+a.cal-day[aria-current]::after{background:var(--sun)}
+.month-hint{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:12px;padding:16px 6px 0;font-size:14px}
+.month-hint::before{flex:none;background:var(--wine);box-shadow:0 0 0 5px var(--sun)}
+.month-agenda{padding-top:28px}
+.month-agenda h2{margin-bottom:16px}
+.calendar-entry{position:relative;display:grid;grid-template-columns:60px 1fr;gap:16px;padding:20px 16px;border-top:1px solid var(--line);transition:background-color var(--entrance) var(--ease)}
+.calendar-entry:last-child{border-bottom:1px solid var(--line)}
+.calendar-entry time{display:grid;justify-items:center;align-content:center;align-self:start;gap:2px;height:68px;background:var(--butter);border-radius:10px;color:var(--wine);font-size:13px;font-weight:500;transition:color var(--panel) var(--ease),background-color var(--panel) var(--ease)}
+.calendar-entry time b{font:500 32px/1 var(--display)}
+.calendar-entry small{display:block;padding-right:16px;color:var(--secondary)}
+.calendar-entry h3{color:var(--wine);margin:4px 0}
+.calendar-entry p{font-size:15px}
+.calendar-entry::after{content:"";position:absolute;right:16px;top:0;width:16px;height:28px;transform-origin:top;transform:scaleY(0);transition:transform var(--entrance) var(--ease)}
+.calendar-entry[data-selected],body:not(.interactive) .calendar-entry:target{background:var(--butter)}
+:is(.calendar-entry[data-selected],body:not(.interactive) .calendar-entry:target) time{color:var(--paper);background:var(--wine)}
+:is(.calendar-entry[data-selected],body:not(.interactive) .calendar-entry:target)::after{transform:scaleY(1)}
+.back-month{display:none}
+@media(prefers-reduced-motion:no-preference){
+ html:has(body:not(.interactive) :is(.calendar-entry,.month-sheet):target){scroll-behavior:smooth}
+ .calendar-entry[data-selected] .entry-copy,body:not(.interactive) .calendar-entry:target .entry-copy{animation:update-in var(--entrance) var(--ease)}
+}
 /* File preview without scripting */
 .paper-filters{grid-template-columns:1fr 1fr}
 .paper-filters fieldset{border:none;padding:0;margin:0;min-width:0}
@@ -453,8 +486,17 @@ a.cal-day:hover{background:var(--sun)}
  .paper-filters fieldset:nth-of-type(2){grid-area:auto}
  .paper-day p,#paper:has(#view-detail:checked) .paper-day p{min-height:0;grid-template-columns:96px 1fr}
  .paper-day small{grid-column:2}
- .cal-day span{width:8px;height:8px;border-radius:50%;background:var(--wine);font-size:0;margin:4px auto 0}
- .cal-day{text-align:center;min-height:56px;padding:8px}
+ .calendar-spread{gap:24px;grid-template-columns:1fr 1fr}
+ .calendar-entry{grid-template-columns:48px 1fr;padding:16px 12px;gap:12px}
+ .calendar-entry time{height:56px;font-size:12px}
+ .calendar-entry time b{font-size:26px}
+ .calendar-entry h3{font-size:18px}
+ .month-agenda{padding-top:20px}
+ .month-agenda h2{font-size:32px}
+ .cal-day{min-height:48px;font-size:16px}
+ .cal-day.head{font-size:13px}
+ .month-hint{font-size:13px}
+ .month-sheet{padding-bottom:16px}
 }
 @media(max-width:760px){
  .wrap{width:min(100% - 32px,560px)}
@@ -506,9 +548,16 @@ a.cal-day:hover{background:var(--sun)}
  .filters select{font-size:15px;height:44px;padding-left:8px;padding-right:24px;background-position:right 4px center}
  .lesson-card,.paper-day p,#paper:has(#view-detail:checked) .paper-day p{grid-template-columns:88px 1fr;padding-inline:12px;font-size:15px}
  .sched-info{font-size:14px;margin:16px 0}
- .cal-day,.cal-day.head{padding:8px 0;font-size:13px}
- .cal-day{min-height:48px}
- .panel .section-head{flex-direction:column}
+ .calendar-spread{grid-template-columns:minmax(0,1fr);gap:36px}
+ .calendar-grid{margin-top:12px}
+ .month-sheet{padding-left:28px;padding-right:8px}
+ .month-sheet::before{left:21px}
+ .month-sheet h2,.month-agenda h2{font-size:28px}
+ .month-agenda{padding-top:0}
+ .cal-day{min-height:44px}
+ .cal-day.head{font-size:12px;min-height:32px}
+ a.cal-day{margin-inline:1px}
+ .back-month{display:inline-flex;margin-top:8px}
 }
 @media(max-width:380px){
  .planner-foot small,.planner-head p{font-size:12px}
@@ -603,11 +652,10 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
  from{opacity:.6}
  to{opacity:1}
 }
-:is(.news-card,.listing-item):target{position:relative}
-:is(.news-card,.listing-item):target::before{
+.news-card:target{position:relative}
+.news-card:target::before{
  content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--sun);transform-origin:top
 }
-#eventList .listing-item{padding-left:16px}
 @media(prefers-reduced-motion:no-preference){
  .interactive :is(.home-page,.page){animation:page-in var(--entrance) var(--ease)}
  .interactive nav a.active::after{animation:mark-tab var(--entrance) var(--ease)}
@@ -617,7 +665,7 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
  #previewLessons .lesson:nth-child(2){animation-delay:24ms;animation-fill-mode:backwards}
  #previewLessons .lesson:nth-child(3){animation-delay:48ms;animation-fill-mode:backwards}
  #previewLessons .lesson:nth-child(4){animation-delay:72ms;animation-fill-mode:backwards}
- :is(.news-card,.listing-item):target::before{animation:mark-target var(--entrance) var(--ease)}
+ .news-card:target::before{animation:mark-target var(--entrance) var(--ease)}
  :is(.page-title,.hero-copy,nav,.lang) :is(.es,.en){animation:language-in var(--panel) var(--ease)}
  body:not(.interactive) :is(main,.page):target{animation:page-in var(--entrance) var(--ease)}
 }
@@ -676,6 +724,7 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
 <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M7 16a5 5 0 0 1 10 0M12 4v3M4 8l2 2m14-2-2 2"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
 <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
@@ -1019,17 +1068,40 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
 
 <section id="calendar" class="page wrap">
  <div class="page-title"><h1 data-i18n="calendarTitle"><x-es class="es">Calendario escolar</x-es><x-en class="en" lang="en">School calendar</x-en></h1><p data-i18n="calendarDesc"><x-es class="es">Ejemplos de marzo de 2027 sin confirmar por la escuela</x-es><x-en class="en" lang="en">March 2027 examples awaiting school confirmation</x-en></p></div>
- <div class="panel"><div class="section-head"><h2 data-i18n="march"><x-es class="es">Marzo 2027</x-es><x-en class="en" lang="en">March 2027</x-en></h2><span class="meta" data-i18n="calendarDemo"><x-es class="es">Fechas de ejemplo</x-es><x-en class="en" lang="en">Sample dates</x-en></span></div><div class="calendar-grid" id="calendarGrid"><!-- START generated calendar -->
-<div class="cal-day head"><x-es class="es">Lun</x-es><x-en class="en" lang="en">Mon</x-en></div><div class="cal-day head"><x-es class="es">Mar</x-es><x-en class="en" lang="en">Tue</x-en></div><div class="cal-day head"><x-es class="es">Mié</x-es><x-en class="en" lang="en">Wed</x-en></div><div class="cal-day head"><x-es class="es">Jue</x-es><x-en class="en" lang="en">Thu</x-en></div><div class="cal-day head"><x-es class="es">Vie</x-es><x-en class="en" lang="en">Fri</x-en></div><div class="cal-day head"><x-es class="es">Sáb</x-es><x-en class="en" lang="en">Sat</x-en></div><div class="cal-day head"><x-es class="es">Dom</x-es><x-en class="en" lang="en">Sun</x-en></div><div class="cal-day"><b>1</b></div><div class="cal-day"><b>2</b></div><div class="cal-day"><b>3</b></div><div class="cal-day"><b>4</b></div><div class="cal-day"><b>5</b></div><div class="cal-day"><b>6</b></div><div class="cal-day"><b>7</b></div><div class="cal-day"><b>8</b></div><div class="cal-day"><b>9</b></div><div class="cal-day"><b>10</b></div><div class="cal-day"><b>11</b></div><a class="cal-day" href="#date-12"><b>12</b><span><x-es class="es">Reunión</x-es><x-en class="en" lang="en">Meeting</x-en></span></a><div class="cal-day"><b>13</b></div><div class="cal-day"><b>14</b></div><div class="cal-day"><b>15</b></div><div class="cal-day"><b>16</b></div><div class="cal-day"><b>17</b></div><a class="cal-day" href="#date-18"><b>18</b><span><x-es class="es">Actividades</x-es><x-en class="en" lang="en">Activities</x-en></span></a><div class="cal-day"><b>19</b></div><div class="cal-day"><b>20</b></div><div class="cal-day"><b>21</b></div><div class="cal-day"><b>22</b></div><div class="cal-day"><b>23</b></div><a class="cal-day" href="#date-24"><b>24</b><span><x-es class="es">Conmemoración</x-es><x-en class="en" lang="en">Remembrance</x-en></span></a><div class="cal-day"><b>25</b></div><div class="cal-day"><b>26</b></div><div class="cal-day"><b>27</b></div><div class="cal-day"><b>28</b></div><div class="cal-day"><b>29</b></div><div class="cal-day"><b>30</b></div><div class="cal-day"><b>31</b></div>
-<!-- END generated calendar --></div></div>
- <div class="panel"><h3 data-i18n="eventsTitle"><x-es class="es">En la agenda</x-es><x-en class="en" lang="en">On the agenda</x-en></h3><div class="listing" id="eventList"><!-- START generated events -->
-<div class="listing-item" id="date-12">
-<div><small>12 mar · Demo</small><h3><x-es class="es">Reunión de la comunidad</x-es><x-en class="en" lang="en">Community meeting</x-en></h3><p><x-es class="es">Encuentro informativo · Fecha ilustrativa</x-es><x-en class="en" lang="en">Information meeting · Illustrative date</x-en></p></div></div>
-<div class="listing-item" id="date-18">
-<div><small>18 mar · Demo</small><h3><x-es class="es">Jornada de actividades</x-es><x-en class="en" lang="en">Activity day</x-en></h3><p><x-es class="es">Actividades escolares · Fecha ilustrativa</x-es><x-en class="en" lang="en">School activities · Illustrative date</x-en></p></div></div>
-<div class="listing-item" id="date-24">
-<div><small>24 mar · Demo</small><h3><x-es class="es">Día de la memoria</x-es><x-en class="en" lang="en">Day of Remembrance</x-en></h3><p><x-es class="es">Fecha conmemorativa · Ejemplo de agenda</x-es><x-en class="en" lang="en">Commemorative date · Sample agenda</x-en></p></div></div>
-<!-- END generated events --></div></div>
+ <div class="calendar-spread">
+  <section class="planner month-sheet" id="month" tabindex="-1" aria-labelledby="monthTitle">
+   <div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   <div class="bookmark" aria-hidden="true"></div>
+   <h2 id="monthTitle" data-i18n="march"><x-es class="es">Marzo 2027</x-es><x-en class="en" lang="en">March 2027</x-en></h2>
+   <div class="calendar-grid" id="calendarGrid"><!-- START generated calendar -->
+<div class="cal-week"><div class="cal-day head"><x-es class="es">Lun</x-es><x-en class="en" lang="en">Mon</x-en></div><div class="cal-day head"><x-es class="es">Mar</x-es><x-en class="en" lang="en">Tue</x-en></div><div class="cal-day head"><x-es class="es">Mié</x-es><x-en class="en" lang="en">Wed</x-en></div><div class="cal-day head"><x-es class="es">Jue</x-es><x-en class="en" lang="en">Thu</x-en></div><div class="cal-day head"><x-es class="es">Vie</x-es><x-en class="en" lang="en">Fri</x-en></div><div class="cal-day head"><x-es class="es">Sáb</x-es><x-en class="en" lang="en">Sat</x-en></div><div class="cal-day head"><x-es class="es">Dom</x-es><x-en class="en" lang="en">Sun</x-en></div></div>
+<div class="cal-week"><div class="cal-day"><b>1</b></div><div class="cal-day"><b>2</b></div><div class="cal-day"><b>3</b></div><div class="cal-day"><b>4</b></div><div class="cal-day"><b>5</b></div><div class="cal-day"><b>6</b></div><div class="cal-day"><b>7</b></div></div>
+<div class="cal-week"><div class="cal-day"><b>8</b></div><div class="cal-day"><b>9</b></div><div class="cal-day"><b>10</b></div><div class="cal-day"><b>11</b></div><a class="cal-day" href="#date-12"><b>12</b><span class="sr-only"> <x-es class="es">Marzo 2027</x-es><x-en class="en" lang="en">March 2027</x-en> · <x-es class="es">Reunión de la comunidad</x-es><x-en class="en" lang="en">Community meeting</x-en></span></a><div class="cal-day"><b>13</b></div><div class="cal-day"><b>14</b></div></div>
+<div class="cal-week"><div class="cal-day"><b>15</b></div><div class="cal-day"><b>16</b></div><div class="cal-day"><b>17</b></div><a class="cal-day" href="#date-18"><b>18</b><span class="sr-only"> <x-es class="es">Marzo 2027</x-es><x-en class="en" lang="en">March 2027</x-en> · <x-es class="es">Jornada de actividades</x-es><x-en class="en" lang="en">Activity day</x-en></span></a><div class="cal-day"><b>19</b></div><div class="cal-day"><b>20</b></div><div class="cal-day"><b>21</b></div></div>
+<div class="cal-week"><div class="cal-day"><b>22</b></div><div class="cal-day"><b>23</b></div><a class="cal-day" href="#date-24"><b>24</b><span class="sr-only"> <x-es class="es">Marzo 2027</x-es><x-en class="en" lang="en">March 2027</x-en> · <x-es class="es">Día de la memoria</x-es><x-en class="en" lang="en">Day of Remembrance</x-en></span></a><div class="cal-day"><b>25</b></div><div class="cal-day"><b>26</b></div><div class="cal-day"><b>27</b></div><div class="cal-day"><b>28</b></div></div>
+<div class="cal-week"><div class="cal-day"><b>29</b></div><div class="cal-day"><b>30</b></div><div class="cal-day"><b>31</b></div></div>
+<!-- END generated calendar --></div>
+   <p class="month-hint"><span data-i18n="calendarHint"><x-es class="es">Elegí un día marcado para ver el evento.</x-es><x-en class="en" lang="en">Choose a highlighted date to see the event.</x-en></span></p>
+  </section>
+  <section class="month-agenda" aria-labelledby="agendaTitle">
+   <h2 id="agendaTitle" data-i18n="eventsTitle"><x-es class="es">En la agenda</x-es><x-en class="en" lang="en">On the agenda</x-en></h2>
+   <div id="eventList"><!-- START generated events -->
+<article class="calendar-entry" id="date-12" tabindex="-1" aria-labelledby="when-12 title-12" aria-describedby="detail-12">
+  <time id="when-12" datetime="2027-03-12"><b>12</b>Mar</time>
+  <div class="entry-copy"><small><x-es class="es">Viernes</x-es><x-en class="en" lang="en">Friday</x-en> · <x-es class="es">Ejemplo</x-es><x-en class="en" lang="en">Example</x-en></small><h3 id="title-12"><x-es class="es">Reunión de la comunidad</x-es><x-en class="en" lang="en">Community meeting</x-en></h3><p id="detail-12"><x-es class="es">Las familias conocen los proyectos del año y comparten sus preguntas con el equipo docente.</x-es><x-en class="en" lang="en">Families learn about this year’s projects and ask the teaching team questions.</x-en></p></div>
+</article>
+<article class="calendar-entry" id="date-18" tabindex="-1" aria-labelledby="when-18 title-18" aria-describedby="detail-18">
+  <time id="when-18" datetime="2027-03-18"><b>18</b>Mar</time>
+  <div class="entry-copy"><small><x-es class="es">Jueves</x-es><x-en class="en" lang="en">Thursday</x-en> · <x-es class="es">Ejemplo</x-es><x-en class="en" lang="en">Example</x-en></small><h3 id="title-18"><x-es class="es">Jornada de actividades</x-es><x-en class="en" lang="en">Activity day</x-en></h3><p id="detail-18"><x-es class="es">Los cursos se reúnen para participar en talleres de arte y juegos en equipo.</x-es><x-en class="en" lang="en">Classes get together for art workshops and team games.</x-en></p></div>
+</article>
+<article class="calendar-entry" id="date-24" tabindex="-1" aria-labelledby="when-24 title-24" aria-describedby="detail-24">
+  <time id="when-24" datetime="2027-03-24"><b>24</b>Mar</time>
+  <div class="entry-copy"><small><x-es class="es">Miércoles</x-es><x-en class="en" lang="en">Wednesday</x-en> · <x-es class="es">Ejemplo</x-es><x-en class="en" lang="en">Example</x-en></small><h3 id="title-24"><x-es class="es">Día de la memoria</x-es><x-en class="en" lang="en">Day of Remembrance</x-en></h3><p id="detail-24"><x-es class="es">Lectura y conversación en el aula sobre la memoria, la verdad y la justicia.</x-es><x-en class="en" lang="en">A classroom reading and discussion about memory, truth and justice.</x-en></p></div>
+</article>
+<!-- END generated events --></div>
+   <a href="#month" class="text-link back-month"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span data-i18n="backMonth"><x-es class="es">Volver al mes</x-es><x-en class="en" lang="en">Back to month</x-en></span></a>
+  </section>
+ </div>
 </section>
 
 <section id="news" class="page wrap">
@@ -1096,9 +1168,6 @@ const translations = {
     "empty": "No hay horarios cargados para estos filtros",
     "reset": "Restablecer filtros",
     "missingDay": "Sin datos",
-    "meeting": "Reunión",
-    "activities": "Actividades",
-    "remembrance": "Conmemoración",
     "sampleActivities": "Actividades · Ejemplo",
     "sampleSchool": "Escuela · Ejemplo",
     "switchLanguage": "EN · Cambiar a inglés",
@@ -1158,7 +1227,12 @@ const translations = {
     "calendarTitle": "Calendario escolar",
     "calendarDesc": "Ejemplos de marzo de 2027 sin confirmar por la escuela",
     "march": "Marzo 2027",
-    "calendarDemo": "Fechas de ejemplo",
+    "calendarHint": "Elegí un día marcado para ver el evento.",
+    "backMonth": "Volver al mes",
+    "example": "Ejemplo",
+    "event1Detail": "Las familias conocen los proyectos del año y comparten sus preguntas con el equipo docente.",
+    "event2Detail": "Los cursos se reúnen para participar en talleres de arte y juegos en equipo.",
+    "event3Detail": "Lectura y conversación en el aula sobre la memoria, la verdad y la justicia.",
     "newsTitle": "Noticias",
     "newsDesc": "Proyectos y actividades de ejemplo",
     "annTitle": "Avisos para las familias",
@@ -1219,9 +1293,6 @@ const translations = {
     "empty": "No timetable data matches these filters",
     "reset": "Reset filters",
     "missingDay": "No data",
-    "meeting": "Meeting",
-    "activities": "Activities",
-    "remembrance": "Remembrance",
     "sampleActivities": "Activities · Sample",
     "sampleSchool": "School · Sample",
     "switchLanguage": "ES · Switch to Spanish",
@@ -1281,7 +1352,12 @@ const translations = {
     "calendarTitle": "School calendar",
     "calendarDesc": "March 2027 examples awaiting school confirmation",
     "march": "March 2027",
-    "calendarDemo": "Sample dates",
+    "calendarHint": "Choose a highlighted date to see the event.",
+    "backMonth": "Back to month",
+    "example": "Example",
+    "event1Detail": "Families learn about this year’s projects and ask the teaching team questions.",
+    "event2Detail": "Classes get together for art workshops and team games.",
+    "event3Detail": "A classroom reading and discussion about memory, truth and justice.",
     "newsTitle": "News",
     "newsDesc": "Sample projects and activities",
     "annTitle": "Notices for families",
@@ -1362,9 +1438,9 @@ function buildDemoSchedule() {
 }
 const schedule = buildDemoSchedule();
 const events = [
-  { day: 12, title: 'event1', short: 'meeting' },
-  { day: 18, title: 'event2', short: 'activities' },
-  { day: 24, title: 'event3', short: 'remembrance' }
+  { day: 12, title: 'event1' },
+  { day: 18, title: 'event2' },
+  { day: 24, title: 'event3' }
 ];
 </script>
 <script>
@@ -1538,6 +1614,17 @@ document.addEventListener('keydown', e => {
 const smallScreen = matchMedia('(max-width: 1000px)');
 if (smallScreen.addEventListener) smallScreen.addEventListener('change', () => toggleMenu(false));
 
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function markEvent(target) {
+  byId('eventList').querySelectorAll('article').forEach(entry => {
+    entry.toggleAttribute('data-selected', entry === target);
+  });
+  byId('calendarGrid').querySelectorAll('a').forEach(date => {
+    if (date.hash === location.hash) date.setAttribute('aria-current', 'date');
+    else date.removeAttribute('aria-current');
+  });
+}
+
 function displayPage() {
   const target = byId(location.hash.slice(1));
   const current = (target && target.closest('.home-page,.page')) || byId('home');
@@ -1561,12 +1648,33 @@ function displayPage() {
     else a.removeAttribute('aria-current');
   });
   toggleMenu(false);
+  markEvent(target);
   const focus = target && current.contains(target) ? target : current;
   focus.tabIndex = -1;
   focus.focus({preventScroll:true});
   if (focus === current) window.scrollTo(0, 0);
-  else focus.scrollIntoView({block:'center'});
+  else if (focus.id === 'month') {
+    window.scrollTo({top:0, behavior:reduceMotion.matches ? 'auto' : 'smooth'});
+  } else if (focus.matches('.calendar-entry')) {
+    const rect = focus.getBoundingClientRect();
+    const top = document.querySelector('header').getBoundingClientRect().bottom;
+    if (matchMedia('(max-width:760px)').matches || rect.top < top + 12 || rect.bottom > innerHeight - 12) {
+      focus.scrollIntoView({behavior:reduceMotion.matches ? 'auto' : 'smooth', block:'center'});
+    }
+  } else focus.scrollIntoView({block:'center'});
 }
+
+// Record the fragment without the browser jumping to the anchor before
+// the smooth scroll. Keep normal links for modified clicks and restricted viewers.
+byId('calendar').addEventListener('click', event => {
+  const link = event.target.closest('a.cal-day,.back-month');
+  if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (link.hash !== location.hash) {
+    try { history.pushState(null, '', link.hash); } catch { return; }
+  }
+  event.preventDefault();
+  displayPage();
+});
 
 // Native fragment links support local files, Back and script-free viewers.
 nav.addEventListener('click', e => {

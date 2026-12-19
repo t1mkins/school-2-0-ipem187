@@ -17,6 +17,8 @@ def check(page, url, width):
     page.goto(url, wait_until="domcontentloaded")
     get = page.locator
 
+    ids = get("[id]").evaluate_all("nodes => nodes.map(n => n.id)")
+    assert len(ids) == len(set(ids)), "Duplicate fragment targets"
     icons = get("nav a svg use").evaluate_all("""nodes => nodes.map(node =>
         document.querySelector(node.getAttribute('href')).id)""")
     assert len(icons) == len(set(icons)) == 7
@@ -97,7 +99,22 @@ def check(page, url, width):
         assert get("#daySelect").input_value() == "all"
         navigate("calendar")
         assert get(".cal-day:has(span) b").all_text_contents() == ["12", "18", "24"]
-        assert get("#eventList small").all_text_contents() == ["12 mar · Demo", "18 mar · Demo", "24 mar · Demo"]
+        assert get("#eventList time b").all_text_contents() == ["12", "18", "24"]
+        assert ("Viernes · Ejemplo" if lang == "es-AR" else "Friday · Example") in get("#date-12").inner_text()
+        for date in [12, 18, 24]:
+            page.click(f'a.cal-day[href="#date-{date}"]')
+            page.wait_for_function("id => document.activeElement.id === id", arg=f"date-{date}")
+            assert get("#eventList [data-selected]").get_attribute("id") == f"date-{date}"
+            assert get("#calendarGrid [aria-current]").get_attribute("href") == f"#date-{date}"
+            page.wait_for_function("""() => {
+                const rect = document.activeElement.getBoundingClientRect();
+                return rect.top >= document.querySelector('header').getBoundingClientRect().bottom &&
+                       rect.bottom <= innerHeight;
+            }""")
+            if mobile:
+                page.click(".back-month")
+                page.wait_for_function("scrollY === 0 && document.activeElement.id === 'month'")
+                assert not get("#eventList [data-selected]").count()
         for target in ["news", "announcements", "about", "contact", "home"]:
             navigate(target)
         assert get(".event b").all_text_contents() == ["12", "18", "24"]
