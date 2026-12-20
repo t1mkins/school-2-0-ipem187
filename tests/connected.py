@@ -187,11 +187,13 @@ def check(browser, origin, width):
         page.set_viewport_size({'width':width,'height':820})
         if width==360:
             page.click('#menuBtn')
-            expect(get('.menu-entry')).to_be_visible()
-            get('.menu-entry').click()
-            expect(get('#menuBtn')).to_have_attribute('aria-expanded','false')
-            get('#staff .exit').click()
+            expect(get('#nav')).to_be_visible()
+        expect(get('#nav a')).to_have_count(7)
+        expect(get('#nav .open-staff')).to_have_count(0)
+        expect(get('.top-entry .icon')).to_be_visible()
         get('.top-entry').click()
+        if width==360:
+            expect(get('#menuBtn')).to_have_attribute('aria-expanded','false')
         expect(get('#staffTitle')).to_have_text('Ingreso del personal' if locale=='es' else 'Staff sign-in')
         get('#staff .exit').click()
         page.click('#langBtn')

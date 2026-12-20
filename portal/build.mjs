@@ -22,7 +22,6 @@ if (template.split('class="cards feed"').length !== 3 || template.includes('id="
 template = template
   .replace(/<p data-i18n="newsDesc">.*?<\/p>/, '<p id="feedNote"></p><button class="live open-staff news-entry" type="button"></button>')
   .replace('<div class="nav-actions">','<div class="nav-actions"><button type="button" class="live open-staff top-entry"></button>')
-  .replace('  </nav>','   <button type="button" class="live open-staff menu-entry"></button></nav>')
   .replace('</style>', () => css + '</style>')
   .replace('</head>', '<meta name="referrer" content="no-referrer"></head>')
   .replace('</body>', () => '<template id="paper-flight">'+flight+'</template><dialog id="staff" aria-labelledby="staffTitle"></dialog><script>'+code+'</script></body>');

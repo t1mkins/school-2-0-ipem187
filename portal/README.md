@@ -16,7 +16,7 @@ Open `portal/dist/setup.html` locally. It accepts the standard project URL and a
 
 If **Team** already loads invited accounts, the invitation update needs no SQL. Install [invite-staff](../supabase/functions/invite-staff/index.ts) in the same Supabase project as described in the [function guide](../supabase/README.md#invitaciones-desde-el-portal). The local generator includes a copy button for the function source. Use the Edge Functions editor, never SQL Editor. Select your previous trusted index.html in the generator, verify the project URL and download the new file. The generated portable page contains no server code or privileged key. Earlier projects without the roles directory need the [roles migration](../supabase/migrations/20261218000400_staff_roles.sql) first.
 
-Staff can sign in from the header, mobile menu or **News → Sign in**. The news button shows **Open my panel** and the user's role when signed in. The footer contains school information and six bilingual links. No database change is needed for this update.
+Staff can sign in using the profile icon in the header or **News → Sign in**. The news button shows **Open my panel** and the user's role when signed in. The footer contains school information and six bilingual links. No database change is needed for this update.
 
 For file uploads, run the [optional media SQL](../supabase/migrations/20261218000500_news_media.sql) once after the news schema. It is available from the first disclosure in setup.html. Keep the bucket private. See [storage rules and limitations](../supabase/README.md#archivos-de-noticias). Use the updated editor for stories with attachments. An older editor will omit the attachment list when it saves.
 
