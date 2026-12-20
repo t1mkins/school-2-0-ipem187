@@ -14,6 +14,14 @@ python3 tests/connected.py
 
 Open `portal/dist/setup.html` locally. It accepts the standard project URL and an `sb_publishable_` key. It produces a configured `index.html` on the device. Keep generated files out of Git. The setup file does not contact Supabase. Opening the generated file queries the project's public news feed. The code is bundled locally, with no CDN. Use a trusted browser or loopback HTTP server. Keep the generator private and check the project URL before entering any login details. Never give the browser a privileged key.
 
+## Passwords and sessions · Panel 1.6.1
+
+No migration is required for installations on 1.6. Use the published HTTPS page and register its exact origin and path in Supabase Auth → URL Configuration → Redirect URLs. Admins can copy this value under Account → Security → Recovery settings. Exclude fragments and query strings. Use the standard recovery email link with `{{ .ConfirmationURL }}` and check SMTP delivery restrictions.
+
+The Supabase client uses PKCE for password recovery. Open the latest single-use link on the requesting device in the same browser profile. The temporary verifier uses local storage. Recovery tokens stay in a separate in-memory session. The page removes callback credentials from the URL, checks the recovery type and staff role and requires a fresh sign-in after reset. A local file cannot request a reset. Password changes verify the current password in an isolated sign-in before the update. The password length and predictability hint is local, and the server enforces the project policy. “Sign out other sessions” revokes other refresh tokens. Existing access tokens may work until expiration.
+
+After building, run `python3 tests/account-security.py`, `python3 tests/session.py` and `python3 tests/connected.py` with Playwright Chromium and Firefox. The tests use simulated Auth, not real emails. Check the deployed URL, SMTP delivery and actual reset separately with a test staff account.
+
 ## Notices
 
 Apply [the notices migration](../supabase/migrations/20261220000200_notices.sql) after the news media migration. The build generates a local copy page at `portal/dist/avisos-install.html`. Check for `avisos ready` and keep the SQL and the installer off the public site. The standalone demo retains examples. Once installed, the connected portal replaces samples with the active feed or an empty state.

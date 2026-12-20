@@ -6,6 +6,12 @@ La demo pública sigue funcionando sin conexión. La [versión conectada](../por
 
 Si ya funciona Equipo, seguí los pasos de [invitaciones](#invitaciones-desde-el-portal) sin volver a ejecutar SQL. Si tenés la eliminación de noticias pero falta Equipo, ejecutá [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
+## Recuperación de contraseña
+
+Desde la versión 1.6.1, agregá la dirección HTTPS exacta del portal a Authentication → URL Configuration → Redirect URLs. En el sitio publicado, administración puede copiarla en Cuenta → Seguridad → Configurar recuperación. Verificá Site URL, la plantilla Reset password con `{{ .ConfirmationURL }}` y la configuración SMTP. Conservá el registro por invitación. No hace falta otra migración.
+
+Abrí el último enlace de recuperación en el mismo dispositivo, navegador y perfil usados para pedirlo. El portal usa PKCE, verifica el rol y mantiene la sesión temporal separada del panel. Cambiar la contraseña desde Cuenta exige la contraseña actual. Cerrar otras sesiones revoca su renovación. Los tokens de acceso ya emitidos pueden seguir vigentes hasta que venzan.
+
 ## Escuela y contacto
 
 Con [los adjuntos de noticias](#archivos-de-noticias) instalados, ejecutá [escuela.sql](migrations/20261220000300_school_pages.sql) y verificá `school pages ready`. La migración admite repetición y no publica datos de ejemplo. La tabla `school_private.school_pages` tiene RLS, sin acceso directo para los clientes. Cada página tiene una revisión, un borrador y una versión publicada independientes.

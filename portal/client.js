@@ -1,3 +1,4 @@
+import {accountSecurity,recoveryCallback} from './account-security.js';
 import {schoolPages} from './school-pages.js';
 import {notices} from './notices.js';
 import {staffSession} from './staff-session.js';
@@ -7,11 +8,13 @@ import {storyReader} from './reader.js';
 import {newsMedia} from './media.js';
 import {createClient} from '@supabase/supabase-js';
 
+const recovery=recoveryCallback();
 const projectUrl = 'IPEM_PROJECT_URL';
 const device=staffSession(projectUrl);
-const supabase=createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth:device.auth});
+const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
+const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion='Panel 1.6';
+const panelVersion='Panel 1.6.1';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -183,6 +186,7 @@ dialog.onclose=()=>{
   rail.replaceChildren();
   body.replaceChildren();
   feedback.textContent='';
+  security.release();
   if (invitation) run(endSession);
 };
 
@@ -398,6 +402,10 @@ function signIn(mode='password') {
   const secret=field(form,'secret',label,code?'text':'password');
   secret.autocomplete=link?'off':code?'one-time-code':'current-password';
   if (code) secret.inputMode='numeric';
+  if (mode==='password') {
+    security.reveal(secret);
+    form.append(button(security.forgotLabel(),()=>security.forgot(email.value.trim()),'text-link forgot-password'));
+  }
   const remember=mode==='password'?rememberOption(form):null;
   const inviteButton=button(tr('Tengo una invitación','I have an invitation'),()=>signIn('link'));
   const codeButton=button(tr('Tengo un código','I have a code'),()=>signIn('code'));
@@ -444,16 +452,12 @@ function choosePassword(email) {
   const account=field(form,'email',tr('Cuenta invitada','Invited account'),'email',email);
   account.readOnly=true;
   account.autocomplete='username';
-  const password=field(form,'password',tr('Nueva contraseña · 12 caracteres como mínimo','New password · 12 characters minimum'),'password');
-  const confirm=field(form,'repeat',tr('Repetí la contraseña','Repeat password'),'password');
-  for (const field of [password,confirm]) {field.minLength=12;field.autocomplete='new-password'}
+  const read=security.passwordPair(form);
   const remember=rememberOption(form);
   submit(form,tr('Guardar contraseña','Save password'),async()=>{
-    if (password.value!==confirm.value) {
-      feedback.textContent=tr('Las contraseñas no coinciden.','Passwords do not match.');
-      return;
-    }
-    await result(supabase.auth.updateUser({password:password.value}));
+    const password=read();
+    if (!password) return;
+    await result(supabase.auth.updateUser({password}));
     invitation=false;
     await checkRole(remember.checked);
   });
@@ -571,6 +575,7 @@ const icons = {
   account:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
   external:'M5 19 19 5M6 5h13v13',
   arrow:'M4 12h16m-6-6 6 6-6 6',
+  eyeOff:'M3 3l18 18M4 7q-1 2-2 5 7 12 16 6M8 5q8-3 14 7l-2 3M9 9q-2 6 6 6',
   eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   schedule:'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
   avisos:'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-6',
@@ -1019,7 +1024,7 @@ function account() {
     account();
   },'btn secondary');
   settings.append(element('p',tr('Idioma del portal','Portal language')),change);
-  screen(sectionNames().account,profile,sessionSetting(),settings,
+  screen(sectionNames().account,profile,sessionSetting(),security.settings(identity,role==='admin'),settings,
     tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'),element('small',panelVersion,'panel-version'));
 }
 
@@ -1205,6 +1210,8 @@ document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async(
   dialog.showModal();
   await openDesk();
 }));
+const security=accountSecurity({projectUrl,client,main:supabase,device,tr,element,icon,tool,button,screen,
+  field,submit,feedback,signIn,account,endSession,backTo:fn=>{goBack=fn}});
 const publicPlanner=publicPlan({element,icon,tr,supabase});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
@@ -1222,5 +1229,8 @@ const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);
 renderFeed();
-if (device.remembered) resume().catch(()=>{}); // Retry from the profile button.
+if (recovery) {
+  dialog.showModal();
+  run(()=>security.receive(recovery));
+} else if (device.remembered) resume().catch(()=>{}); // Retry from the profile button.
 refresh();

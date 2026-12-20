@@ -2,6 +2,8 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+[Панель 1.6.1 · Настройка восстановления пароля](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
+
 ## Español
 
 Portal público sin registro. La demo incluye horarios, noticias, avisos, calendario, escuela y contacto. Los contenidos de ejemplo no están confirmados por IPEM 187. El calendario ilustrativo de marzo de 2027 no es el calendario oficial de Córdoba.
