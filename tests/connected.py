@@ -159,6 +159,24 @@ def check(browser, origin, width):
     expect(get('#key')).to_have_value('sb_publishable_'+'x'*25)
     page.goto(origin+'index.html#news')
     expect(get('#news .feed')).to_contain_text('Todavía')
+    expect(get('footer .open-staff')).to_have_count(0)
+    expect(get('.foot-links a')).to_have_count(6)
+    expect(get('#news .open-staff')).to_contain_text('Iniciar sesión')
+    for locale in ('es','en'):
+        for size in (320,360,390,768,1001,1181,1221,1280,1440):
+            page.set_viewport_size({'width':size,'height':820})
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("header .nav").scrollWidth<=document.querySelector("header .nav").clientWidth+1'), (size,locale)
+        page.set_viewport_size({'width':width,'height':820})
+        if width==360:
+            page.click('#menuBtn')
+            expect(get('.menu-entry')).to_be_visible()
+            get('.menu-entry').click()
+            expect(get('#menuBtn')).to_have_attribute('aria-expanded','false')
+            get('#staff .exit').click()
+        get('.top-entry').click()
+        expect(get('#staffTitle')).to_have_text('Ingreso del personal' if locale=='es' else 'Staff sign-in')
+        get('#staff .exit').click()
+        page.click('#langBtn')
     get('#news .open-staff').click()
     get('#staff').get_by_text('Tengo una invitación').click()
     page.fill('[name=email]','invite@example.org')
@@ -258,10 +276,16 @@ def check(browser, origin, width):
              'body_es':'Estamos probando el nuevo portal escolar del IPEM 187. Pronto podrás consultar noticias y horarios.',
              'body_en':'We are testing the school portal.'}
     get('#staff .exit').click()
+    expect(get('.top-entry')).to_have_attribute('aria-label','Open my panel · Administration')
     posts[0]['content']=content.copy()
     page.reload()
     expect(get('#news .feed')).to_contain_text('Welcome')
     page.click('#langBtn')
+    expect(get('#news .open-staff')).to_contain_text('Iniciar sesión')
+    snap('public')
+    page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+    snap('footer')
+    page.evaluate("window.scrollTo(0,0)")
     posts.append({'id':'second','version':1,'published_at':'2027-03-10T20:00:00Z',
                   'archived_at':None,'content':{**content,'title_es':'Feria de ciencias','body_es':'Los cursos presentan sus proyectos en el patio de la escuela.',
                   'title_en':'Science fair','body_en':'Students are showing their projects in the schoolyard.'}})

@@ -160,8 +160,21 @@ dialog.onclose=()=>{
 };
 
 function renderFeed() {
-  const heading = role ? tr('Panel del personal','Staff panel') : access();
-  document.querySelectorAll('.open-staff').forEach(btn=>btn.textContent=heading);
+  const action=role?tr('Abrir mi panel','Open my panel'):tr('Iniciar sesión','Sign in');
+  const detail=role?roleName():tr('Personal de IPEM 187','IPEM 187 staff');
+  for (const entry of document.querySelectorAll('.open-staff')) {
+    entry.setAttribute('aria-label',action+' · '+detail);
+    entry.setAttribute('aria-haspopup','dialog');
+    entry.title=action+' · '+detail;
+    const label=element('span');
+    entry.replaceChildren(icon('account'),label);
+    if (entry.classList.contains('top-entry')) {
+      label.textContent=role?tr('Mi panel','My panel'):tr('Ingresar','Sign in');
+    } else {
+      label.append(element('b',action),element('small',detail));
+      entry.append(icon('arrow'));
+    }
+  }
   if (!role) close.setAttribute('aria-label',tr('Cerrar','Close'));
   document.querySelector('#feedNote').textContent=tr('Publicaciones del portal de prueba','Test portal publications');
   for (const root of document.querySelectorAll('.feed')) {
@@ -977,7 +990,23 @@ async function dashboard(next='home',verifiedRole=null) {
   else list.replaceChildren(listing(groups[section]));
 }
 
+// Keep the footer links and icons in sync with the bilingual main navigation.
+const footerLinks=document.querySelector('.foot-links');
+footerLinks.replaceChildren(...Array.from(document.querySelectorAll('#nav a:not([href="#home"])'),link=>{
+  const copy=link.cloneNode(true);
+  copy.removeAttribute('data-page');
+  copy.removeAttribute('aria-current');
+  copy.className='';
+  return copy;
+}));
+const school=document.querySelector('footer .foot>div');
+school.className='foot-brand';
+const logo=element('span','','crest');
+logo.setAttribute('aria-hidden','true');
+school.prepend(logo);
+
 document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async()=>{
+  if (document.querySelector('#nav').classList.contains('open')) document.querySelector('#menuBtn').click();
   dialog.showModal();
   if (role) await dashboard();
   else signIn();
