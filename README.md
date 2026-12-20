@@ -2,7 +2,7 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
-[Панель 1.6.1 · Настройка восстановления пароля](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
+[1.7 · Mi curso · Обновление портала](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
 
 ## Español
 

@@ -1,6 +1,6 @@
 import {dateLabel} from './plan-public.js';
 
-export function notices({element,icon,tr,supabase,media,tool,screen,field,submit,feedback,
+export function notices({course:preference,element,icon,tr,supabase,media,tool,screen,field,submit,feedback,
   canLeave,changed,backTo,dashboard,rpc}) {
   const name=()=>tr('Avisos','Notices');
   const local=(doc,field)=>doc[field+'_'+tr('es','en')];
@@ -46,6 +46,9 @@ export function notices({element,icon,tr,supabase,media,tool,screen,field,submit
   const panel=element('div','','notice-board');
   const banner=element('div','','notice-banner wrap');
   byId('home').prepend(banner);
+  const personal=element('section','','content wrap course-notices');
+  personal.hidden=true;
+  document.querySelector('#home .notice').after(personal);
   page.append(panel);
   let status='loading',items=[],group='',shift='',serial=0,timer,deadline=0;
   // Audience is a filter for public information, never an access restriction.
@@ -55,6 +58,8 @@ export function notices({element,icon,tr,supabase,media,tool,screen,field,submit
     samples.hidden=intro.hidden=status!=='missing';
     panel.replaceChildren();
     banner.replaceChildren();
+    personal.replaceChildren();
+    personal.hidden=true;
     if (status==='missing') return;
     if (status!=='ready') {
       panel.append(element('p',status==='loading'?tr('Cargando avisos…','Loading notices…'):
@@ -62,8 +67,21 @@ export function notices({element,icon,tr,supabase,media,tool,screen,field,submit
       if (status==='error') panel.append(tool('reload',tr('Reintentar','Retry'),load,'text-link'));
       return;
     }
-    const highlights=items.filter(row=>featured(row.content));
-    for (const {id,content} of highlights) {
+    const chosen=preference.selected;
+    const relevant=items.filter(({content:{audience}})=>!chosen ||
+      ['all',chosen.shift,chosen.group,chosen.group[0]].includes(audience));
+    const highlights=relevant.filter(row=>featured(row.content));
+    const others=chosen?relevant.filter(row=>!featured(row.content)).slice(0,3):[];
+    if (others.length) {
+      const head=element('div','','section-head');
+      const all=element('a',tr('Ver todos','View all'),'text-link');
+      all.href='#announcements';
+      all.append(icon('arrow'));
+      head.append(element('h2',tr('Mis avisos','My notices')),all);
+      personal.append(head);
+      personal.hidden=false;
+    }
+    for (const {id,content} of [...highlights,...others]) {
       const link=element('a','','notice-lead');
       link.href='#notice-'+id;
       link.onclick=()=>{
@@ -75,7 +93,7 @@ export function notices({element,icon,tr,supabase,media,tool,screen,field,submit
       const copy=element('div');
       copy.append(meta(content),element('strong',local(content,'title')));
       link.append(icon('avisos'),copy,icon('arrow'));
-      banner.append(link);
+      (featured(content)?banner:personal).append(link);
     }
     if (!items.length) {
       panel.append(element('p',tr('No hay avisos vigentes.','There are no active notices.')));

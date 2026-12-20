@@ -1,3 +1,4 @@
+import {myCourse} from './my-course.js';
 import {accountSecurity,recoveryCallback} from './account-security.js';
 import {schoolPages} from './school-pages.js';
 import {notices} from './notices.js';
@@ -14,7 +15,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion='Panel 1.6.1';
+const panelVersion='Panel 1.7';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -1212,16 +1213,18 @@ document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async(
 }));
 const security=accountSecurity({projectUrl,client,main:supabase,device,tr,element,icon,tool,button,screen,
   field,submit,feedback,signIn,account,endSession,backTo:fn=>{goBack=fn}});
-const publicPlanner=publicPlan({element,icon,tr,supabase});
+const course=myCourse({element,icon,tr,projectUrl});
+const publicPlanner=publicPlan({course,element,icon,tr,supabase});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
-const board=notices({element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
+const board=notices({course,element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_notice',args))});
 const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,feedback,dashboard,canLeave,supabase,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_page',args))});
+course.listen(board.render);
 schoolInfo.load();
 board.load();
 publicPlanner.load();

@@ -1,12 +1,18 @@
 // The original planner script supplies the translated labels and timetable renderers.
-export const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Argentina/Cordoba'});
+const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',
+  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export function schoolClock() {
+  const parts=Object.fromEntries(clock.formatToParts().map(p=>[p.type,p.value]));
+  return {date:[parts.year,parts.month,parts.day].join('-'),time:parts.hour+':'+parts.minute};
+}
+export const today=()=>schoolClock().date;
 export const dateLabel=(day,options)=>new Date(day+'T12:00:00Z').toLocaleDateString(
   document.documentElement.lang==='en'?'en-GB':'es-AR',{timeZone:'UTC',...options});
 export const eventOrder=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
 export const lessonOrder=(a,b)=>(a.group+a.shift+a.day+a.start).localeCompare(b.group+b.shift+b.day+b.start);
 export const eventId=item=>'event-'+item.id;
 
-export function publicPlan({element,icon,tr,supabase}) {
+export function publicPlan({course,element,icon,tr,supabase}) {
   let month='';
   let calendar=null;
   let hasSchedule=false;
@@ -132,10 +138,11 @@ export function publicPlan({element,icon,tr,supabase}) {
     }
   }
 
+  let agendaTimer;
   function renderCalendar() {
     const active=calendar.find(item=>'#'+eventId(item)===location.hash);
-    const now=today();
-    const upcoming=calendar.filter(item=>item.date>=now);
+    const {date:now,time}=schoolClock();
+    const upcoming=calendar.filter(item=>item.date>now || (item.date===now && (!item.time || item.time>=time)));
     if (active) month=monthOf(active);
     if (!month) month=monthOf(upcoming[0] || calendar[calendar.length-1] || {date:today()});
     text('calendarDesc',tr('Eventos publicados · Hora de Córdoba','Published events · Córdoba time'));
@@ -153,6 +160,12 @@ export function publicPlan({element,icon,tr,supabase}) {
       link.append(dayBox(item,'div'),title,arrow);
       agenda.append(link);
     }
+    clearTimeout(agendaTimer);
+    // An all-day event can precede today's first timed event.
+    const next=upcoming.find(item=>item.date===now && item.time);
+    const minute=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
+    const refreshAt=next?minute(next.time)+1:24*60;
+    agendaTimer=setTimeout(renderCalendar,(refreshAt-minute(time))*60000-Date.now()%60000+50);
     renderMonth();
   }
   // Resolve a cross-month link before the planner focuses its target.
@@ -162,6 +175,7 @@ export function publicPlan({element,icon,tr,supabase}) {
   },true);
 
   function captions() {
+    if (calendar===null) text('upcoming',tr('Agenda de ejemplo','Sample events'));
     if (hasSchedule) {
       text('scheduleDemo',tr('Horario semanal publicado por la administración','Weekly timetable published by the administration'));
       text('sampleData',tr('Horario publicado','Published timetable'));
@@ -187,23 +201,30 @@ export function publicPlan({element,icon,tr,supabase}) {
       schedule.splice(0,schedule.length,...rows);
       const selected=byId('classSelect');
       const first=rows.find(r=>r.group===selected.value && r.subject) || rows.find(r=>r.subject);
-      if (first && !rows.some(r=>r.group===selected.value && r.shift===shift && r.subject)) {
+      if (!course.selected && first && !rows.some(r=>r.group===selected.value && r.shift===shift && r.subject)) {
         selected.value=byId('quickClass').value=first.group;
         shift=first.shift;
       }
       renderSchedule();
       renderPreview();
+      course.update('published');
     }
     captions();
     if (calendar!==null && location.hash.startsWith('#event-') && !document.querySelector('dialog[open]')) displayPage();
   }
+  captions();
   byId('langBtn').addEventListener('click',captions);
   async function load() {
     const token=++generation;
     const {data,error}=await supabase.rpc('get_school_planner');
     if (token!==generation) return;
-    if (!error && data) apply(data);
-    else if (!['PGRST202','42883'].includes(error?.code)) {
+    if (!error && data) {
+      apply(data);
+      if (!hasSchedule) course.update('sample');
+    }
+    else if (['PGRST202','42883'].includes(error?.code)) course.update('sample');
+    else {
+      course.update('error');
       for (const id of ['calendar','schedule']) {
         const warning=element('p','','team-note plan-unavailable');
         const retry=element('button','','text-link');

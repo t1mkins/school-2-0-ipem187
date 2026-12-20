@@ -14,6 +14,14 @@ python3 tests/connected.py
 
 Open `portal/dist/setup.html` locally. It accepts the standard project URL and an `sb_publishable_` key. It produces a configured `index.html` on the device. Keep generated files out of Git. The setup file does not contact Supabase. Opening the generated file queries the project's public news feed. The code is bundled locally, with no CDN. Use a trusted browser or loopback HTTP server. Keep the generator private and check the project URL before entering any login details. Never give the browser a privileged key.
 
+## Mi curso / My class · 1.7
+
+On the home page, choose a year (1–6), division (A or B) and shift (morning or afternoon). The pencil button edits or removes this choice. The browser stores just the group and shift under a project-specific key. When storage is unavailable, the choice lasts until reload. Browsing other classes leaves the saved preference unchanged.
+
+The daily planner uses the same weekly rows as the timetable and refreshes every minute in Córdoba time. The school calendar does not imply lesson cancellations. Personal notices use the public audience field for the school, year, class or shift. The full notice board remains public. No database migration is needed from 1.6.1.
+
+After building, run `python3 tests/my-course.py` with Playwright, Chromium and Firefox. It uses simulated public data and a controlled clock, including a device outside Argentina. Run `python3 tests/planner.py` for the local SQL integration.
+
 ## Passwords and sessions · Panel 1.6.1
 
 No migration is required for installations on 1.6. Use the published HTTPS page and register its exact origin and path in Supabase Auth → URL Configuration → Redirect URLs. Admins can copy this value under Account → Security → Recovery settings. Exclude fragments and query strings. Use the standard recovery email link with `{{ .ConfirmationURL }}` and check SMTP delivery restrictions.
