@@ -1,9 +1,11 @@
+import {newsMedia} from './media.js';
 import {createClient} from '@supabase/supabase-js';
 
 const projectUrl = 'IPEM_PROJECT_URL';
 const supabase = createClient(projectUrl,'IPEM_PUBLIC_KEY',{
   auth:{persistSession:false, detectSessionInUrl:false, autoRefreshToken:true}
 });
+const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -115,7 +117,10 @@ async function run(action) {
     if (teamError && (error.code==='P0001' || error.code==='22023')) {
       screen(tr('Equipo y roles','Team & roles'),tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory()));
     }
-    feedback.textContent = teamError && (error.code==='P0001' || error.code==='22023')
+    feedback.textContent = error.code==='media'
+      ? tr('No se guardó la noticia. Verificá la conexión y la instalación de news-media.sql en Supabase.',
+        'Story not saved. Check the connection and the news-media.sql installation in Supabase.')
+      : teamError && (error.code==='P0001' || error.code==='22023')
       ? tr('Los datos de la cuenta cambiaron. Actualizá la lista antes de volver a intentarlo.',
            'Account details changed. Refresh the directory before trying again.')
       : teamError && (error.code==='PGRST202' || error.code==='42883')
@@ -160,6 +165,7 @@ dialog.onclose=()=>{
 };
 
 function renderFeed() {
+  media.resetFeed();
   const action=role?tr('Abrir mi panel','Open my panel'):tr('Iniciar sesión','Sign in');
   const detail=role?roleName():tr('Personal de IPEM 187','IPEM 187 staff');
   for (const entry of document.querySelectorAll('.open-staff')) {
@@ -196,8 +202,10 @@ function renderFeed() {
       const text=row.content['body_'+code];
       const date=new Date(row.published_at).toLocaleDateString(es()?'es-AR':'en-GB',
         {timeZone:'America/Argentina/Cordoba',dateStyle:'medium'});
-      copy.append(element('div',date,'meta'),element('h3',row.content['title_'+code]),
-        element('p',compact && text.length>150 ? text.slice(0,150)+'…' : text));
+      copy.append(element('div',date,'meta'),element('h3',row.content['title_'+code]));
+      media.display(copy,row.content,compact,null,true);
+      const paragraph=element('p',compact && text.length>150 ? text.slice(0,150)+'…' : text);
+      copy.insertBefore(paragraph,copy.querySelector('.story-documents'));
       if (compact) {
         const link=element('a',tr('Leer más →','Read more →'),'read');
         link.href='#story-'+row.id;
@@ -379,9 +387,11 @@ function edit(draft=null,original=null) {
   }
   selectLanguage(es()?'es':'en');
   updateChecks();
+  const attachments=media.editor(form,source?.content.media);
   const readContent=()=>Object.fromEntries(Object.entries(fields).map(([key,f])=>[key,f.value.trim()]));
   async function save() {
     const content=readContent();
+    await attachments.save(content);
     const entry={kind:'news',content};
     if (original) Object.assign(entry,{publication_id:original.id,base_version:original.version});
     const table=supabase.from('submissions');
@@ -414,13 +424,15 @@ function edit(draft=null,original=null) {
       showForm();
       dirty=changed;
       pageArea.scrollTop=scroll;
-    },matchMedia('(max-width:640px)').matches ? form.dataset.language : undefined);
+    },matchMedia('(max-width:640px)').matches ? form.dataset.language : undefined,attachments.items);
     dirty=changed;
   }),button(tr('Volver','Back'),back));
   showForm();
 }
 
 const icons = {
+  picture:'M3 4h18v16H3zM3 17l5-6 4 4 3-3 6 6M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   mail:'M3 5h18v14H3zM3 6l9 7 9-7',
   team:'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 20a7 6 0 0 1 14 0M17 5a3 3 0 0 1 0 6m1 4q4 1 4 5',
   shield:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Zm-4 10 3 3 5-6',
@@ -844,12 +856,14 @@ function account() {
 }
 
 // A local proof only. No draft write and no request to the public feed.
-function preview(content,back,language=es()?'es':'en') {
+function preview(content,back,language=es()?'es':'en',attachments=null) {
   const picker=element('div','','proof-tabs');
   const article=element('article','','proof');
   const title=element('h3');
   const text=element('p');
-  article.append(title,text);
+  article.append(title);
+  media.display(article,content,false,attachments);
+  article.insertBefore(text,article.querySelector('.story-documents'));
   function choose(code) {
     article.lang=code;
     for (const item of picker.children) item.setAttribute('aria-pressed',String(item.lang===code));

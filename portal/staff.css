@@ -392,3 +392,44 @@ body:has(#staff[open]){overflow:hidden}
 @media(max-width:380px){
  #staff .rail-menu .tool{font-size:11px}
 }
+
+/* Shared news media */
+.media-edit{grid-column:1/-1;border-top:1px solid var(--line);padding:18px 0 14px;min-width:0}
+.media-edit>small{display:block;margin-top:6px;max-width:68ch}
+.file-actions,.story-documents{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#staff .pick-file{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:8px;min-height:46px;padding:8px 16px;overflow:hidden;margin:0;background:var(--butter);cursor:pointer}
+#staff .pick-file:focus-within{outline:2px solid var(--wine);outline-offset:2px}
+#staff .pick-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.file-row,.file-open{display:flex;align-items:center;gap:12px;color:var(--wine)}
+.file-row{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;font-size:15px}
+.file-open{margin-right:auto;text-align:left}
+.file-open>span{width:64px;height:48px;display:grid;place-items:center;background:var(--butter);border-radius:6px;overflow:hidden;font-size:10px}
+.file-open img{width:100%;height:48px;object-fit:cover}
+.file-remove{width:44px;height:44px;flex:none;font-size:24px;border-radius:8px}
+.file-remove:hover{background:var(--butter)}
+.file-status:not(:empty){margin:12px 0 0;font-size:14px}
+.story-photos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 18px;width:100%}
+.photo-tile{position:relative;display:block;overflow:hidden;border-radius:10px;aspect-ratio:4/3;background:var(--butter);width:100%;cursor:zoom-in}
+.photo-tile:first-child{grid-column:1/-1;aspect-ratio:16/9}
+.photo-tile span{display:grid;place-items:center;width:100%;height:100%;font-size:13px}
+.photo-tile img{width:100%;height:100%;min-height:0;object-fit:cover;position:absolute;inset:0}
+.photo-tile b{position:absolute;bottom:10px;right:10px;background:var(--paper);color:var(--wine);padding:3px 10px;border-radius:6px;font-size:14px}
+.story-documents .btn{background:var(--butter);padding:10px 14px}
+body:has(.photo-view[open]){overflow:hidden}
+.photo-view[open]{background:#30121c;color:var(--paper);border:0;width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.photo-view::backdrop{background:#30121c}
+.photo-frame{flex:1;min-height:0;display:grid;place-items:center;grid-template:100% / 100%}
+.photo-frame img{height:100%;width:100%;object-fit:contain}
+.photo-tools,.photo-pager{display:flex;align-items:center;justify-content:space-between}
+.photo-view button{width:48px;height:48px;display:grid;place-items:center;background:var(--butter);color:var(--wine);border-radius:50%;font-size:26px}
+.photo-pager{justify-content:center;gap:20px;padding-bottom:env(safe-area-inset-bottom)}
+@media(prefers-reduced-motion:no-preference){
+ .photo-view[open],.photo-frame img,.file-row{animation:update-in var(--panel) var(--ease)}
+}
+@media(max-width:640px){
+ #staff .pick-file{flex:1;padding-inline:4px;gap:5px;font-size:14px}
+ .file-row,.file-open{gap:8px;font-size:14px}
+ .file-open>span{width:50px}
+ .file-row .text-link{font-size:13px}
+ .media-edit{margin-top:8px}
+}

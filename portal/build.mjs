@@ -32,7 +32,9 @@ for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
 const dir = join(root,'dist');
 await mkdir(dir,{recursive:true});
 const inviteSource = await read('../supabase/functions/invite-staff/index.ts');
+const mediaSQL = await read('../supabase/migrations/20261218000500_news_media.sql');
 const setup = (await read('setup.html'))
+  .replace('MEDIA_SQL',()=>mediaSQL.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('INVITE_SOURCE',()=>inviteSource.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
 await writeFile(join(dir,'setup.html'),setup);

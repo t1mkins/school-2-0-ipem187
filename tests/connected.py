@@ -1,5 +1,6 @@
 """Browser tests for the portable generator and client. No real Auth or project."""
 from functools import partial
+from base64 import b64decode
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import which
@@ -122,26 +123,43 @@ def check(browser, origin, width):
             raise AssertionError(path)
         return response
     page.expose_function('mockApi',respond)
-    page.add_init_script('''window.fetch = async (input, init) => {
+    page.add_init_script('''window.storeMock=new Map();window.fetch = async (input, init) => {
       const request = new Request(input,init);
       if (new URL(request.url).hostname !== 'x'.repeat(20) + '.supabase.co') throw new Error('Unexpected URL');
+      const path=new URL(request.url).pathname;
+      if(path.startsWith('/storage/v1/object/')) {
+        const name=path.split('/').pop();
+        if(request.method==='POST') {
+          if(window.failUpload) return Response.json({error:'Test error',message:'Test error'},{status:400});
+          const fields=await request.formData();
+          const file=Array.from(fields.values()).find(x=>x instanceof Blob);
+          if(!file || storeMock.has(name) || (name.endsWith('.jpg') && file.type!=='image/jpeg')) throw Error('Invalid upload');
+          storeMock.set(name,file);
+          return Response.json({Key:name});
+        }
+        return new Response(storeMock.get(name));
+      }
       const body = await request.text();
       const data = await window.mockApi(request.url,request.method,body ? JSON.parse(body) : {},request.headers.get('authorization'));
       return Response.json(data,{status:data?.http || (data?.code ? 400 : 200)});
     }''')
     page.route('https://**',lambda r:r.abort())
     page.goto(origin+'setup.html')
-    page.click('summary')
+    page.click('#invites summary')
     source=(Path(__file__).resolve().parents[1]/'supabase/functions/invite-staff/index.ts').read_text()
     assert get('#edge').input_value()==source
     page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedSource=text}}})")
+    page.click('#storage summary')
+    page.click('#copySQL')
+    assert page.evaluate('window.copiedSource')==(Path(__file__).resolve().parents[1]/'supabase/migrations/20261218000500_news_media.sql').read_text()
+    page.click('#storage summary')
     page.click('#copy')
     assert page.evaluate('window.copiedSource')==source
     page.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw new Error('blocked')}}")
     page.click('#copy')
     expect(get('#copied')).to_contain_text('вручную')
     assert get('#edge').evaluate('n=>n.selectionStart===0 && n.selectionEnd===n.value.length')
-    page.click('summary')
+    page.click('#invites summary')
     page.fill('#url','https://'+'x'*20+'.supabase.co')
     page.fill('#key','sb_secret_invalid')
     page.click('form button')
@@ -477,6 +495,81 @@ def check(browser, origin, width):
     assert removed==['draft','sample','second']
     expect(get('.record')).to_have_count(0)
     fits()
+    # A real browser compresses the images and submits FormData to the mock bucket.
+    tab('news').click()
+    get('.desk').get_by_text('Nueva noticia').click()
+    page.fill('[name=title_es]','Taller de arte')
+    page.fill('[name=body_es]','Ejemplo de galería y documento adjunto.')
+    if width==360: get('.editor-languages').get_by_text('English').click()
+    page.fill('[name=title_en]','Art workshop')
+    page.fill('[name=body_en]','Example photo gallery and attached document.')
+    if width==360: get('.editor-languages').get_by_text('Español').click()
+    def sample(n):
+        data=page.evaluate("""n=>{
+          const c=document.createElement('canvas'); c.width=2000;c.height=1125;
+          const g=c.getContext('2d');
+          g.fillStyle=['#ffe8a5','#9bc7bb','#ffab8a'][n];
+          g.fillRect(0,0,c.width,c.height);
+          for(let i=0;i<8;i++) {
+            g.save();g.translate(920,900);g.rotate((i-4)*0.26);
+            g.fillStyle=['#9a2645','#15565a','#e46234','#6b315a','#408373','#ffb419','#a7384d','#483065'][i];
+            g.fillRect(-74,-550,148,1800);g.fillStyle='#ffdda2';g.beginPath();
+            g.moveTo(-74,-550);g.lineTo(0,-760);g.lineTo(74,-550);g.fill();
+            g.fillStyle='#3c2015';g.beginPath();g.moveTo(-20,-704);g.lineTo(0,-760);g.lineTo(20,-704);g.fill();g.restore();
+          }
+          return c.toDataURL().split(',')[1];
+        }""",n)
+        return dict(name=f'test-{n}.png',mimeType='image/png',buffer=b64decode(data))
+    photos=get('.media-edit input').first
+    pdf=get('.media-edit input').last
+    pdf.set_input_files(dict(name='falso.pdf',mimeType='application/pdf',buffer=b'not pdf'))
+    expect(get('.file-status')).to_contain_text('válido')
+    expect(photos).to_be_enabled()
+    photos.set_input_files([sample(n) for n in range(3)])
+    expect(get('.file-status')).to_have_text('Listo para guardar.',timeout=20000)
+    expect(get('.file-row')).to_have_count(3)
+    get('.file-remove').last.click()
+    get('.file-row .text-link').click()
+    pdf.set_input_files(dict(name='document.pdf',mimeType='application/pdf',buffer=b'%PDF-1.4\n%%EOF'))
+    expect(get('.file-row')).to_have_count(3)
+    get('.story-form').get_by_text('Vista previa').click()
+    expect(get('.proof .photo-tile')).to_have_count(2)
+    assert not drafts and page.evaluate('storeMock.size')==0
+    get('.proof .photo-tile').first.click()
+    page.keyboard.press('ArrowRight')
+    expect(get('.photo-tools strong')).to_contain_text('2 de 2')
+    page.keyboard.press('Escape')
+    expect(get('.photo-view')).to_have_count(0)
+    get('.back-link').click()
+    page.evaluate('window.failUpload=true')
+    get('.story-form').get_by_text('Guardar borrador').click()
+    expect(get('#staff .feedback')).to_contain_text('news-media.sql')
+    assert not drafts
+    page.evaluate('window.failUpload=false')
+    get('.story-form').get_by_text('Guardar borrador').click()
+    expect(get('#staff .feedback')).to_have_text('Borrador guardado.')
+    assert len(drafts[0]['content']['media'])==3 and page.evaluate('storeMock.size')==3
+    get('.record-title').click()
+    expect(get('.file-row img')).to_have_count(2)
+    get('.story-form [type=submit]').click()
+    expect(get('#staff .feedback')).to_have_text('Noticia publicada.')
+    assert page.evaluate('storeMock.size')==3
+    get('#staff .exit').click()
+    expect(get('#news .photo-tile')).to_have_count(2)
+    page.wait_for_function("document.querySelector('#news img')?.naturalWidth===1600")
+    snap('gallery')
+    get('#news .photo-tile').first.click()
+    get('.photo-pager button').last.click()
+    expect(get('.photo-tools strong')).to_contain_text('2 de 2')
+    get('.photo-close').click()
+    page.click('#langBtn')
+    expect(get('#news .story-documents')).to_contain_text('Document 1')
+    with page.expect_download() as dl:
+        get('#news .story-documents button').click()
+    assert dl.value.suggested_filename.endswith('.pdf') and dl.value.path().read_bytes().startswith(b'%PDF-')
+    page.click('#langBtn')
+    get('.top-entry').click()
+    expect(get('.notebook')).to_be_visible()
     admin=False
     tab('team').click()
     expect(tab('team')).to_have_count(0)
@@ -487,7 +580,7 @@ def check(browser, origin, width):
     expect(get('#staffTitle')).to_have_text('Ingreso del personal')
     expect(get('.feedback')).to_contain_text('Ya no tenés acceso')
     assert not errors, errors
-    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management, staff invitations, mail errors and session revocation')
+    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management, staff invitations, mail errors, session revocation, compressed photos, gallery and PDF')
     page.close()
 
 with TemporaryDirectory() as temp, sync_playwright() as pw:
