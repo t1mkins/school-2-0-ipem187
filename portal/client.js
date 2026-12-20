@@ -10,6 +10,7 @@ const projectUrl = 'IPEM_PROJECT_URL';
 const device=staffSession(projectUrl);
 const supabase=createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth:device.auth});
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
+const panelVersion='Panel 1.5.1';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -110,7 +111,7 @@ async function run(action) {
   if (busy) return;
   busy=true;
   feedback.textContent='';
-  const disabled = [...dialog.querySelectorAll('button,input,textarea,select')];
+  const disabled = [...dialog.querySelectorAll(':is(button,input,textarea,select):enabled')];
   disabled.forEach(node=>node.disabled=true);
   try { await action(); }
   catch (error) {
@@ -284,20 +285,27 @@ supabase.auth.onAuthStateChange(event=>{
   if (event==='SIGNED_OUT' && !device.present) sessionEnded();
 });
 
+const rememberText=()=>tr('Mantener la sesión iniciada','Keep me signed in');
+function storageHint() {
+  if (!['https:','http:'].includes(location.protocol)) {
+    return tr('Abriste un archivo local. Para guardar la sesión, entrá al sitio por HTTPS.',
+      'You opened a local file. Open the HTTPS site to stay signed in.');
+  }
+  if (!window.isSecureContext) return tr('Abrí el sitio por HTTPS para guardar la sesión.',
+    'Open the site over HTTPS to stay signed in.');
+  return tr('El navegador bloquea el almacenamiento. Permití guardar datos para este sitio.',
+    'Browser storage is unavailable. Allow this site to store data.');
+}
 function rememberOption(form) {
   const checkbox=element('input');
   checkbox.type='checkbox';
   checkbox.name='remember';
-  if (!device.available) {
-    form.append(element('small',tr('Este navegador solo permite iniciar sesión en esta pestaña.',
-      'Sign-in is available in this tab only.')));
-    return checkbox;
-  }
-  checkbox.checked=true;
+  checkbox.checked=device.available;
+  checkbox.disabled=!device.available;
   const wrap=element('label','','remember-device');
-  const copy=element('span',tr('Mantener la sesión iniciada','Keep me signed in'));
-  copy.append(element('small',tr('Desmarcá esta opción en equipos compartidos.',
-    'Uncheck on shared devices.')));
+  const copy=element('span',rememberText());
+  copy.append(element('small',device.available?tr('Desmarcá esta opción en equipos compartidos.',
+    'Uncheck on shared devices.'):storageHint()));
   wrap.append(checkbox,copy);
   form.append(wrap);
   return checkbox;
@@ -426,7 +434,7 @@ function signIn(mode='password') {
     'In your email, press and hold “Accept invitation” and copy the link without opening it. Paste it here. Keep it private.')
     : code ? tr('Usá el código que recibiste por correo.','Use the code in your invitation email.')
     : tr('Solo para personal invitado.','For invited staff only.');
-  screen(link||code ? tr('Aceptar invitación','Accept invitation') : access(),element('p',hint),form);
+  screen(link||code ? tr('Aceptar invitación','Accept invitation') : access(),element('p',hint),form,element('small',panelVersion,'panel-version'));
 }
 function choosePassword(email) {
   const form=element('form');
@@ -955,6 +963,43 @@ async function teamDirectory(message='') {
   feedback.textContent=message;
 }
 
+function sessionSetting() {
+  const box=element('div','','session-setting');
+  const status=element('p','','session-note');
+  status.id='session-status';
+  status.setAttribute('role','status');
+  const toggle=button('',async()=>{
+    if (!device.available) return;
+    const enable=!device.remembered;
+    if (enable) {
+      const {user}=await result(supabase.auth.getUser());
+      const current=await result(supabase.rpc('my_staff_role'));
+      if (!user || user.email!==identity || !['admin','editor'].includes(current)) return endSession();
+      if (role!==current) {role=current;renderAccess();navigation();}
+    }
+    const ok=enable?device.remember():device.useTabOnly();
+    update();
+    if (!ok) feedback.textContent=tr('No se pudo cambiar la opción. Revisá los permisos del navegador.',
+      'Could not change this setting. Check browser permissions.');
+  },'session-switch');
+  toggle.setAttribute('role','switch');
+  toggle.setAttribute('aria-describedby',status.id);
+  toggle.append(icon('lock'),element('span',rememberText()),element('i'));
+  const update=()=>{
+    toggle.setAttribute('aria-checked',String(device.remembered));
+    toggle.setAttribute('aria-disabled',String(!device.available));
+    toggle.disabled=!device.available;
+    status.textContent=!device.available?storageHint():device.remembered?
+      tr('Sesión guardada en este navegador. Desactivá esta opción en equipos compartidos.',
+         'Signed in on this browser. Turn this off on shared devices.'):
+      tr('Sesión solo en esta pestaña. Al recargar, tendrás que volver a ingresar.',
+         'Signed in for this tab only. Sign in again after reloading.');
+  };
+  update();
+  box.append(toggle,status);
+  return box;
+}
+
 function account() {
   const profile=element('div','','profile');
   const who=element('div');
@@ -966,11 +1011,8 @@ function account() {
     account();
   },'btn secondary');
   settings.append(element('p',tr('Idioma del portal','Portal language')),change);
-  const persistence=element('p',device.remembered?
-    tr('Sesión guardada en este navegador.','Signed in on this browser.'):
-    tr('Sesión solo en esta pestaña.','Signed in for this tab only.'),'session-note');
-  screen(sectionNames().account,profile,settings,persistence,
-    tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'));
+  screen(sectionNames().account,profile,sessionSetting(),settings,
+    tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'),element('small',panelVersion,'panel-version'));
 }
 
 // A local proof only. No draft write and no request to the public feed.
@@ -1020,7 +1062,13 @@ function overview(groups) {
     totals.append(entry);
   }
   const drawing=document.querySelector('#paper-flight').content.cloneNode(true);
-  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',greeting),newStory(),totals);
+  const actions=element('div','','publish-actions');
+  actions.append(newStory());
+  if (role==='admin') actions.append(tool('avisos',tr('Nuevo aviso','New notice'),
+    ()=>dashboard('avisos',null,true),'btn create-notice'));
+  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',greeting),actions);
+  const summary=element('div','','news-summary');
+  summary.append(element('h2',tr('Noticias','News')),totals);
   const columns=element('div','','overview-lists');
   for (const key of ['news','draft']) {
     const group=groups[key];
@@ -1047,7 +1095,7 @@ function overview(groups) {
     columns.append(block);
   }
   const note=element('small',tr('Prototipo no oficial','Unofficial prototype'),'mobile-note');
-  return role==='admin'?[notebook,planner.shortcuts(),columns,note]:[notebook,columns,note];
+  return role==='admin'?[notebook,planner.shortcuts(),summary,columns,note]:[notebook,summary,columns,note];
 }
 
 function listing(group) {
@@ -1079,13 +1127,17 @@ function listing(group) {
   }
   input.oninput=draw;
   list.append(heading);
+  if (role==='admin' && ['news','archive'].includes(section)) {
+    const target=section==='news'?'archive':'news';
+    list.append(tool(target,sectionNames()[target],()=>dashboard(target),'archive-shortcut'));
+  }
   if (group.rows.length) list.append(search);
   list.append(items);
   draw();
   return list;
 }
 
-async function dashboard(next='home',verifiedRole=null) {
+async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
   // Remove the previous view while rechecking permissions on navigation.
   const list=element('div',tr('Cargando…','Loading…'),'workspace');
   body.replaceChildren(list);
@@ -1105,7 +1157,7 @@ async function dashboard(next='home',verifiedRole=null) {
   if (section!==next) searchText='';
   section=next;
   if (section==='calendar' || section==='schedule') return planner.open(section);
-  if (section==='avisos') return board.open();
+  if (section==='avisos') return board.open(composeNotice);
   if (section==='team') return teamDirectory();
   if (section==='account') return account();
   screen('',list);
@@ -1149,7 +1201,7 @@ const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedbac
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
 const board=notices({element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
-  changed:value=>{dirty=value},backTo:fn=>{goBack=fn},shortcuts:planner.shortcuts,
+  changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_notice',args))});
 board.load();
 publicPlanner.load();

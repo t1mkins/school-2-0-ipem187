@@ -30,6 +30,10 @@ Administrators can open Calendar or Timetable from Home. Each section has one sh
 
 Run `npm ci --prefix tests --ignore-scripts`, `npm test --prefix tests` and `python3 tests/planner.py` after building. The latter connects Chromium and Firefox to PGlite with simulated authentication. It checks the SQL copy page, ES/EN views, calendar navigation, publication, draft isolation, editing, deletion and overlapping periods. Live project configuration is unverified.
 
+## Panel 1.5.1
+
+The sign-in form and Account display the panel version. Administrators can select New notice directly on Home. Notices has its own mobile navigation item. Archive is available from Home or News. Account lets staff switch between browser persistence and the current tab. On local files or with blocked storage the setting stays visible with an explanation. No additional migration is required after `avisos ready`.
+
 ## Remembered staff sessions
 
 On HTTPS and secure loopback origins, **Keep me signed in** is checked by default on the password and invitation activation forms. Uncheck it on shared devices. The Supabase SDK maintains the session in origin-local browser storage only after the password is set and the database confirms a staff role. The portal never saves the typed password. A local file, a blocked storage provider or opting out leaves only a temporary in-memory session. Private browsing, clearing site data, a change of domain or Supabase session limits may require signing in again.

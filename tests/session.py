@@ -61,10 +61,15 @@ def check(engine,options,width):
             page.click('.top-entry')
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
-            if toggle.count():
+            expect(toggle).to_be_visible()
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.5.1')
+            if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()
-            else: assert not remember
+            else:
+                assert not remember
+                expect(toggle).not_to_be_checked()
+                expect(page.locator('.remember-device')).to_contain_text('bloquea')
             if getenv('PANEL_SCREENSHOTS') and remember:
                 page.wait_for_timeout(400)
                 page.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'session-{width}.png'))
@@ -87,6 +92,24 @@ def check(engine,options,width):
         p=visit('admin')
         login(p)
         assert saved(p)
+        p.click('[data-section=account]')
+        switch=p.locator('.session-switch')
+        expect(switch).to_have_attribute('aria-checked','true')
+        if getenv('PANEL_SCREENSHOTS'):
+            p.wait_for_timeout(350)
+            p.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'account-{width}.png'))
+        switch.click()
+        expect(switch).to_have_attribute('aria-checked','false')
+        assert not saved(p)
+        p.click('[data-section=home]')
+        expect(p.locator('.create-notice')).to_be_visible()
+        p.reload()
+        login(p,False)
+        p.click('[data-section=account]')
+        expect(switch).to_have_attribute('aria-checked','false')
+        switch.click()
+        expect(switch).to_have_attribute('aria-checked','true')
+        assert saved(p)
         ctx.close()
         ctx=launch()
         p=visit('editor')
@@ -95,6 +118,7 @@ def check(engine,options,width):
         p.click('.top-entry')
         expect(p.locator('#staffTitle')).to_have_text('Redacción')
         expect(p.locator('[data-section=team]')).to_have_count(0)
+        expect(p.locator('[data-section=avisos],.create-notice')).to_have_count(0)
         p.click('[data-section=account]')
         expect(p.locator('.session-note')).to_contain_text('guardada')
         other=visit('editor')
@@ -145,6 +169,9 @@ def check(engine,options,width):
         p.close()
         p=visit('admin','Object.defineProperty(window,"localStorage",{get(){throw new Error("blocked")}})')
         login(p,False)
+        p.click('[data-section=account]')
+        expect(p.locator('.session-switch')).to_be_disabled()
+        expect(p.locator('.session-note')).to_contain_text('bloquea')
         p.close()
         ctx.close()
         assert not errors,errors

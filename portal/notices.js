@@ -1,7 +1,7 @@
 import {dateLabel} from './plan-public.js';
 
 export function notices({element,icon,tr,supabase,media,tool,screen,field,submit,feedback,
-  canLeave,changed,backTo,dashboard,rpc,shortcuts}) {
+  canLeave,changed,backTo,dashboard,rpc}) {
   const name=()=>tr('Avisos','Notices');
   const local=(doc,field)=>doc[field+'_'+tr('es','en')];
   const priorities=()=>({
@@ -141,12 +141,12 @@ export function notices({element,icon,tr,supabase,media,tool,screen,field,submit
       feedback.textContent=tr('Revisá los archivos adjuntos y la conexión.','Check your attachments and connection.');
     } else feedback.textContent=tr('Revisá las fechas, los textos y la conexión.','Check dates, text and connection.');
   }
-  async function open() {
+  async function open(compose=false) {
     const heading=element('div','','list-heading');
     heading.append(element('h2',name()),tool('reload',tr('Actualizar','Refresh'),reload));
     const desk=element('div','','plan-desk');
     desk.append(heading,element('p',tr('Cargando…','Loading…')));
-    screen('',shortcuts('avisos'),desk);
+    screen('',desk);
     const state=await rpc({action:'read'}).catch(error=>{
       desk.replaceChildren(heading);
       throw error;
@@ -243,6 +243,7 @@ export function notices({element,icon,tr,supabase,media,tool,screen,field,submit
       screen('',form);
       backTo(back);
     }
+    if (compose) return edit();
     const controls=element('div','','notice-controls');
     controls.append(tool('add',newLabel,()=>edit(),'btn primary'));
     const filter=select(controls,'status',tr('Estado','Status'),Object.entries(statuses),'all');

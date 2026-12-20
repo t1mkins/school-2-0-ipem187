@@ -223,6 +223,10 @@ def check(browser, origin, width):
     assert 'email' not in verified[0] and 'redirect_to' not in verified[0]
     assert token not in page.url and token not in page.content()
     assert not page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('ipem187-'))")
+    expect(get('[name=remember]')).to_be_visible()
+    if not origin.startswith('http'):
+        expect(get('[name=remember]')).to_be_disabled()
+        expect(get('.remember-device')).to_contain_text('archivo local')
     page.fill('[name=password]','Example local test')
     page.fill('[name=repeat]','Example local test')
     page.click('#staff [type=submit]')

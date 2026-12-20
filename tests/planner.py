@@ -200,8 +200,8 @@ def check(browser,width):
 
 def check_notices(page,snap,api):
     get=page.locator
-    get('[data-plan=avisos]').click()
-    get('.notice-controls button').click()
+    expect(get('[data-section=avisos]')).to_be_visible()
+    get('.create-notice').click()
     form=get('.notice-form')
     form.locator('[name=priority]').select_option('urgent')
     form.locator('[name=audience]').select_option('2B')
@@ -259,7 +259,7 @@ def check_notices(page,snap,api):
     page.reload()
     expect(get('.notice-card')).to_be_visible()
     page.click('.top-entry')
-    get('[data-plan=avisos]').click()
+    get('[data-section=avisos]').click()
     get('.notice-withdraw').click()
     expect(get('.notice-lead')).to_have_count(0)
     get('.notice-list .actions button').first.click()

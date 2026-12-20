@@ -58,6 +58,19 @@ export function staffSession(projectUrl) {
       const value=memory.get(key);
       return saved || !!(disk && value && save(value));
     },
+    useTabOnly() {
+      if (!saved) return true;
+      // Preserve the current login in memory. Other tabs see the removal
+      // through the storage event and stop using this shared session.
+      try {
+        const value=disk.getItem(key);
+        if (!value) return false;
+        disk.removeItem(key);
+        memory.set(key,value);
+        saved=false;
+        return true;
+      } catch { return false; }
+    },
     forget,
     onExternalLogout(clear) {
       window.addEventListener('storage',event=>{
