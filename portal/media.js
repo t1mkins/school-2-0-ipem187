@@ -74,7 +74,7 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
     } finally {btn.disabled=false}
   }
 
-  function fullScreen(items,start) {
+  function fullScreen(items,start,onOpen) {
     const overlay=element('dialog','','photo-view');
     overlay.setAttribute('aria-label',tr('Galería de fotos','Photo gallery'));
     const frame=element('div','','photo-frame');
@@ -113,24 +113,25 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
     overlay.onclose=()=>overlay.remove();
     document.body.append(overlay);
     overlay.showModal();
+    onOpen?.(overlay,start);
     move(0);
   }
 
   const loaders=new WeakMap();
   const lazy=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-    for (const {target,isIntersecting} of entries) if (isIntersecting) {
+    for (const {target,isIntersecting} of entries) if (isIntersecting || !target.isConnected) {
       lazy.unobserve(target);
       if (target.isConnected) loaders.get(target)?.();
       loaders.delete(target);
     }
   },{rootMargin:'220px'}):null;
-  function gallery(parent,items,compact,defer) {
+  function gallery(parent,items,compact,defer,onOpen) {
     const images=items.filter(photo);
     const docs=items.filter(item=>!photo(item));
     if (images.length) {
       const grid=element('div','','story-photos');
       images.slice(0,compact?1:images.length).forEach((item,i)=>{
-        const open=control('',()=>fullScreen(images,i),'photo-tile');
+        const open=control('',()=>fullScreen(images,i,onOpen),'photo-tile');
         open.setAttribute('aria-label',tr('Ampliar foto ','Enlarge photo ')+(i+1));
         const target=element('span');
         open.append(target);
@@ -257,5 +258,5 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
     };
   }
   return {editor,resetFeed:()=>lazy?.disconnect(),
-    display:(parent,content,compact=false,local=null,defer=false)=>gallery(parent,local || files(content.media),compact,defer)};
+    display:(parent,content,compact=false,local=null,defer=false,onOpen)=>gallery(parent,local || files(content.media),compact,defer,onOpen)};
 }

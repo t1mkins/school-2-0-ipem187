@@ -18,6 +18,8 @@ If **Team** already loads invited accounts, the invitation update needs no SQL. 
 
 Staff can sign in using the profile icon in the header or **News → Sign in**. The news button shows **Open my panel** and the user's role when signed in. The footer contains school information and six bilingual links. No database change is needed for this update.
 
+Home and News show excerpts. Select a story to read its full text in a full-screen dialog. Each link uses `#story-<publication id>` and resolves against the same public feed, including on reload. Unpublished or missing stories show an unavailable message. The language switch, gallery and PDF downloads work inside the reader. Back returns to the source card, or News for a direct link opened in a new tab. No database migration is required.
+
 For file uploads, run the [optional media SQL](../supabase/migrations/20261218000500_news_media.sql) once after the news schema. It is available from the first disclosure in setup.html. Keep the bucket private. See [storage rules and limitations](../supabase/README.md#archivos-de-noticias). Use the updated editor for stories with attachments. An older editor will omit the attachment list when it saves.
 
 After sign-in, the full-screen planner uses bottom navigation on phones and a sidebar on desktop. Home shows the Córdoba date, counts, the latest public stories and up to three accessible drafts. The current schema has no draft timestamps, so these are not an activity log. Account contains the session email, role, language and sign-out. View site returns to the public page while keeping the in-memory session.

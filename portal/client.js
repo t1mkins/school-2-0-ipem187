@@ -1,3 +1,4 @@
+import {storyReader} from './reader.js';
 import {newsMedia} from './media.js';
 import {createClient} from '@supabase/supabase-js';
 
@@ -196,25 +197,25 @@ function renderFeed() {
       root.append(note);
     }
     for (const row of compact ? articles.slice(0,3) : articles) {
-      const code=es()?'es':'en';
       const article=element('article','','news-card');
       const copy=element('div','','news-body');
-      const text=row.content['body_'+code];
-      const date=new Date(row.published_at).toLocaleDateString(es()?'es-AR':'en-GB',
-        {timeZone:'America/Argentina/Cordoba',dateStyle:'medium'});
-      copy.append(element('div',date,'meta'),element('h3',row.content['title_'+code]));
+      const text=localized(row,'body').trim().replace(/\s+/g,' ');
+      const limit=compact?150:260;
+      const excerpt=text.length>limit?text.slice(0,limit).replace(/\s+\S*$/,'')+'…':text;
+      copy.append(element('div',dateFor(row),'meta'),element('h3',titleFor(row)));
       media.display(copy,row.content,compact,null,true);
-      const paragraph=element('p',compact && text.length>150 ? text.slice(0,150)+'…' : text);
-      copy.insertBefore(paragraph,copy.querySelector('.story-documents'));
-      if (compact) {
-        const link=element('a',tr('Leer más →','Read more →'),'read');
-        link.href='#story-'+row.id;
-        copy.append(link);
-      } else article.id='story-'+row.id;
+      copy.insertBefore(element('p',excerpt),copy.querySelector('.story-documents'));
+      copy.append(reader.linkFor(row,compact));
       article.append(copy);
       root.append(article);
     }
   }
+  reader.sync();
+}
+
+function dateFor(row,dateStyle='medium') {
+  return new Date(row.published_at).toLocaleDateString(es()?'es-AR':'en-GB',
+    {timeZone:'America/Argentina/Cordoba',dateStyle});
 }
 
 function published() {
@@ -1025,10 +1026,8 @@ document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async(
   if (role) await dashboard();
   else signIn();
 }));
+const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
+  stories:()=>articles,status:()=>feedMessage,retry:refresh});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);
 renderFeed();
-refresh().then(()=>{
-  if (location.hash.startsWith('#story-') && document.getElementById(location.hash.slice(1))) {
-    window.dispatchEvent(new Event('hashchange'));
-  }
-});
+refresh();
