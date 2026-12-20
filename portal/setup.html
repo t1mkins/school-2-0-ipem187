@@ -2,29 +2,32 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<title>IPEM 187 · Управление ролями</title>
+<title>IPEM 187 · Приглашения сотрудников</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fff4c6;color:#321d1a;font:16px/1.55 system-ui,sans-serif}
 main{max-width:580px;margin:6vh auto;padding:clamp(20px,5vw,40px);background:#fffdf5;border-radius:16px;box-shadow:6px 8px #ffce36;position:relative}
 main:after{content:"";background:#ffce36;position:absolute;top:0;right:32px;width:24px;height:44px;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
-h1,strong,label{color:#781333}h1{font:600 32px/1.16 Georgia,serif;margin:20px 0 12px}
+h2{font:600 23px/1.2 Georgia,serif}h1,h2,strong,label{color:#781333}h1{font:600 32px/1.16 Georgia,serif;margin:20px 0 12px}
 label{font-weight:600;display:block;margin-top:20px}input,button{display:block;width:100%;font:inherit;border-radius:8px;padding:12px;margin-top:6px;border:1px solid #ac8262}
 button{margin-top:24px;background:#781333;color:#fffdf5;border:0;font-weight:600;cursor:pointer}
 input[type=file]{font-size:14px;border:1px dashed #781333;background:#fff4c6}small{display:block;color:#604a3d;margin-block:6px}#result{font-weight:600;color:#781333}body{padding:0 16px 24px}
-details{background:#fff4c6;padding:12px;border-radius:8px}summary{cursor:pointer;color:#781333;font-weight:600}
+details{overflow-wrap:anywhere;background:#fff4c6;padding:12px;border-radius:8px}summary{cursor:pointer;color:#781333;font-weight:600}
 textarea{width:100%;display:block;font:13px/1.4 monospace;background:#fffdf5;color:#321d1a;border:1px solid #ac8262;border-radius:8px;padding:8px}
 details button{margin:12px 0}
 </style></head><body><main>
-<strong>IPEM 187 · School 2.0</strong><h1>Управление ролями</h1>
+<strong>IPEM 187 · School 2.0</strong><h1>Приглашения сотрудников</h1>
 <details>
-<summary>Код обновления для Supabase</summary>
-<p>Если в проекте уже работает удаление новостей, скопируй код целиком в SQL Editor → New query и нажми Run. Он обновит функции доступа, сохранив роли и новости.</p>
-<textarea id="sql" aria-label="staff-roles.sql" readonly rows="5" spellcheck="false">STAFF_ROLES_SQL</textarea>
-<button id="copy" type="button">Скопировать SQL</button>
+<summary>1. Код функции invite-staff</summary>
+<p>Если раздел Equipo уже загружает сотрудников, SQL не нужен. В Supabase открой <b>Edge Functions → Deploy a new function → Via Editor</b>.</p>
+<p>Назови функцию <b>invite-staff</b>. Полностью замени содержимое <b>index.ts</b> кодом ниже и нажми Deploy function.</p>
+<textarea id="edge" aria-label="index.ts" readonly rows="5" spellcheck="false">INVITE_SOURCE</textarea>
+<button id="copy" type="button">Скопировать index.ts</button>
 <small id="copied" role="status"></small>
-<small>После результата <b>staff roles ready</b> переходи к файлу. Для нового проекта с последней версией схемы этот шаг уже выполнен.</small>
+<p>Для этой функции с собственным контролем доступа отключи «Verify JWT with legacy secret» в её настройках. Функция сама проверяет сессию через Supabase Auth и роль администратора через базу.</p>
+<small>Не вставляй ключи в код. Установка не отправляет писем. Для адресов вне команды Supabase обычно нужен собственный SMTP.</small>
 </details>
+<h2>2. Обнови сайт</h2>
 <p>Для обновления выбери свой предыдущий <b>index.html</b> с работающим входом. Установщик прочитает на устройстве только два публичных параметра подключения. Их также можно ввести вручную.</p>
 <label for="previous">Предыдущий index.html</label>
 <input id="previous" type="file" accept=".html,.htm,text/html">
@@ -41,7 +44,7 @@ details button{margin:12px 0}
 </main><script>
 const template = 'PORTAL_BASE64';
 document.querySelector('#copy').onclick=async()=>{
-  const source=document.querySelector('#sql');
+  const source=document.querySelector('#edge');
   const note=document.querySelector('#copied');
   try {
     await navigator.clipboard.writeText(source.value);
@@ -91,6 +94,6 @@ document.querySelector('form').onsubmit = e => {
   a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  result.textContent='Открой скачанный index.html в браузере. В разделе Noticias выбери Ingreso del personal. Для управления ролями выбери Equipo.';
+  result.textContent='Открой скачанный index.html в браузере. В разделе Noticias выбери Ingreso del personal. Для приглашения выбери Equipo → Invitar al equipo.';
 };
 </script></body></html>

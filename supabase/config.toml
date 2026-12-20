@@ -6,3 +6,8 @@ enable_anonymous_sign_ins = false
 
 [auth.email]
 enable_signup = false
+
+[functions.invite-staff]
+# Validate the caller with Auth and the live database role inside the handler.
+# The legacy gateway JWT verifier cannot verify all modern signing keys.
+verify_jwt = false

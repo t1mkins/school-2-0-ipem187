@@ -142,6 +142,13 @@ dialog.oncancel=e=>{
   if (busy || goBack || dirty) e.preventDefault();
   if (!busy && goBack) run(goBack);
 };
+// Use the same back action for physical Escape and a mobile dialog cancel.
+dialog.addEventListener('keydown',e=>{
+  if (e.key==='Escape' && (goBack || busy || dirty)) {
+    e.preventDefault();
+    if (!e.repeat && !busy && goBack) run(goBack);
+  }
+});
 dialog.onclose=()=>{
   goBack=null;
   dirty=false;
@@ -401,6 +408,7 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  mail:'M3 5h18v14H3zM3 6l9 7 9-7',
   team:'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 20a7 6 0 0 1 14 0M17 5a3 3 0 0 1 0 6m1 4q4 1 4 5',
   shield:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Zm-4 10 3 3 5-6',
   lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2',
@@ -641,6 +649,101 @@ function confirmRole(person,next,back) {
   stop.focus({preventScroll:true});
 }
 
+function inviteStaff(members) {
+  const form=element('form','','role-sheet invite-form');
+  const address=field(form,'inviteEmail',tr('Correo electrónico','Email'),'email');
+  address.placeholder=tr('nombre@ejemplo.org','name@example.org');
+  address.maxLength=254;
+  address.autocomplete='off';
+  address.autocapitalize='none';
+  address.spellcheck=false;
+  const options=element('fieldset');
+  options.append(element('legend',tr('Rol en el portal','Portal role')));
+  for (const value of ['editor','admin']) {
+    const label=element('label','','invite-option');
+    const radio=element('input');
+    radio.type='radio';
+    radio.name='inviteRole';
+    radio.value=value;
+    radio.checked=value==='editor';
+    const info=element('span');
+    info.append(element('b',roleLabel(value)),element('small',roleHelp(value)));
+    label.append(radio,info);
+    options.append(label);
+  }
+  const back=()=>teamDirectory();
+  const show=()=>{
+    screen(tr('Invitar al equipo','Invite a team member'),form);
+    goBack=back;
+  };
+  form.append(options);
+  submit(form,tr('Revisar invitación','Review invitation'),()=>{
+    const email=address.value.trim().toLowerCase();
+    if (members.some(person=>person.email.toLowerCase()===email)) {
+      feedback.textContent=tr('Este correo ya figura en Equipo. Revisá su rol allí.',
+        'This address is already in Team. Review the role there.');
+      return;
+    }
+    const next=options.querySelector('input:checked').value;
+    const confirm=element('div','','role-sheet invite-review');
+    const recipient=element('div','','team-person');
+    const info=element('div');
+    info.append(element('h3',email),element('small',roleLabel(next)));
+    recipient.append(icon('mail'),info);
+    const cancel=button(tr('Volver','Back'),show,'btn secondary');
+    const send=button(tr('Enviar invitación','Send invitation'),()=>sendInvitation(email,next),'btn primary');
+    confirm.append(recipient,element('p',roleHelp(next)),element('p',tr(
+      'Se enviará un enlace personal a este correo. El acceso se activa al confirmar la dirección.',
+      'A personal link will be emailed to this address. Access starts after email confirmation.'),'team-note'),group(cancel,send));
+    screen(tr('¿Enviar invitación?','Send invitation?'),confirm);
+    goBack=show;
+    cancel.focus({preventScroll:true});
+  },button(tr('Cancelar','Cancel'),back));
+  show();
+}
+
+async function sendInvitation(email,next) {
+  feedback.textContent=tr('Enviando invitación…','Sending invitation…');
+  pageArea.scrollTop=0;
+  const {data,error}=await supabase.functions.invoke('invite-staff',{
+    body:{email,role:next},timeout:85000
+  });
+  const response=error?.context;
+  const problem=response instanceof Response ? await response.json().catch(()=>null) : null;
+  const status=error ? problem?.status || ({401:'unauthorized',403:'forbidden',404:'missing',429:'limited'})[response?.status] : data?.status;
+  if (status==='unauthorized' || status==='forbidden') throw {code:'42501'};
+  if (status==='sent' || status==='role_pending') {
+    const message=status==='sent'
+      ? tr('Invitación enviada','Invitation sent')+' · '+email+' · '+roleLabel(next)
+      : email+' · '+tr('Supabase aceptó la invitación. Revisá el rol en Equipo y asignalo si falta. No vuelvas a enviar el correo.',
+        'Supabase accepted the invitation. Check Team and assign the role if missing. Do not resend.');
+    return teamDirectory(message);
+  }
+  const reasons={
+    exists:tr('La cuenta ya existe o hay una invitación en curso. Revisá Equipo antes de continuar.',
+      'The account exists or an invitation is in progress. Check Team before continuing.'),
+    missing:tr('Falta instalar la función invite-staff en Supabase.',
+      'Install the invite-staff function in Supabase first.'),
+    invalid:tr('Revisá la dirección de correo y el rol.','Check the email address and role.'),
+    limited:tr('Se alcanzó el límite de correos. Esperá antes de volver a intentar.',
+      'The email limit was reached. Wait before trying again.'),
+    smtp:tr('El correo integrado de Supabase no admite este destino. Configurá un SMTP propio para invitar a otras personas.',
+      'Supabase’s built-in mail service cannot send to this address. Set up custom SMTP for external recipients.'),
+    config:tr('Revisá la configuración de invite-staff en Supabase.',
+      'Check the invite-staff configuration in Supabase.'),
+    unavailable:tr('No se pudo verificar el acceso. Revisá la conexión con Supabase.',
+      'Could not verify access. Check the connection to Supabase.')
+  };
+  const back=()=>dashboard('team');
+  const notice=element('div','','role-sheet');
+  notice.append(element('p',email),element('p',reasons[status] || tr(
+    'No pudimos confirmar el envío. Revisá Equipo y la bandeja de entrada antes de repetirlo.',
+    'Delivery is uncertain. Check Team and the inbox before trying again.'),'team-note'),
+    tool('back',tr('Volver a Equipo','Back to Team'),back));
+  screen(tr('Revisá la invitación','Check invitation'),notice);
+  goBack=back;
+}
+
 async function teamDirectory(message='') {
   const heading=element('div','','list-heading');
   const again=tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory());
@@ -706,11 +809,8 @@ async function teamDirectory(message='') {
     filters.append(tab);
   }
   input.oninput=draw;
-  const guide=element('details','','team-guide');
-  guide.append(element('summary',tr('¿Cómo agrego a alguien?','How do I add someone?')),
-    element('p',tr('Pedile a quien gestiona Supabase que envíe una invitación desde Authentication → Users → Invite user. Después, actualizá esta lista y elegí «Asignar rol».',
-      'Ask the Supabase project operator to send an invitation from Authentication → Users → Invite user. Then refresh this list and select “Assign role”.')));
-  team.replaceChildren(heading,guide,search,filters,people);
+  const invite=tool('add',tr('Invitar al equipo','Invite a team member'),()=>inviteStaff(members),'btn primary invite-start');
+  team.replaceChildren(heading,invite,search,filters,people);
   draw();
   feedback.textContent=message;
 }

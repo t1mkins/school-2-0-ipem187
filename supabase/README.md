@@ -4,7 +4,7 @@ La demo pública sigue funcionando sin conexión. La [versión conectada](../por
 
 ## Actualización de un proyecto con noticias y acceso ya configurados
 
-Si ya funciona la eliminación de noticias, ejecutá solo [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
+Si ya funciona Equipo, seguí los pasos de [invitaciones](#invitaciones-desde-el-portal) sin volver a ejecutar SQL. Si tenés la eliminación de noticias pero falta Equipo, ejecutá [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
 ## Instalación en un proyecto nuevo de prueba
 
@@ -16,7 +16,17 @@ Si ya funciona la eliminación de noticias, ejecutá solo [la actualización de 
 6. Solo el propietario ejecuta [first-admin.sql](first-admin.sql) en SQL Editor, reemplazando el UUID de ceros por el de su invitación. Comprobá el resultado `first admin assigned`. El script se detiene si ya hay un administrador. Nadie recibe acceso por ser el primer visitante.
 7. Copiá el enlace de **Accept invitation** sin abrirlo. En tu copia de confianza, elegí **Tengo una invitación** e ingresá el correo invitado y el enlace original de ese proyecto. Presioná **Verificar enlace** y elegí una contraseña de al menos 12 caracteres. No compartas el enlace. Para la plantilla opcional con código elegí **Tengo un código**. Verificá que aparezca Administración.
 
-Los permisos de la cuenta se activan al confirmar el correo. Para invitar a más personas se necesita un operador de Supabase o un servicio de confianza que verifique el rol administrativo antes de llamar a `auth.admin.inviteUserByEmail`. El administrador de la escuela no necesita acceso al panel de infraestructura.
+## Invitaciones desde el portal
+
+Con una cuenta de administración activa y la migración de roles aplicada, creá una Edge Function llamada `invite-staff` en el mismo proyecto. En Edge Functions → Deploy a new function → Via Editor, usá el archivo completo [index.ts](functions/invite-staff/index.ts). La entrega del HTML y la instalación de la función son pasos independientes. El generador local no despliega nada.
+
+Configurá solo esa función con «Verify JWT with legacy secret» desactivado, como en config.toml. La función valida el token con Auth del proyecto, requiere un correo confirmado y verifica la función my_staff_role antes de consultar el directorio. Esto admite también los tokens firmados con claves asimétricas. El CORS admite el HTML local de origen opaco, sin cookies. El cliente envía el token de sesión y solo dos campos, email y role. No acepta redirecciones, claves o identificadores de destinatario en el cuerpo.
+
+El servidor obtiene SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY del entorno. También admite las claves default de SUPABASE_PUBLISHABLE_KEYS y SUPABASE_SECRET_KEYS. Solo el envío a Auth usa el permiso privilegiado. La asignación usa el token del administrador y change_staff_role con rol anterior nulo. No se reemplaza un rol existente al repetir una invitación. Los permisos se activan al confirmar el correo.
+
+En Equipo → Invitar al equipo, revisá el correo y el rol antes de enviar. Para direcciones externas al equipo de Supabase suele hacer falta [SMTP propio](https://supabase.com/docs/guides/auth/auth-smtp). El servicio de correo tiene sus propios límites. No des acceso al proyecto a los destinatarios para sortearlos.
+
+La consulta de cuentas existentes y el bloqueo de duplicados en cada proceso reducen los reenvíos. No hay una transacción única entre el correo y la base. Dos procesos concurrentes podrían intentar el mismo envío. Ante un resultado incierto, revisá la lista y la bandeja de entrada antes de reintentar. Si aparece una cuenta sin rol, usá Asignar rol. La aplicación no reintenta el correo automáticamente.
 
 ## Permisos y API
 
@@ -43,4 +53,4 @@ Se permiten borradores incompletos. Al publicar se requieren los cuatro campos d
 
 ## Verificación local
 
-`npm ci --prefix tests --ignore-scripts` y `npm test --prefix tests` ejecutan dos bases PostgreSQL aisladas con PGlite. La primera prueba comprueba la migración histórica. La segunda ejecuta el SQL combinado y comprueba los permisos actuales, la publicación, los idiomas, el archivo, la eliminación, los conflictos de versión y la revocación. Se simulan Auth y los roles de la API. Falta verificar las invitaciones, los tokens, la API REST y el acceso con sesiones reales en el proyecto de prueba. No se desplegó el sitio.
+`npm ci --prefix tests --ignore-scripts` y `npm test --prefix tests` ejecutan dos bases PostgreSQL aisladas con PGlite. La primera prueba comprueba la migración histórica. La segunda ejecuta el SQL combinado y comprueba los permisos actuales, la publicación, los idiomas, el archivo, la eliminación, los conflictos de versión y la revocación. Con Node.js 22.18 o superior también se prueba la función de invitación de forma aislada, sin red ni correo real. Usá `deno check supabase/functions/invite-staff/index.ts` para verificar los tipos. Se simulan Auth y los roles de la API. Falta verificar las invitaciones, los tokens, la API REST y el acceso con sesiones reales en el proyecto de prueba. No se desplegó el sitio.

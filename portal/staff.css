@@ -253,9 +253,6 @@ body:has(#staff[open]){overflow:hidden}
 /* Administrator directory */
 .team,.role-sheet{max-width:880px}
 .role-sheet{max-width:630px}
-.team-guide{border-left:4px solid var(--sun);background:var(--butter);margin-top:18px;padding:0 16px}
-.team-guide summary{padding:12px 0;cursor:pointer;color:var(--wine);font-weight:500}
-.team-guide p{padding-bottom:16px;font-size:15px}
 #staff .team .desk-search{margin:20px 0 12px}
 .team-filters{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
 .role-filter{border-radius:8px;padding:10px 16px;min-height:44px;font-size:15px;color:var(--wine);border:1px solid var(--line);font-weight:500}
@@ -300,7 +297,6 @@ body:has(#staff[open]){overflow:hidden}
 @media(max-width:560px){
  .team-filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
  .role-filter{font-size:14px;padding-inline:4px}
- .team-guide{margin-top:12px;padding:0 12px;font-size:14px}
  #staff .team-person h3{font-size:16px}
  .team-person .initial{width:40px;height:44px}
  .role-badge{margin-left:0}
@@ -309,4 +305,22 @@ body:has(#staff[open]){overflow:hidden}
  .role-sheet .btn{flex:1;padding:10px 6px;line-height:1.2;font-size:14px}
  .role-choice{padding-inline:4px}
  .role-change{gap:8px;font-size:16px}
+}
+
+/* Invitations use the same sheet as a role change. */
+#staff .invite-start{margin-top:4px}
+#staff .invite-form fieldset{border:0;min-width:0;padding:0;margin:22px 0}
+#staff .invite-form legend{padding:0;color:var(--wine);font:500 24px/1.2 var(--display)}
+#staff .invite-option{display:flex;align-items:flex-start;gap:12px;padding:16px;border:1px solid var(--line);border-radius:10px;margin-bottom:0;cursor:pointer}
+#staff .invite-option:has(:checked){background:var(--butter);border-color:var(--sun)}
+#staff .invite-option input{width:18px;height:18px;flex:none;margin:3px 0;accent-color:var(--wine)}
+#staff .invite-option b{font-size:17px}
+#staff .invite-option small{display:block;margin-top:4px;color:var(--secondary);font-weight:400}
+#staff .invite-review .team-person{padding-top:0;margin-bottom:20px;color:var(--wine)}
+#staff .invite-review .icon{width:40px;height:40px;padding:8px;background:var(--butter);border-radius:8px}
+@media(max-width:560px){
+ #staff .invite-start{width:100%;font-size:15px}
+ #staff .invite-option{padding:12px}
+ #staff .invite-form .actions,#staff .invite-review .actions{display:grid;grid-template-columns:1fr}
+ #staff .invite-review .actions .primary{grid-row:1}
 }

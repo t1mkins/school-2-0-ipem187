@@ -38,6 +38,8 @@ def check(browser, origin, width):
     staff_error = None
     revoked = False
     changes = []
+    invitations = []
+    invite_status = 'sent'
     members = [
         dict(account_id='staff', email='admin@example.org', assigned_role='admin', confirmed=True, is_self=True),
         dict(account_id='two', email='biblioteca@example.org', assigned_role='editor', confirmed=True, is_self=False),
@@ -51,7 +53,7 @@ def check(browser, origin, width):
     token = 'mock-invitation-' + 'a'*32
     link = 'https://'+'x'*20+'.supabase.co/auth/v1/verify?token='+token+'&type=invite&redirect_to=https%3A%2F%2Fexample.org'
 
-    def respond(url, method, data):
+    def respond(url, method, data, authorization):
         path = urlparse(url).path
         response = []
         if path.endswith('/publications'):
@@ -66,6 +68,14 @@ def check(browser, origin, width):
             response = {'id':'staff','email':'invite@example.org'}
         elif path.endswith('/my_staff_role'):
             response = None if revoked else 'admin' if admin else 'editor'
+        elif path=='/functions/v1/invite-staff':
+            assert admin and not revoked and method=='POST' and authorization=='Bearer mock'
+            assert set(data)=={'email','role'} and data['role'] in ['admin','editor']
+            invitations.append(data)
+            if invite_status in ['sent','role_pending']:
+                members.append(dict(account_id='new'+str(len(invitations)),email=data['email'],
+                    assigned_role=data['role'] if invite_status=='sent' else None,confirmed=False,is_self=False))
+            return {'status':invite_status,'http':{'sent':200,'role_pending':202,'smtp':422,'missing':404,'limited':429}.get(invite_status,502)}
         elif path.endswith('/list_staff_accounts'):
             assert admin
             if staff_error:
@@ -116,21 +126,21 @@ def check(browser, origin, width):
       const request = new Request(input,init);
       if (new URL(request.url).hostname !== 'x'.repeat(20) + '.supabase.co') throw new Error('Unexpected URL');
       const body = await request.text();
-      const data = await window.mockApi(request.url,request.method,body ? JSON.parse(body) : {});
-      return Response.json(data,{status:data?.code ? 400 : 200});
+      const data = await window.mockApi(request.url,request.method,body ? JSON.parse(body) : {},request.headers.get('authorization'));
+      return Response.json(data,{status:data?.http || (data?.code ? 400 : 200)});
     }''')
     page.route('https://**',lambda r:r.abort())
     page.goto(origin+'setup.html')
     page.click('summary')
-    sql=(Path(__file__).resolve().parents[1]/'supabase/migrations/20261218000400_staff_roles.sql').read_text()
-    assert get('#sql').input_value()==sql
-    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedSQL=text}}})")
+    source=(Path(__file__).resolve().parents[1]/'supabase/functions/invite-staff/index.ts').read_text()
+    assert get('#edge').input_value()==source
+    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedSource=text}}})")
     page.click('#copy')
-    assert page.evaluate('window.copiedSQL')==sql
+    assert page.evaluate('window.copiedSource')==source
     page.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw new Error('blocked')}}")
     page.click('#copy')
     expect(get('#copied')).to_contain_text('вручную')
-    assert get('#sql').evaluate('n=>n.selectionStart===0 && n.selectionEnd===n.value.length')
+    assert get('#edge').evaluate('n=>n.selectionStart===0 && n.selectionEnd===n.value.length')
     page.click('summary')
     page.fill('#url','https://'+'x'*20+'.supabase.co')
     page.fill('#key','sb_secret_invalid')
@@ -141,6 +151,8 @@ def check(browser, origin, width):
         page.click('form button')
     assert dl.value.suggested_filename=='index.html'
     dl.value.save_as(folder/'index.html')
+    html=(folder/'index.html').read_text()
+    assert 'invite-staff' in html and 'SUPABASE_SERVICE_ROLE_KEY' not in html and 'Deno.serve' not in html
     page.reload()
     page.set_input_files('#previous',folder/'index.html')
     expect(get('#url')).to_have_value('https://'+'x'*20+'.supabase.co')
@@ -169,6 +181,7 @@ def check(browser, origin, width):
     expect(get('#staffTitle')).to_have_text('Redacción')
     expect(tab('archive')).to_have_count(0)
     expect(tab('team')).to_have_count(0)
+    expect(get('.invite-start')).to_have_count(0)
     expect(get('.notebook')).to_be_visible()
     fits()
     get('#staff').get_by_text('Nueva noticia').click()
@@ -288,6 +301,14 @@ def check(browser, origin, width):
     expect(get('.team')).to_contain_text('Invitation pending')
     fits()
     snap('team-en')
+    get('.invite-start').click()
+    expect(get('.invite-form')).to_contain_text('Review invitation')
+    get('[name=inviteEmail]').fill('new@example.org')
+    get('.invite-form [type=submit]').click()
+    expect(get('.invite-review')).to_contain_text('Send invitation')
+    page.keyboard.press('Escape')
+    expect(get('[name=inviteEmail]')).to_have_value('new@example.org')
+    assert not invitations
     tab('account').click()
     get('.account-options button').click()
     staff_error='PGRST202'
@@ -342,6 +363,47 @@ def check(browser, origin, width):
         get('.role-sheet .primary').click()
         expect(get('.team-row').nth(1).locator('.role-badge')).to_have_text(label)
     assert changes==['editor','admin','editor',None]
+    get('.invite-start').click()
+    expect(get('[name=inviteRole][value=editor]')).to_be_checked()
+    address=get('[name=inviteEmail]')
+    address.fill('ADMIN@example.org')
+    get('.invite-form [type=submit]').click()
+    expect(get('.feedback')).to_contain_text('ya figura')
+    assert not invitations
+    address.fill('personal@example.org')
+    get('[value=admin]').check()
+    get('.invite-form [type=submit]').click()
+    expect(get('.invite-review')).to_contain_text('Administración')
+    get('.invite-review .secondary').click()
+    assert not invitations
+    get('[value=editor]').check()
+    fits()
+    snap('invite')
+    get('.invite-form [type=submit]').click()
+    expect(get('.invite-review')).to_contain_text('personal@example.org')
+    snap('invite-confirm')
+    get('.invite-review .primary').click()
+    expect(get('.feedback')).to_contain_text('Invitación enviada')
+    expect(get('.team-row').last).to_contain_text('Invitación pendiente')
+    assert invitations==[{'email':'personal@example.org','role':'editor'}]
+    invite_status='role_pending'
+    get('.invite-start').click()
+    address.fill('admin2@example.org')
+    get('[value=admin]').check()
+    get('.invite-form [type=submit]').click()
+    get('.invite-review .primary').click()
+    expect(get('.feedback')).to_contain_text('Revisá el rol')
+    expect(get('.team-row').last).to_contain_text('Sin rol')
+    assert invitations[-1]['role']=='admin'
+    for invite_status,reason in [('limited','límite'),('smtp','SMTP'),('missing','invite-staff'),('unknown','confirmar el envío')]:
+        get('.invite-start').click()
+        address.fill('checking@example.org')
+        get('.invite-form [type=submit]').click()
+        get('.invite-review .primary').click()
+        expect(get('.team-note')).to_contain_text(reason)
+        get('.role-sheet').get_by_text('Volver a Equipo').click()
+        expect(get('.team-row')).to_have_count(5)
+    assert len(invitations)==6
     tab('news').click()
     expect(get('.record')).to_have_count(2)
     snap('list')
@@ -358,6 +420,7 @@ def check(browser, origin, width):
     get('.confirm-delete').get_by_text('Cancelar').click()
     assert not removed
     get('.record .remove').first.click()
+    expect(get('.confirm-delete .secondary')).to_be_focused()
     page.keyboard.press('Escape')
     expect(get('.record')).to_have_count(2)
     assert not removed
@@ -393,13 +456,14 @@ def check(browser, origin, width):
     admin=False
     tab('team').click()
     expect(tab('team')).to_have_count(0)
+    expect(get('.invite-start')).to_have_count(0)
     expect(get('.notebook')).to_be_visible()
     revoked=True
     tab('draft').click()
     expect(get('#staffTitle')).to_have_text('Ingreso del personal')
     expect(get('.feedback')).to_contain_text('Ya no tenés acceso')
     assert not errors, errors
-    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management and session revocation')
+    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management, staff invitations, mail errors and session revocation')
     page.close()
 
 with TemporaryDirectory() as temp, sync_playwright() as pw:
