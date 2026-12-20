@@ -19,6 +19,7 @@ def check(browser,width):
     def api(path,data,admin):
         if path.endswith('/token'):
             return dict(access_token='test',refresh_token='refresh',expires_in=3600,token_type='bearer',user=dict(id='admin',email='admin@example.org'))
+        if path.endswith('/user'): return dict(id='admin',email='admin@example.org')
         if path.endswith('/my_staff_role'): return 'admin'
         if path.endswith(('/publications','/submissions')): return []
         assert path.endswith(('/get_school_planner','/manage_school_plan')),path
@@ -165,7 +166,8 @@ def check(browser,width):
         expect(get('#scheduleEmpty')).to_be_visible()
         page.click('#resetFilters')
         expect(get('#scheduleEmpty')).to_be_hidden()
-        login()
+        expect(get('.top-entry')).to_have_attribute('aria-label','Open my panel · Administration')
+        get('.top-entry').click()
         get('[data-plan=schedule]').click()
         expect(get('.plan-list .plan-item')).to_have_count(3)
         expect(get('.plan-new')).to_contain_text('Add period')

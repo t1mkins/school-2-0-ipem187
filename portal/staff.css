@@ -542,3 +542,13 @@ body:has(.story-reader[open]){overflow:hidden}
  #staff .plan-links .tool{padding-inline:6px;font-size:13px}
  .month-controls{gap:4px}
 }
+
+#staff .remember-device{display:flex;gap:12px;align-items:flex-start;cursor:pointer;margin:16px 0;padding:10px 12px;border-radius:8px;background:var(--butter)}
+#staff .remember-device input{width:20px;height:20px;flex:none;accent-color:var(--wine);padding:0;margin:2px 0}
+#staff .remember-device small{display:block;font-size:13px;line-height:1.4;font-weight:400;margin-top:2px}
+#staff .session-note{font-size:15px;margin:16px 0}
+#staff:not(.wide) form>.actions{justify-content:space-between;gap:4px 8px}
+#staff:not(.wide) form>.actions .primary{flex-basis:100%}
+@media(max-width:374px){
+ #staff:not(.wide) form>.actions .text-link{font-size:14px}
+}

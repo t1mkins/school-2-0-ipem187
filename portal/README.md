@@ -2,7 +2,7 @@
 
 [Обновить работающий портал](UPDATE.ru.md) · [Первый вход на русском](START.ru.md) · [Configuración de Supabase](../supabase/README.md)
 
-The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal uses an in-memory session and treats news as plain text.
+The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
 Run from the repository root with Node.js 22.18 or later.
 
@@ -22,6 +22,14 @@ Administrators can open Calendar or Timetable from Home. Each section has one sh
 
 Run `npm ci --prefix tests --ignore-scripts`, `npm test --prefix tests` and `python3 tests/planner.py` after building. The latter connects Chromium and Firefox to PGlite with simulated authentication. It checks the SQL copy page, ES/EN views, calendar navigation, publication, draft isolation, editing, deletion and overlapping periods. Live project configuration is unverified.
 
+## Remembered staff sessions
+
+On HTTPS and secure loopback origins, **Keep me signed in** is checked by default on the password and invitation activation forms. Uncheck it on shared devices. The Supabase SDK maintains the session in origin-local browser storage only after the password is set and the database confirms a staff role. The portal never saves the typed password. A local file, a blocked storage provider or opting out leaves only a temporary in-memory session. Private browsing, clearing site data, a change of domain or Supabase session limits may require signing in again.
+
+On return, Auth verifies the account and the database checks the current role before enabling the panel shortcut. The desk opens on request. **Account → Sign out** clears this browser's saved login. Session storage is accessible to scripts on this origin. Host the portal on a dedicated HTTPS origin without untrusted scripts.
+
+Run `python3 tests/session.py` after the build. This test closes Chromium and Firefox, reopens temporary profiles, and checks refresh, retries, temporary sessions, role changes, sign-out and blocked storage using simulated Auth responses.
+
 ## Staff and news
 
 If **Team** already loads invited accounts, the invitation update needs no SQL. Install [invite-staff](../supabase/functions/invite-staff/index.ts) in the same Supabase project as described in the [function guide](../supabase/README.md#invitaciones-desde-el-portal). The local generator includes a copy button for the function source. Use the Edge Functions editor, never SQL Editor. Select your previous trusted index.html in the generator, verify the project URL and download the new file. The generated portable page contains no server code or privileged key. Earlier projects without the roles directory need the [roles migration](../supabase/migrations/20261218000400_staff_roles.sql) first.
@@ -36,7 +44,7 @@ Home can preload one cover and the gallery can fetch the next photo. Covers star
 
 For file uploads, run the [optional media SQL](../supabase/migrations/20261218000500_news_media.sql) once after the news schema. It is available from the first disclosure in setup.html. Keep the bucket private. See [storage rules and limitations](../supabase/README.md#archivos-de-noticias). Use the updated editor for stories with attachments. An older editor will omit the attachment list when it saves.
 
-After sign-in, the full-screen planner uses bottom navigation on phones and a sidebar on desktop. Home shows the Córdoba date, counts, the latest public stories and up to three accessible drafts. The current schema has no draft timestamps, so these are not an activity log. Account contains the session email, role, language and sign-out. View site returns to the public page while keeping the in-memory session.
+After sign-in, the full-screen planner uses bottom navigation on phones and a sidebar on desktop. Home shows the Córdoba date, counts, the latest public stories and up to three accessible drafts. The current schema has no draft timestamps, so these are not an activity log. Account contains the session email, role, language and sign-out. View site returns to the public page without signing out.
 
 Authors can preview both languages locally without writing to the database. On small screens a check marks each completed translation. Leaving a modified form asks for confirmation. Save drafts explicitly before closing the browser. There is no autosave. Saving uploads selected attachments to Supabase Storage. Set cover promotes an image to the first position.
 

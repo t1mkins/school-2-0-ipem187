@@ -1,3 +1,4 @@
+import {staffSession} from './staff-session.js';
 import {publicPlan} from './plan-public.js';
 import {planAdmin} from './plan-admin.js';
 import {storyReader} from './reader.js';
@@ -5,9 +6,8 @@ import {newsMedia} from './media.js';
 import {createClient} from '@supabase/supabase-js';
 
 const projectUrl = 'IPEM_PROJECT_URL';
-const supabase = createClient(projectUrl,'IPEM_PUBLIC_KEY',{
-  auth:{persistSession:false, detectSessionInUrl:false, autoRefreshToken:true}
-});
+const device=staffSession(projectUrl);
+const supabase=createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth:device.auth});
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
 const dialog = document.querySelector('#staff');
 const title = element('h2');
@@ -181,8 +181,7 @@ dialog.onclose=()=>{
   if (invitation) run(endSession);
 };
 
-function renderFeed() {
-  media.resetFeed();
+function renderAccess() {
   const action=role?tr('Abrir mi panel','Open my panel'):tr('Iniciar sesión','Sign in');
   const detail=role?roleName():tr('Personal de IPEM 187','IPEM 187 staff');
   for (const entry of document.querySelectorAll('.open-staff')) {
@@ -199,6 +198,10 @@ function renderFeed() {
     }
   }
   if (!role) close.setAttribute('aria-label',tr('Cerrar','Close'));
+}
+function renderFeed() {
+  media.resetFeed();
+  renderAccess();
   document.querySelector('#feedNote').textContent=tr('Publicaciones del portal de prueba','Test portal publications');
   for (const root of document.querySelectorAll('.feed')) {
     const compact=!!root.closest('#home');
@@ -247,18 +250,57 @@ async function refresh() {
   feedMessage=error ? 'error' : articles.length ? '' : 'empty';
   renderFeed();
 }
-async function endSession() {
+function clearAccount() {
   media.clearPhotos();
   role=null;
   identity='';
   searchText='';
   invitation=false;
+  section='home';
   screen(access());
-  await supabase.auth.signOut({scope:'local'});
-  renderFeed();
-  signIn();
+  renderAccess();
 }
-async function checkRole() {
+async function endSession() {
+  clearAccount();
+  try { await supabase.auth.signOut({scope:'local'}); }
+  finally {
+    device.forget();
+    renderFeed();
+    signIn();
+  }
+}
+function sessionEnded() {
+  if (!role && !invitation) return;
+  clearAccount();
+  signIn();
+  feedback.textContent=tr('La sesión terminó. Volvé a ingresar.','Session ended. Sign in again.');
+}
+device.onExternalLogout(sessionEnded);
+supabase.auth.onAuthStateChange(event=>{
+  // BroadcastChannel also reports unrelated temporary logins in other tabs.
+  if (event==='SIGNED_OUT' && !device.present) sessionEnded();
+});
+
+function rememberOption(form) {
+  const checkbox=element('input');
+  checkbox.type='checkbox';
+  checkbox.name='remember';
+  if (!device.available) {
+    form.append(element('small',tr('Este navegador solo permite iniciar sesión en esta pestaña.',
+      'Sign-in is available in this tab only.')));
+    return checkbox;
+  }
+  checkbox.checked=true;
+  const wrap=element('label','','remember-device');
+  const copy=element('span',tr('Mantener la sesión iniciada','Keep me signed in'));
+  copy.append(element('small',tr('Desmarcá esta opción en equipos compartidos.',
+    'Uncheck on shared devices.')));
+  wrap.append(checkbox,copy);
+  form.append(wrap);
+  return checkbox;
+}
+
+async function checkRole(remember) {
   const next=await result(supabase.rpc('my_staff_role'));
   if (!['editor','admin'].includes(next)) {
     await endSession();
@@ -266,10 +308,57 @@ async function checkRole() {
     return;
   }
   const {session}=await result(supabase.auth.getSession());
-  identity=session?.user?.email || '';
+  if (!session) return endSession();
+  identity=session.user.email || '';
   role=next;
-  renderFeed();
+  const temporary=remember && !device.remember();
+  renderAccess();
   await dashboard('home',next);
+  if (temporary) feedback.textContent=tr('No se pudo guardar la sesión. Solo estará activa en esta pestaña.',
+    'Could not save sign-in. This session is only active in this tab.');
+}
+
+// Restore only the profile shortcut. Do not open the desk or fetch private
+// lists automatically, even if the visitor follows a deep link to a story.
+let restoring;
+async function restoreAccount() {
+  try {
+    const {session}=await result(supabase.auth.getSession());
+    if (!session) { device.forget(); return; }
+    const {user}=await result(supabase.auth.getUser());
+    const next=await result(supabase.rpc('my_staff_role'));
+    if (!device.remembered || !device.present) return;
+    if (!user || !['admin','editor'].includes(next)) return endSession();
+    identity=user.email || '';
+    role=next;
+    renderAccess();
+  } catch (error) {
+    if ([401,403,404].includes(error.status) || error.code==='42501' || error.code==='session_not_found') {
+      await endSession();
+    } else if (device.remembered) {
+      // Retain a valid session during a temporary network failure.
+      throw error;
+    }
+  }
+}
+function resume() {
+  if (!restoring) restoring=restoreAccount().finally(()=>{restoring=null});
+  return restoring;
+}
+async function openDesk() {
+  if (!role && device.remembered) {
+    screen(access(),element('p',tr('Verificando la sesión…','Checking your session…')));
+    try { await resume(); }
+    catch {
+      screen(access(),element('p',tr('No se pudo verificar la sesión. Revisá tu conexión.',
+        'Could not verify your session. Check your connection.')),
+        group(button(tr('Reintentar','Retry'),openDesk,'btn primary'),
+          button(tr('Cerrar sesión','Sign out'),endSession)));
+      return;
+    }
+  }
+  if (role) await dashboard();
+  else signIn();
 }
 // Accept the standard Supabase invitation without navigating to its redirect.
 // Never fetch the pasted URL, log it, or forward its other query parameters.
@@ -295,6 +384,7 @@ function signIn(mode='password') {
   const secret=field(form,'secret',label,code?'text':'password');
   secret.autocomplete=link?'off':code?'one-time-code':'current-password';
   if (code) secret.inputMode='numeric';
+  const remember=mode==='password'?rememberOption(form):null;
   const inviteButton=button(tr('Tengo una invitación','I have an invitation'),()=>signIn('link'));
   const codeButton=button(tr('Tengo un código','I have a code'),()=>signIn('code'));
   const loginButton=button(access(),()=>signIn());
@@ -326,7 +416,7 @@ function signIn(mode='password') {
       choosePassword(data.user.email);
     } else {
       await result(supabase.auth.signInWithPassword({email:address,password:secret.value}));
-      await checkRole();
+      await checkRole(remember.checked);
     }
   },...actions);
   const hint=link ? tr('En tu correo, mantené presionado “Accept invitation” y copiá el enlace sin abrirlo. Pegalo acá. No lo compartas.',
@@ -343,6 +433,7 @@ function choosePassword(email) {
   const password=field(form,'password',tr('Nueva contraseña · 12 caracteres como mínimo','New password · 12 characters minimum'),'password');
   const confirm=field(form,'repeat',tr('Repetí la contraseña','Repeat password'),'password');
   for (const field of [password,confirm]) {field.minLength=12;field.autocomplete='new-password'}
+  const remember=rememberOption(form);
   submit(form,tr('Guardar contraseña','Save password'),async()=>{
     if (password.value!==confirm.value) {
       feedback.textContent=tr('Las contraseñas no coinciden.','Passwords do not match.');
@@ -350,7 +441,7 @@ function choosePassword(email) {
     }
     await result(supabase.auth.updateUser({password:password.value}));
     invitation=false;
-    await checkRole();
+    await checkRole(remember.checked);
   });
   screen(tr('Activá tu cuenta','Activate your account'),form);
 }
@@ -871,7 +962,10 @@ function account() {
     account();
   },'btn secondary');
   settings.append(element('p',tr('Idioma del portal','Portal language')),change);
-  screen(sectionNames().account,profile,settings,
+  const persistence=element('p',device.remembered?
+    tr('Sesión guardada en este navegador.','Signed in on this browser.'):
+    tr('Sesión solo en esta pestaña.','Signed in for this tab only.'),'session-note');
+  screen(sectionNames().account,profile,settings,persistence,
     tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'));
 }
 
@@ -1001,7 +1095,7 @@ async function dashboard(next='home',verifiedRole=null) {
     feedback.textContent=tr('Ya no tenés acceso al panel.','You no longer have panel access.');
     return;
   }
-  role=current;
+  if (role!==current) { role=current; renderAccess(); }
   const admin=role==='admin';
   if (!admin && ['team','archive','calendar','schedule'].includes(next)) next='home';
   if (section!==next) searchText='';
@@ -1043,8 +1137,7 @@ school.prepend(logo);
 document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async()=>{
   if (document.querySelector('#nav').classList.contains('open')) document.querySelector('#menuBtn').click();
   dialog.showModal();
-  if (role) await dashboard();
-  else signIn();
+  await openDesk();
 }));
 const publicPlanner=publicPlan({element,icon,tr,supabase});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
@@ -1055,4 +1148,5 @@ const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);
 renderFeed();
+if (device.remembered) resume().catch(()=>{}); // Retry from the profile button.
 refresh();

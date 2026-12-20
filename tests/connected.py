@@ -221,10 +221,12 @@ def check(browser, origin, width):
     assert verified[0]['type']=='invite' and verified[0]['token_hash']==token
     assert 'email' not in verified[0] and 'redirect_to' not in verified[0]
     assert token not in page.url and token not in page.content()
+    assert not page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('ipem187-'))")
     page.fill('[name=password]','Example local test')
     page.fill('[name=repeat]','Example local test')
     page.click('#staff [type=submit]')
     expect(get('#staffTitle')).to_have_text('Redacción')
+    assert page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('ipem187-'))")==origin.startswith('http')
     expect(tab('archive')).to_have_count(0)
     expect(tab('team')).to_have_count(0)
     expect(get('.invite-start')).to_have_count(0)
@@ -295,6 +297,8 @@ def check(browser, origin, width):
     get('#news .open-staff').click()
     page.fill('[name=email]','admin@example.org')
     page.fill('[name=secret]','Admin local test')
+    if origin.startswith('http'):
+        get('[name=remember]').uncheck()
     page.click('#staff [type=submit]')
     get('.total[data-list=news]').click()
     get('#staff').get_by_text('Unpublish').click()
