@@ -20,6 +20,10 @@ Staff can sign in using the profile icon in the header or **News → Sign in**. 
 
 Home and News show excerpts. Select a story to read its full text in a full-screen dialog. Each link uses `#story-<publication id>` and resolves against the same public feed, including on reload. Unpublished or missing stories show an unavailable message. The language switch, gallery and PDF downloads work inside the reader. Back returns to the source card, or News for a direct link opened in a new tab. No database migration is required.
 
+Published photos share in-flight requests and object URLs across Home, News, the reader and the gallery. The tab keeps up to 24 completed photos or 24 MiB of compressed files, whichever comes first. It clears the cache on feed refresh and sign-out. Failed requests can retry. Drafts, staff previews and PDF downloads bypass this cache. No photo is written to persistent app storage. Reloading the page starts a fresh cache.
+
+Home can preload one cover and the gallery can fetch the next photo. Covers start loading within 640 px of the viewport and thumbnails within 120 px. Browsers reporting Save-Data, 2G or slow 2G skip speculative preloading. The first transfer still depends on Storage and network speed. The browser tests simulate concurrent requests, language changes, failed downloads and session revocation.
+
 For file uploads, run the [optional media SQL](../supabase/migrations/20261218000500_news_media.sql) once after the news schema. It is available from the first disclosure in setup.html. Keep the bucket private. See [storage rules and limitations](../supabase/README.md#archivos-de-noticias). Use the updated editor for stories with attachments. An older editor will omit the attachment list when it saves.
 
 After sign-in, the full-screen planner uses bottom navigation on phones and a sidebar on desktop. Home shows the Córdoba date, counts, the latest public stories and up to three accessible drafts. The current schema has no draft timestamps, so these are not an activity log. Account contains the session email, role, language and sign-out. View site returns to the public page while keeping the in-memory session.

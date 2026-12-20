@@ -67,7 +67,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
       date.prepend(icon('calendar'));
       heading.textContent=titleFor(current);
       page.append(element('span','','bookmark'),date,heading);
-      media.display(page,current.content,false,null,true,trackPhoto);
+      media.feed(page,current.content,false,trackPhoto);
       page.insertBefore(element('p',localized(current,'body')),page.querySelector('.story-documents'));
     } else {
       const failed=status()==='error';

@@ -21,6 +21,56 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
     if (error || !data) throw new Error('Unavailable');
     return data;
   }
+  // Only published, immutable photos use this tab's cache. Never share an
+  // editor's blobs, preview downloads or PDFs with the public reader.
+  const photos=new Map();
+  let bytes=0;
+  function discard(key) {
+    const entry=photos.get(key);
+    if (entry?.url) {
+      URL.revokeObjectURL(entry.url);
+      bytes-=entry.size;
+    }
+    photos.delete(key);
+  }
+  function clearPhotos() {
+    for (const key of photos.keys()) discard(key);
+  }
+  function publicPhoto(item) {
+    const key=item.path;
+    const hit=photos.get(key);
+    if (hit) {
+      photos.delete(key);
+      photos.set(key,hit);
+      return hit;
+    }
+    const entry={};
+    photos.set(key,entry);
+    entry.ready=read(item).then(blob=>{
+      // A sign-out or feed refresh can invalidate an outstanding request.
+      if (photos.get(key)!==entry) throw new Error('Stale photo');
+      entry.url=URL.createObjectURL(blob);
+      entry.size=blob.size;
+      bytes+=entry.size;
+      for (const [path,old] of photos) {
+        if (bytes<=24*mb && photos.size<=24) break;
+        if (old.url && old!==entry) discard(path);
+      }
+      return entry.url;
+    }).catch(error=>{
+      if (photos.get(key)===entry) discard(key);
+      throw error;
+    });
+    return entry;
+  }
+  const canPreload=()=>!navigator.connection?.saveData &&
+    !['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+  function warm(item) {
+    if (item?.published && canPreload() && !photos.has(item.path)) {
+      publicPhoto(item).ready.catch(()=>{}); // A visible tile can retry later.
+    }
+  }
+
   // Decode and re-encode camera images locally. This drops EXIF and GPS tags.
   async function compress(file) {
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>20*mb) throw new Error();
@@ -46,16 +96,19 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
     const image=element('img');
     image.alt=alt;
     target.replaceChildren(image);
+    const entry=item.published?publicPhoto(item):null;
+    let localUrl;
     try {
-      const blob=await read(item);
+      if (!entry) localUrl=URL.createObjectURL(await read(item));
+      const url=localUrl || entry.url || await entry.ready;
       if (image.parentNode!==target) return;
-      const url=URL.createObjectURL(blob);
-      try {
-        image.src=url;
-        await image.decode();
-      } finally {URL.revokeObjectURL(url)}
+      image.src=url;
+      await image.decode();
     } catch {
+      if (entry && image.isConnected && photos.get(item.path)===entry) discard(item.path);
       if (image.parentNode===target) target.replaceChildren(element('span',tr('Foto no disponible','Photo unavailable')));
+    } finally {
+      if (localUrl) URL.revokeObjectURL(localUrl);
     }
   }
   async function download(item,n,btn) {
@@ -85,6 +138,7 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
       current=(current+amount+items.length)%items.length;
       counter.textContent=label(current)+tr(' de ',' of ')+items.length;
       imageIn(frame,items[current],label(current));
+      if (items.length>1) warm(items[(current+1)%items.length]);
     }
     const close=control('×',()=>overlay.close(),'photo-close');
     close.setAttribute('aria-label',tr('Cerrar','Close'));
@@ -118,13 +172,18 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
   }
 
   const loaders=new WeakMap();
-  const lazy=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-    for (const {target,isIntersecting} of entries) if (isIntersecting || !target.isConnected) {
-      lazy.unobserve(target);
-      if (target.isConnected) loaders.get(target)?.();
-      loaders.delete(target);
-    }
-  },{rootMargin:'220px'}):null;
+  function observePhotos(margin) {
+    if (typeof IntersectionObserver!=='function') return null;
+    return new IntersectionObserver((entries,observer)=>{
+      for (const {target,isIntersecting} of entries) if (isIntersecting || !target.isConnected) {
+        observer.unobserve(target);
+        if (target.isConnected) loaders.get(target)?.();
+        loaders.delete(target);
+      }
+    },{rootMargin:canPreload()?margin+'px 0px':'0px'});
+  }
+  const covers=observePhotos(640);
+  const thumbnails=observePhotos(120);
   function gallery(parent,items,compact,defer,onOpen) {
     const images=items.filter(photo);
     const docs=items.filter(item=>!photo(item));
@@ -137,9 +196,11 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
         open.append(target);
         if (!i && images.length>1) open.append(element('b',images.length+tr(' fotos',' photos')));
         grid.append(open);
-        if (defer && lazy) {
+        // A reader is already in the foreground. Start its cover immediately.
+        const observer=i===0?covers:thumbnails;
+        if (defer && observer && !(onOpen && (i===0 || photos.has(item.path)))) {
           loaders.set(target,()=>imageIn(target,item,label(i)));
-          lazy.observe(target);
+          observer.observe(target);
         } else imageIn(target,item,label(i));
       });
       parent.append(grid);
@@ -257,6 +318,21 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
       }
     };
   }
-  return {editor,resetFeed:()=>lazy?.disconnect(),
-    display:(parent,content,compact=false,local=null,defer=false,onOpen)=>gallery(parent,local || files(content.media),compact,defer,onOpen)};
+  let preloadCover=false;
+  function resetFeed() {
+    covers?.disconnect();
+    thumbnails?.disconnect();
+    preloadCover=(!location.hash || location.hash==='#home') && !document.hidden;
+  }
+  function feed(parent,content,compact,onOpen) {
+    const items=files(content.media);
+    for (const item of items) item.published=true;
+    if (compact && preloadCover && items.some(photo)) {
+      warm(items.find(photo));
+      preloadCover=false;
+    }
+    gallery(parent,items,compact,true,onOpen);
+  }
+  return {editor,feed,clearPhotos,resetFeed,
+    preview:(parent,content,local)=>gallery(parent,local || files(content.media),false,false)};
 }

@@ -203,7 +203,7 @@ function renderFeed() {
       const limit=compact?150:260;
       const excerpt=text.length>limit?text.slice(0,limit).replace(/\s+\S*$/,'')+'…':text;
       copy.append(element('div',dateFor(row),'meta'),element('h3',titleFor(row)));
-      media.display(copy,row.content,compact,null,true);
+      media.feed(copy,row.content,compact);
       copy.insertBefore(element('p',excerpt),copy.querySelector('.story-documents'));
       copy.append(reader.linkFor(row,compact));
       article.append(copy);
@@ -226,11 +226,13 @@ async function refresh() {
   const serial=++feedRequest;
   const {data,error}=await published().is('archived_at',null);
   if (serial!==feedRequest) return;
+  media.clearPhotos();
   articles=error ? [] : data;
   feedMessage=error ? 'error' : articles.length ? '' : 'empty';
   renderFeed();
 }
 async function endSession() {
+  media.clearPhotos();
   role=null;
   identity='';
   searchText='';
@@ -863,7 +865,7 @@ function preview(content,back,language=es()?'es':'en',attachments=null) {
   const title=element('h3');
   const text=element('p');
   article.append(title);
-  media.display(article,content,false,attachments);
+  media.preview(article,content,attachments);
   article.insertBefore(text,article.querySelector('.story-documents'));
   function choose(code) {
     article.lang=code;

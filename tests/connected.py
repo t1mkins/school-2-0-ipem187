@@ -123,7 +123,7 @@ def check(browser, origin, width):
             raise AssertionError(path)
         return response
     page.expose_function('mockApi',respond)
-    page.add_init_script('''window.storeMock=new Map();window.fetch = async (input, init) => {
+    page.add_init_script('''window.storeMock=new Map();window.downloads=[];window.fetch = async (input, init) => {
       const request = new Request(input,init);
       if (new URL(request.url).hostname !== 'x'.repeat(20) + '.supabase.co') throw new Error('Unexpected URL');
       const path=new URL(request.url).pathname;
@@ -137,6 +137,12 @@ def check(browser, origin, width):
           storeMock.set(name,file);
           return Response.json({Key:name});
         }
+        downloads.push(name);
+        if(name===window.failRead) {
+          window.failRead=null;
+          return Response.json({message:'Unavailable'},{status:403});
+        }
+        if(window.pausePhotos && name.endsWith('.jpg')) await window.pausePhotos;
         return new Response(storeMock.get(name));
       }
       const body = await request.text();
@@ -579,11 +585,26 @@ def check(browser, origin, width):
     assert len(drafts[0]['content']['media'])==3 and page.evaluate('storeMock.size')==3
     get('.record-title').click()
     expect(get('.file-row img')).to_have_count(2)
+    page.wait_for_function("Array.from(document.querySelectorAll('.file-row img')).every(x=>x.naturalWidth)")
+    page.evaluate('''() => {
+      downloads.length=0;
+      window.pausePhotos=new Promise(done=>{window.resumePhotos=done});
+    }''')
     get('.story-form [type=submit]').click()
     expect(get('#staff .feedback')).to_have_text('Noticia publicada.')
     assert page.evaluate('storeMock.size')==3
     get('#staff .exit').click()
     expect(get('#news .photo-tile')).to_have_count(2)
+    # Opening the same cover while it is in flight shares one Storage request.
+    page.wait_for_function('downloads.length>0')
+    get('#news .read').click()
+    get('.reader-page .photo-tile').first.click()
+    page.evaluate('resumePhotos()')
+    page.wait_for_function("document.querySelector('.photo-frame img')?.naturalWidth===1600")
+    get('.photo-close').click()
+    page.wait_for_function('history.state?.photoIndex==null')
+    get('.reader-back').click()
+    expect(get('.story-reader')).to_be_hidden()
     page.wait_for_function("document.querySelector('#news img')?.naturalWidth===1600")
     snap('gallery')
     get('#news .photo-tile').first.click()
@@ -612,6 +633,9 @@ def check(browser, origin, width):
         get('#news .story-documents button').click()
     assert dl.value.suggested_filename.endswith('.pdf') and dl.value.path().read_bytes().startswith(b'%PDF-')
     page.click('#langBtn')
+    page.wait_for_function("document.querySelector('#news img')?.naturalWidth===1600")
+    cover,other,pdf_path=posts[0]['content']['media']
+    assert sorted(page.evaluate('downloads'))==sorted([cover,other,pdf_path,pdf_path])
     get('.top-entry').click()
     expect(get('.notebook')).to_be_visible()
     admin=False
@@ -620,11 +644,18 @@ def check(browser, origin, width):
     expect(get('.invite-start')).to_have_count(0)
     expect(get('.notebook')).to_be_visible()
     revoked=True
+    page.evaluate('key=>{window.failRead=key}',cover)
     tab('draft').click()
     expect(get('#staffTitle')).to_have_text('Ingreso del personal')
     expect(get('.feedback')).to_contain_text('Ya no tenés acceso')
+    # Session revocation clears public images. A failed download must not stick.
+    get('#staff .exit').click()
+    expect(get('#news .photo-tile').first).to_contain_text('Foto no disponible')
+    page.click('#langBtn')
+    page.wait_for_function("document.querySelector('#news img')?.naturalWidth===1600")
+    assert page.evaluate('downloads').count(cover)==3
     assert not errors, errors
-    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management, staff invitations, mail errors, session revocation, compressed photos, gallery, fullscreen reader and PDF')
+    print('PASS',width,'setup, invitation link, project and email checks, invite code, password, draft, publish, text, workspace, language, preview, unsaved changes, archive/restore, search, deletion, role management, staff invitations, mail errors, session revocation, compressed photos, shared downloads, retry, cache reset, gallery, fullscreen reader and PDF')
     page.close()
 
 with TemporaryDirectory() as temp, sync_playwright() as pw:
