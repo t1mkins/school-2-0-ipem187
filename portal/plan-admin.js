@@ -2,7 +2,7 @@ import {today,dateLabel,eventOrder,lessonOrder} from './plan-public.js';
 
 export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,
   changed,backTo,dashboard,rpc,apply}) {
-  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable')});
+  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable'),avisos:tr('Avisos','Notices')});
   const current=(item,key)=>item[key+'_'+tr('es','en')];
   const filter={group:'1A',shift:'M',day:'0'};
   const groups=()=>classes.map(id=>[id,groupLabel(id)]);

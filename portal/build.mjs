@@ -37,7 +37,14 @@ const setup = (await read('setup.html'))
   .replace('INVITE_SOURCE',()=>inviteSource.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
 await writeFile(join(dir,'setup.html'),setup);
-const plannerSQL=await read('../supabase/migrations/20261220000100_planner.sql');
-const installer=(await read('planner-install.html')).replace('PLANNER_SQL',
-  ()=>plannerSQL.replaceAll('&','&amp;').replaceAll('<','&lt;'));
-await writeFile(join(dir,'planner-install.html'),installer);
+const installer=await read('planner-install.html');
+async function installPage(name,file,title,note) {
+  const sql=await read('../supabase/migrations/'+file);
+  const page=installer.replaceAll('MODULE_NAME',name).replaceAll('INSTALL_TITLE',title)
+    .replace('INSTALL_NOTE',note).replace('INSTALL_SQL',()=>sql.replaceAll('&','&amp;').replaceAll('<','&lt;'));
+  await writeFile(join(dir,name+'-install.html'),page);
+}
+await installPage('planner','20261220000100_planner.sql','Календарь и расписание',
+  'Скрипт добавляет два общих черновика и их опубликованные версии.');
+await installPage('avisos','20261220000200_notices.sql','Объявления · Avisos',
+  'Скрипт добавляет объявления для администратора. Требуется установленный модуль фотографий и PDF для новостей.');

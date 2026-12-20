@@ -518,8 +518,8 @@ body:has(.story-reader[open]){overflow:hidden}
  .plan-form,.plan-desk,.plan-review,.month-controls~.calendar-grid{animation:update-in var(--panel) var(--ease)}
 }
 @media(max-width:850px){
- #staff .rail-menu :is([data-section=calendar],[data-section=schedule]){display:none}
- #staff .rail-menu:has(:is([data-section=calendar],[data-section=schedule])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
+ #staff .rail-menu :is([data-section=calendar],[data-section=schedule],[data-section=avisos]){display:none}
+ #staff .rail-menu:has(:is([data-section=calendar],[data-section=schedule],[data-section=avisos])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
 }
 @media(max-width:600px){
  #staff .plan-links{margin-bottom:22px;gap:8px}
@@ -551,4 +551,58 @@ body:has(.story-reader[open]){overflow:hidden}
 #staff:not(.wide) form>.actions .primary{flex-basis:100%}
 @media(max-width:374px){
  #staff:not(.wide) form>.actions .text-link{font-size:14px}
+}
+
+/* Notices share the planner shortcuts and the news gallery. */
+@media(min-width:601px){
+ #staff .plan-links{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ #staff .plan-links [data-plan=avisos]{grid-column:1/-1}
+ #staff .notice-form .plan-fields{grid-template-columns:1fr}
+}
+#staff .notice-form .plan-fields{margin-bottom:8px}
+#staff .notice-form select{padding-right:28px}
+#staff .notice-form label:has(select){position:relative}
+#staff .notice-form label:has(select)::after{content:"";position:absolute;right:16px;bottom:21px;width:6px;height:6px;border:solid var(--wine);border-width:0 1px 1px 0;transform:rotate(45deg);pointer-events:none}
+#staff .notice-form h3{margin-top:24px;border-bottom:1px solid var(--line);padding-bottom:8px}
+#staff .notice-form textarea{min-height:108px}
+.notice-controls,.notice-filters{display:grid;align-items:end;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0 24px}
+.notice-controls{max-width:460px}
+#staff .notice-controls label,.notice-filters label{min-width:0;margin:0;font-size:14px;color:var(--wine);font-weight:500}
+.notice-controls select,.notice-filters select{font-size:16px;height:46px;margin-top:4px}
+#staff .notice-controls .tool{padding:8px;height:46px;min-height:46px}
+#staff .notice-list h3{margin:8px 0}
+#staff .notice-list .actions{display:flex;justify-content:space-between;gap:4px;margin:8px 0 0;max-width:550px}
+#staff .notice-list .tool{padding-inline:2px;font-size:14px}
+.notice-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:14px;color:var(--secondary)}
+.notice-meta small{margin-left:auto}
+.notice-tag{background:var(--butter);color:var(--wine);border-radius:5px;padding:3px 8px;font-size:13px;font-weight:600}
+.notice-tag.urgent{background:var(--wine);color:var(--paper)}
+.notice-tag.important{background:var(--sun)}
+.notice-tag.reminder{background:var(--paper);box-shadow:inset 0 0 0 1px var(--sun)}
+.notice-lead{padding:14px 16px;border-left:5px solid var(--sun);display:flex;align-items:center;gap:16px;color:var(--wine)}
+.notice-lead+.notice-lead{border-top:1px solid var(--line)}
+.notice-lead:hover{background:var(--butter)}
+.notice-lead .icon{width:24px;height:24px}
+.notice-lead .icon:last-child{margin-left:auto}
+.notice-lead strong{display:block;margin-top:5px;font-size:18px;overflow-wrap:anywhere}
+.notice-board{max-width:760px}
+.notice-filters{padding:16px;background:var(--butter);border-radius:12px}
+.notice-card{border-top:1px solid var(--line);padding:24px 16px;overflow-wrap:anywhere;scroll-margin-top:110px}
+.notice-card:target{background:linear-gradient(var(--butter),transparent 170px);border-color:var(--sun)}
+.notice-card h2{font-size:clamp(28px,4vw,36px);margin:14px 0 8px}
+.notice-card p{white-space:pre-wrap;line-height:1.65}
+@media(max-width:600px){
+ .notice-meta small{width:100%;margin:0}
+ .notice-lead{padding:12px 8px 12px 12px;gap:10px}
+ .notice-lead>.icon:first-child{display:none}
+ .notice-lead strong{font-size:16px}
+ .notice-filters,.notice-controls{gap:8px}
+ .notice-filters{padding:12px}
+ .notice-filters select{font-size:15px;padding-left:8px;padding-right:24px;background-position:right 4px center}
+ .notice-card{padding:18px 8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .notice-card,.notice-lead{animation:update-in var(--panel) var(--ease)}
 }

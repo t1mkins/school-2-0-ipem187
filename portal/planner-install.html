@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>IPEM 187 · Календарь и расписание</title>
+<title>IPEM 187 · INSTALL_TITLE</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fff4c6;color:#321d1a;font:16px/1.5 system-ui,sans-serif}
@@ -14,13 +14,13 @@ textarea{font:13px/1.4 monospace;background:#fffdf5;border:1px solid #ac8262}
 small{display:block;margin:14px 0}
 </style></head><body><main>
 <strong>IPEM 187 · School 2.0</strong>
-<h1>Календарь и расписание</h1>
+<h1>INSTALL_TITLE</h1>
 <p>Открой в Supabase действующий проект школы и выбери <b>SQL Editor → New query</b>. Скопируй весь код ниже, вставь в пустой запрос и нажми <b>Run</b>.</p>
 <button id="copy">Скопировать SQL целиком</button>
 <p role="status" id="status">Если кнопка недоступна в предпросмотре, открой этот файл в браузере.</p>
-<textarea readonly id="code" rows="7" aria-label="planner.sql" spellcheck="false">PLANNER_SQL</textarea>
-<p>Ожидаемый результат — <b>IPEM 187 · planner ready</b>. После этого замени index.html на хостинге. Этот файл с инструкцией оставь у себя.</p>
-<small>Скрипт добавляет два общих черновика и их опубликованные версии. Он не удаляет новости, аккаунты или фотографии. Повторный запуск сохраняет записи. Страница не подключается к базе и не выполняет SQL.</small>
+<textarea readonly id="code" rows="7" aria-label="MODULE_NAME.sql" spellcheck="false">INSTALL_SQL</textarea>
+<p>Ожидаемый результат — <b>IPEM 187 · MODULE_NAME ready</b>. После этого замени index.html на хостинге. Этот файл с инструкцией оставь у себя.</p>
+<small>INSTALL_NOTE Он не удаляет новости, аккаунты или фотографии. Повторный запуск сохраняет записи. Страница не подключается к базе и не выполняет SQL.</small>
 </main><script>
 document.getElementById('copy').onclick=async()=>{
   const code=document.getElementById('code');

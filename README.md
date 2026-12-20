@@ -51,6 +51,8 @@ La demo sigue siendo estática. [La preparación para Supabase](supabase/README.
 
 En la versión conectada, Administración → Inicio permite editar el calendario y los horarios. Instalá el [módulo de planificación](supabase/README.md#calendario-y-horarios) para guardar, revisar y publicar los cambios. La primera publicación reemplaza los ejemplos de la sección correspondiente.
 
+Para publicar avisos desde Inicio → Avisos, instalá el [módulo de avisos](supabase/README.md#avisos). Solo administración puede cambiar estos comunicados. Las familias pueden filtrar por curso y turno sin iniciar sesión.
+
 ## English
 
 In **Calendar**, select March 12, 18 or 24 to highlight the event. On mobile, use **Back to month** to return to the grid. The transition respects reduced motion. Each event has a direct link such as [March 18](http://127.0.0.1:4173/#date-18). To update the first example, edit `event1`, `event1s` and `event1Detail` in both languages and run `node scripts/preview.cjs`.
@@ -62,6 +64,8 @@ Run the Python command above from the repository root, then open [the local port
 In [demo/index.html](demo/index.html), edit `buildDemoSchedule()`, `SLOTS` and `classes` for sample entries, `subjects` for bilingual subject names, both `translations` dictionaries for page content and `events` for March 2027 dates. After edits to the `portal-data` block, run `node scripts/preview.cjs` to refresh the bilingual markup and script-free timetable from the same records. The Monday morning preview, Week and By class views read the same records. Choose **Year 6 B · Afternoon · Friday** for the empty state.
 
 Chromium checks covered 360 and 1280 px, both locales, persistence, timetable views and filters, reset, navigation, mobile menu, preview and calendar. Firefox also opened the local file offline with JavaScript enabled and disabled. Physical phones were not tested. The [Supabase setup](supabase/README.md) includes invitation-based roles, direct publication of new stories by staff, and admin-only revisions, archiving and permanent deletion. For an empty test project, generate the single SQL Editor script with `node scripts/setup-sql.cjs > ipem187-setup.sql`. The separate [connected build](portal/README.md) supports invitations, staff sign-in and a full-screen news desk with bilingual previews. The admin-only Team directory supports role assignment and revocation. Projects with the Team directory can add invitations by installing the [invite-staff function](supabase/README.md#invitaciones-desde-el-portal) and regenerating the HTML. Sign in using the profile icon in the header or from News. The optional [Storage setup](supabase/README.md#archivos-de-noticias) enables cover photos, galleries and PDF downloads. Browser tests used simulated Auth, Storage and API responses. Live verification is pending. No site deployment.
+
+The [Notices module](portal/README.md#notices) adds admin-only bilingual notices with dates, class and shift filters, photos and PDF downloads. Urgent and pinned notices appear above the timetable on Home.
 
 In the [connected build](portal/README.md#calendar-and-timetable), administrators can edit events and timetables from Home. Each section uses a separate shared draft and public snapshot. The first publication replaces that section’s examples.
 

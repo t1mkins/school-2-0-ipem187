@@ -22,6 +22,7 @@ window.fetch=async(input,init)=>{
   calls.push(path);
   switch(path){
     case 'publications': case 'submissions': return Response.json([]);
+    case 'get_school_notices': return Response.json({items:[],seconds:3600});
     case 'get_school_planner': return Response.json({calendar:null,schedule:null});
     case 'token':
       if(u.searchParams.get('grant_type')==='refresh_token'){

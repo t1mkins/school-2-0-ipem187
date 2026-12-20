@@ -1,3 +1,4 @@
+import {notices} from './notices.js';
 import {staffSession} from './staff-session.js';
 import {publicPlan} from './plan-public.js';
 import {planAdmin} from './plan-admin.js';
@@ -116,6 +117,7 @@ async function run(action) {
     const accessError = error.code==='42501' || error.status===401;
     if (accessError && role) await endSession();
     dialog.scrollTop=pageArea.scrollTop=0;
+    if (section==='avisos' && role==='admin') return board.showError(error.code);
     const planning=['schedule','calendar'].includes(section) && role==='admin';
     if (planning && ['PGRST202','42883','P0001'].includes(error.code)) {
       const part=section;
@@ -229,6 +231,7 @@ function renderFeed() {
       root.append(article);
     }
   }
+  board.render();
   reader.sync();
 }
 
@@ -554,6 +557,7 @@ const icons = {
   arrow:'M4 12h16m-6-6 6 6-6 6',
   eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   schedule:'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
+  avisos:'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-6',
   calendar:'M3 6h18v15H3zM7 3v6m10-6v6M3 11h18',
   back:'M20 12H4m6-6-6 6 6 6',
   add:'M12 4v16M4 12h16',
@@ -699,7 +703,7 @@ function navigation() {
   menu.setAttribute('role','navigation');
   menu.setAttribute('aria-label',roleName());
   for (const [key,name] of Object.entries(sectionNames())) {
-    if (['archive','team','calendar','schedule'].includes(key) && role!=='admin') continue;
+    if (['archive','team','calendar','schedule','avisos'].includes(key) && role!=='admin') continue;
     const item=tool(key,name,()=>{
       if (!canLeave()) return;
       searchText='';
@@ -1097,10 +1101,11 @@ async function dashboard(next='home',verifiedRole=null) {
   }
   if (role!==current) { role=current; renderAccess(); }
   const admin=role==='admin';
-  if (!admin && ['team','archive','calendar','schedule'].includes(next)) next='home';
+  if (!admin && ['team','archive','calendar','schedule','avisos'].includes(next)) next='home';
   if (section!==next) searchText='';
   section=next;
   if (section==='calendar' || section==='schedule') return planner.open(section);
+  if (section==='avisos') return board.open();
   if (section==='team') return teamDirectory();
   if (section==='account') return account();
   screen('',list);
@@ -1143,6 +1148,10 @@ const publicPlanner=publicPlan({element,icon,tr,supabase});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
+const board=notices({element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
+  changed:value=>{dirty=value},backTo:fn=>{goBack=fn},shortcuts:planner.shortcuts,
+  rpc:args=>result(supabase.rpc('manage_school_notice',args))});
+board.load();
 publicPlanner.load();
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});

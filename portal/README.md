@@ -14,6 +14,14 @@ python3 tests/connected.py
 
 Open `portal/dist/setup.html` locally. It accepts the standard project URL and an `sb_publishable_` key. It produces a configured `index.html` on the device. Keep generated files out of Git. The setup file does not contact Supabase. Opening the generated file queries the project's public news feed. The code is bundled locally, with no CDN. Use a trusted browser or loopback HTTP server. Keep the generator private and check the project URL before entering any login details. Never give the browser a privileged key.
 
+## Notices
+
+Apply [the notices migration](../supabase/migrations/20261220000200_notices.sql) after the news media migration. The build generates a local copy page at `portal/dist/avisos-install.html`. Check for `avisos ready` and keep the SQL and the installer off the public site. The standalone demo retains examples. Once installed, the connected portal replaces samples with the active feed or an empty state.
+
+On Home → Notices, administrators can save a bilingual draft, publish immediately, schedule, edit, withdraw or permanently delete a notice. An existing publication stays visible during edits. Withdrawing keeps the draft if one exists. Only active publications and their attachments are visible to guests. Urgent or pinned items link to their full text above the timetable. Class, year and shift filters are public navigation aids. They do not restrict readership. The start and optional end dates are inclusive in Córdoba. The feed refreshes at the local date boundary. Reload to pick up changes from another device.
+
+Run `npm test --prefix tests` and `python3 tests/planner.py` after building. The latter checks the SQL installer, admin workflow, ES/EN, filtering, dates, a simulated day change, attachments and direct links in Chromium and Firefox with local PostgreSQL and mock Auth and Storage. No live database is needed.
+
 ## Calendar and timetable
 
 On an existing installation with staff roles, run the [planner migration](../supabase/migrations/20261220000100_planner.sql) in the project SQL Editor. The build also generates a local SQL copy page in `portal/dist/planner-install.html`. Keep it off the host. The result should be `planner ready`. The public site only requires the configured index.html.

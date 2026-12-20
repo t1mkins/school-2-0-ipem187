@@ -22,7 +22,7 @@ def check(browser,width):
         if path.endswith('/user'): return dict(id='admin',email='admin@example.org')
         if path.endswith('/my_staff_role'): return 'admin'
         if path.endswith(('/publications','/submissions')): return []
-        assert path.endswith(('/get_school_planner','/manage_school_plan')),path
+        assert path.endswith(('/get_school_planner','/manage_school_plan','/upload','/get_school_notices','/manage_school_notice')),path
         db.stdin.write(dumps(dict(path=path,data=data,admin=admin))+'\n')
         db.stdin.flush()
         return loads(db.stdout.readline())
@@ -34,7 +34,20 @@ def check(browser,width):
     page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
     page.expose_function('api',api)
     page.add_init_script("""window.fetch=async (input,init)=>{
-      const r=new Request(input,init),body=await r.text();
+      const r=new Request(input,init);
+      const path=new URL(r.url).pathname;
+      if (path.startsWith('/storage/v1/object/')) {
+        const name=path.split('/').pop();
+        window.files??=new Map();
+        if (r.method==='POST') {
+          const file=Array.from((await r.formData()).values()).find(x=>x instanceof Blob);
+          await window.api('/upload',{name,type:file.type},r.headers.get('authorization')==='Bearer test');
+          files.set(name,file);
+          return Response.json({Key:name});
+        }
+        return new Response(files.get(name));
+      }
+      const body=await r.text();
       const data=await window.api(new URL(r.url).pathname,body?JSON.parse(body):{},r.headers.get('authorization')==='Bearer test');
       return Response.json(data,{status:data?.code?400:200});
     }""")
@@ -46,7 +59,7 @@ def check(browser,width):
             page.wait_for_timeout(250)
             page.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'planner-{width}-{name}.png'))
         assert page.evaluate("""document.documentElement.scrollWidth<=innerWidth &&
-          Array.from(document.querySelectorAll('#staff,.staff-scroll,.staff-paper,.plan-form,.plan-desk,.plan-links')).every(el=>el.scrollWidth<=el.clientWidth+1)"""),name
+          Array.from(document.querySelectorAll('#staff,.staff-scroll,.staff-paper,.plan-form,.plan-desk,.plan-links,.notice-board,.notice-card,.notice-controls')).every(el=>el.scrollWidth<=el.clientWidth+1)"""),name
     def fill(name,value):
         page.fill('.plan-form [name='+name+']',value)
     def save():
@@ -67,6 +80,8 @@ def check(browser,width):
         page.goto(url)
         login()
         snap('admin')
+        check_notices(page,snap,api)
+        get('[data-section=home]').click()
         get('[data-plan=calendar]').click()
         get('.plan-new').click()
         fill('date','2092-02-29')
@@ -183,6 +198,135 @@ def check(browser,width):
         db.wait(timeout=8)
         page.close()
 
+def check_notices(page,snap,api):
+    get=page.locator
+    get('[data-plan=avisos]').click()
+    get('.notice-controls button').click()
+    form=get('.notice-form')
+    form.locator('[name=priority]').select_option('urgent')
+    form.locator('[name=audience]').select_option('2B')
+    expect(form.locator('[name=pinned]')).to_be_hidden()
+    for key,value in dict(title_es='Cambio de aula',body_es='Ejemplo · Nos vemos en el aula 12.',
+                          title_en='Room change',body_en='Sample · Meet in room 12.').items():
+        form.locator('[name='+key+']').fill(value)
+    get('.staff-scroll').evaluate('n=>n.scrollTop=0')
+    snap('notice-form')
+    form.locator('[name=ends]').fill('2000-01-01')
+    form.locator('[type=submit]').click()
+    expect(form.locator('[role=alert]')).to_contain_text('finalización')
+    form.locator('[name=ends]').fill('')
+    png=page.evaluate('''()=>{const c=document.createElement('canvas'); const g=c.getContext('2d');
+      g.fillStyle='#ffce36';g.fillRect(0,0,300,150);g.fillStyle='#781333';g.font='32px Georgia';
+      g.fillText('IPEM 187 · 2° B',38,86);return c.toDataURL().split(',')[1]}''')
+    form.locator('input[type=file]').first.set_input_files(dict(name='demo.png',mimeType='image/png',buffer=b64decode(png)))
+    expect(get('.file-row')).to_have_count(1)
+    form.locator('input[type=file]').last.set_input_files(dict(name='demo.pdf',mimeType='application/pdf',buffer=b'%PDF-1.4'))
+    expect(get('.file-row')).to_have_count(2)
+    form.get_by_text('Guardar borrador').click()
+    expect(get('.notice-list')).to_contain_text('Borrador')
+    assert api('/get_school_notices',{},False)['items']==[]
+    get('.notice-list .actions button').first.click()
+    form.locator('[type=submit]').click()
+    expect(get('.notice-lead')).to_contain_text('Cambio de aula')
+    expect(get('.notice-list')).to_contain_text('Vigente')
+    snap('notice-admin')
+    get('.notice-list .actions button').first.click()
+    form.locator('[name=title_es]').fill('Sin publicar')
+    form.get_by_text('Guardar borrador').click()
+    expect(get('.notice-list')).to_contain_text('Sin publicar')
+    expect(get('.notice-lead')).not_to_contain_text('Sin publicar')
+    get('.notice-discard').click()
+    expect(get('.notice-list')).not_to_contain_text('Sin publicar')
+    get('#staff .exit').click()
+    snap('notice-home')
+    get('.notice-lead').click()
+    expect(get('.notice-card')).to_be_visible()
+    expect(get('.notice-card img')).to_have_count(1)
+    get('.notice-card .photo-tile').click()
+    expect(get('.photo-view')).to_be_visible()
+    page.keyboard.press('Escape')
+    with page.expect_download() as dl: get('.notice-card .story-documents button').click()
+    assert dl.value.path().read_bytes().startswith(b'%PDF-')
+    page.evaluate('scrollTo(0,0)')
+    snap('notice-public')
+    get('.notice-filters [name=course]').select_option('2A')
+    expect(get('.notice-board')).to_contain_text('No hay avisos')
+    get('.notice-filters [name=course]').select_option('2')
+    expect(get('.notice-card')).to_be_visible()
+    page.click('#langBtn')
+    expect(get('.notice-card')).to_contain_text('Year 2 B')
+    expect(get('.notice-card')).to_contain_text('Room change')
+    page.reload()
+    expect(get('.notice-card')).to_be_visible()
+    page.click('.top-entry')
+    get('[data-plan=avisos]').click()
+    get('.notice-withdraw').click()
+    expect(get('.notice-lead')).to_have_count(0)
+    get('.notice-list .actions button').first.click()
+    form.locator('[name=priority]').select_option('reminder')
+    form.locator('[name=audience]').select_option('T')
+    form.locator('[name=pinned]').check()
+    form.locator('[name=starts]').fill('2099-01-01')
+    expect(form.locator('[type=submit]')).to_contain_text('Schedule notice')
+    form.locator('[type=submit]').click()
+    expect(get('.notice-list')).to_contain_text('Scheduled')
+    get('.notice-controls select').select_option('live')
+    expect(get('.notice-list')).to_contain_text('No notices')
+    get('.notice-controls select').select_option('planned')
+    expect(get('.notice-list')).to_contain_text('Scheduled')
+    expect(get('.notice-lead')).to_have_count(0)
+    get('.notice-list .actions button').first.click()
+    form.locator('[name=starts]').fill('2020-01-01')
+    form.locator('[type=submit]').click()
+    expect(get('.notice-lead')).to_contain_text('Reminder')
+    get('#staff .exit').click()
+    get('.notice-filters [name=shift]').select_option('M')
+    expect(get('.notice-board')).to_contain_text('No notices match')
+    get('.notice-filters [name=shift]').select_option('T')
+    expect(get('.notice-card')).to_be_visible()
+    page.click('#langBtn')
+    page.click('.top-entry')
+    get('[data-plan=avisos]').click()
+    get('.notice-delete').click()
+    expect(get('.notice-list')).to_contain_text('No hay avisos')
+    expect(get('.notice-lead')).to_have_count(0)
+    get('#staff .exit').click()
+    page.goto(url+'#home')
+    page.click('.top-entry')
+    print('PASS notices, dates, filters, photos, PDF, draft, publish, edit, discard, withdraw, delete, direct link, ES/EN')
+
+def check_rollover(browser,width):
+    # Simulate a missing module followed by a one-second day boundary.
+    page=browser.new_page(viewport={'width':width,'height':820})
+    page.set_default_timeout(6000)
+    page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+    page.add_init_script('''window.fetch=async (input,init)=>{
+      const path=new URL(new Request(input,init).url).pathname;
+      if(path.endsWith('/get_school_notices')){
+        if(!localStorage.testRollover) return Response.json({code:'PGRST202'},{status:404});
+        if(window.called) return Response.json({items:[],seconds:3600});
+        window.called=true;
+        const content={priority:'important',audience:'all',pinned:true,starts:'2026-01-01',
+          ends:'2026-01-01',title_es:'<img src=x>',body_es:'Ejemplo'};
+        return Response.json({items:[{id:'example',content}],seconds:1});
+      }
+      return Response.json(path.endsWith('/get_school_planner')?{}:[]);
+    }''')
+    page.goto(url+'#announcements')
+    expect(page.locator('#announcements .listing')).to_be_visible()
+    page.evaluate('localStorage.testRollover=1')
+    page.reload()
+    expect(page.locator('.notice-card')).to_contain_text('<img src=x>')
+    expect(page.locator('.notice-card img')).to_have_count(0)
+    page.select_option('.notice-filters [name=course]','1A')
+    page.select_option('.notice-filters [name=shift]','T')
+    expect(page.locator('.notice-card')).to_be_visible()
+    expect(page.locator('.notice-board')).to_contain_text('No hay avisos vigentes')
+    expect(page.locator('.notice-lead')).to_have_count(0)
+    expect(page.locator('#announcements .listing')).to_be_hidden()
+    page.close()
+    print('PASS',width,'missing migration, whole-school notices, plain text, daily expiry')
+
 with sync_playwright() as pw:
     for engine,w in [(pw.chromium,360),(pw.firefox,1280)]:
         b=engine.launch(executable_path=which('chromium') if engine==pw.chromium else None)
@@ -193,6 +337,12 @@ with sync_playwright() as pw:
         installer.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}}})")
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/avisos-install.html').read_text())
+        sql=(root/'supabase/migrations/20261220000200_notices.sql').read_text()
+        assert installer.locator('#code').input_value()==sql
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
         installer.close()
+        check_rollover(b,w)
         check(b,w)
         b.close()

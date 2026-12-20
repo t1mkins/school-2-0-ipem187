@@ -6,6 +6,14 @@ La demo pública sigue funcionando sin conexión. La [versión conectada](../por
 
 Si ya funciona Equipo, seguí los pasos de [invitaciones](#invitaciones-desde-el-portal) sin volver a ejecutar SQL. Si tenés la eliminación de noticias pero falta Equipo, ejecutá [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
+## Avisos
+
+Después de instalar [los adjuntos de noticias](#archivos-de-noticias), ejecutá [avisos.sql](migrations/20261220000200_notices.sql) en SQL Editor y verificá `avisos ready`. La migración se puede volver a ejecutar. Conserva las cuentas, las publicaciones y los avisos existentes.
+
+La tabla privada `school_private.notices` usa RLS y no permite acceso directo desde el cliente. Solo administración puede usar `manage_school_notice` para leer y modificar los borradores. La función valida los textos bilingües, los archivos, el destinatario y las fechas, y controla la revisión para evitar sobrescribir cambios de otro administrador. Un borrador no reemplaza la versión publicada hasta confirmar su publicación.
+
+La función pública `get_school_notices()` devuelve los avisos vigentes y los segundos hasta la próxima medianoche en Córdoba. Las fechas de inicio y fin son inclusivas. El curso y el turno son filtros públicos. La política de lectura permite a visitantes consultar los adjuntos de avisos vigentes en el bucket privado `ipem-news`. Un archivo compartido con otra publicación visible sigue disponible. Retirar o eliminar un aviso no borra objetos de Storage ni revoca copias ya descargadas.
+
 ## Calendario y horarios
 
 Después de configurar los roles, aplicá [planner.sql](migrations/20261220000100_planner.sql) en el proyecto existente. El resultado es `planner ready`. No repitas la instalación inicial. La migración se puede volver a ejecutar y no modifica las noticias ni las cuentas.

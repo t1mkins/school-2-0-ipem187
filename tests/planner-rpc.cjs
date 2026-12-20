@@ -9,13 +9,25 @@ const {createInterface}=require('node:readline');
   await db.exec(setup());
   await db.exec("insert into school_private.staff values ('"+uid(2)+"','admin')");
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000100_planner.sql','utf8'));
+  await require('./notices.cjs')(db);
   const input=createInterface({input:process.stdin});
   console.log('ready');
   for await(const line of input) {
     const {path,data,admin}=JSON.parse(line);
     await login(admin?2:0);
     try {
-      const rows=path.endsWith('/get_school_planner')
+      if (path==='/upload') {
+        await query("insert into storage.objects values ('ipem-news',$1,$2,$3)",
+          [data.name,uid(2),JSON.stringify({mimetype:data.type})]);
+        console.log('{}');
+        continue;
+      }
+      const rows=path.endsWith('/get_school_notices')
+        ? await query('select public.get_school_notices() as plan')
+        : path.endsWith('/manage_school_notice')
+        ? await query('select public.manage_school_notice($1,$2,$3,$4) as plan',
+          [data.action,data.notice_id??null,data.expected??null,JSON.stringify(data.doc)??null])
+        : path.endsWith('/get_school_planner')
         ? await query('select public.get_school_planner() as plan')
         : await query('select public.manage_school_plan($1,$2,$3,$4) as plan',
           [data.part,data.action,data.expected??null,JSON.stringify(data.items)??null]);
