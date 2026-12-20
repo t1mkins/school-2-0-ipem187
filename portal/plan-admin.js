@@ -1,0 +1,230 @@
+import {today,dateLabel,eventOrder,lessonOrder} from './plan-public.js';
+
+export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,
+  changed,backTo,dashboard,rpc,apply}) {
+  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable')});
+  const current=(item,key)=>item[key+'_'+tr('es','en')];
+  const filter={group:'1A',shift:'M',day:'0'};
+  const groups=()=>classes.map(id=>[id,groupLabel(id)]);
+  const shifts=()=>['M','T'].map(id=>[id,label('turn'+id)]);
+  const days=()=>label('days').map((day,i)=>[String(i),day]);
+  function select(host,key,caption,options,value) {
+    const wrap=element('label',caption);
+    const node=element('select');
+    node.name=key;
+    for (const [id,name] of options) node.add(new Option(name,id));
+    node.value=value;
+    wrap.append(node);
+    host.append(wrap);
+    return node;
+  }
+  function shortcuts(selected) {
+    const group=element('div','','plan-links');
+    for (const [key,name] of Object.entries(names())) {
+      const link=tool(key,name,()=>dashboard(key));
+      link.dataset.plan=key;
+      if (key===selected) link.setAttribute('aria-current','page');
+      if (!selected) link.append(icon('arrow'));
+      group.append(link);
+    }
+    return group;
+  }
+
+  async function open(part) {
+    const calendar=part==='calendar';
+    const order=calendar?eventOrder:lessonOrder;
+    const reload=()=>dashboard(part);
+    const addText=calendar?tr('Nuevo evento','New event'):tr('Agregar bloque','Add period');
+    const back=()=>dashboard('home');
+    const header=element('div','','list-heading');
+    header.append(element('h2',names()[part]),tool('reload',tr('Actualizar','Refresh'),reload));
+    screen('',shortcuts(part),header,element('p',tr('Cargando…','Loading…')));
+    const state=await rpc({part,action:'read'});
+    const rows=(state.draft??state.published??[]).slice().sort(order);
+    const hasDraft=state.draft!==null;
+    const panel=element('div','','plan-desk');
+    const publishText=calendar?tr('Publicar calendario','Publish calendar'):tr('Publicar horarios','Publish timetable');
+    const backLink=()=>tool('back',tr('Volver','Back'),()=>{if (canLeave()) return reload()},'back-link');
+    async function update(action,items) {
+      const result=await rpc({part,action,expected:state.revision,items});
+      if (action==='publish') apply({[part]:result.published});
+      if (action==='save' && !calendar && items.length) {
+        const last=items[items.length-1];
+        if (items.length>=rows.length) for (const key of Object.keys(filter)) filter[key]=last[key];
+      }
+      changed(false);
+      await reload();
+      feedback.textContent=action==='publish'?tr('Cambios publicados.','Changes published.'):
+        action==='discard'?tr('Borrador descartado.','Draft discarded.'):
+        tr('Borrador guardado. Aún no está publicado.','Draft saved. Not yet published.');
+    }
+    function details(item) {
+      const lines=calendar?[dateLabel(item.date,{dateStyle:'medium'}),item.time]:
+        [groupLabel(item.group),label('turn'+item.shift),label('days')[item.day],item.start+'–'+item.end];
+      return lines.filter(Boolean).join(' · ');
+    }
+    function record(item,example=false) {
+      const line=element('div','','plan-item');
+      const copy=element('div');
+      copy.append(element('small',details(item)),element('h3',current(item,'title')));
+      const desc=calendar?current(item,'detail'):[item.room && label('thRoom')+' '+item.room,item.teacher].filter(Boolean).join(' · ');
+      if (desc) copy.append(element('p',desc));
+      const edit=tool(example?'add':'edit',example?tr('Usar','Use'):tr('Editar','Edit'),()=>formFor(item,example),'plan-edit');
+      edit.setAttribute('aria-label',edit.textContent+' · '+current(item,'title'));
+      line.append(copy,edit);
+      return line;
+    }
+    function review() {
+      const box=element('section','','plan-review');
+      const before=state.published??[];
+      // Review the entire shared draft, including changes outside the active filters.
+      const diff=rows.filter(item=>!before.some(old=>old.id===item.id && JSON.stringify(old)===JSON.stringify(item)));
+      const removed=before.filter(old=>!rows.some(r=>r.id===old.id));
+      box.append(backLink(),element('p',tr('Se publicará la sección completa. Total de registros: ',
+        'This publishes the whole section. Total records: ')+rows.length,'team-note'));
+      for (const [list,caption] of [[diff,tr('Nuevos o modificados','New or changed')],[removed,tr('Se quitarán','Will be removed')]]) {
+        if (!list.length) continue;
+        box.append(element('h3',caption));
+        for (const item of list) {
+          const line=record(item);
+          line.lastElementChild.remove();
+          const other=tr('en','es');
+          line.firstElementChild.append(element('p',[item['title_'+other],item['detail_'+other]].filter(Boolean).join(' · ')));
+          box.append(line);
+        }
+      }
+      box.append(tool('check',publishText,()=>update('publish'),'btn primary plan-confirm'));
+      screen(tr('Revisar cambios','Review changes'),box);
+      backTo(reload);
+    }
+    const commands=element('div','','plan-commands');
+    commands.append(tool('add',addText,()=>formFor(),'btn primary plan-new'));
+    if (hasDraft) {
+      commands.append(tool('eye',tr('Revisar y publicar','Review and publish'),review,'btn secondary plan-review-link'),
+        button(tr('Descartar borrador','Discard draft'),()=>{
+          if (confirm(tr('¿Descartar todos los cambios de esta sección?','Discard all changes in this section?'))) return update('discard');
+        },'text-link plan-discard'));
+    }
+    const count=hasDraft?tr('Borrador compartido','Shared draft'):state.published?tr('Publicado','Published'):tr('Sin publicar','Unpublished');
+    panel.append(header,element('p',count+' · '+rows.length+' '+tr('registros','records'),'plan-count'),commands);
+    const matches=item=>calendar || Object.keys(filter).every(key=>filter[key]===item[key]);
+    const list=element('div','','plan-list');
+    const samples=element('details','','plan-examples');
+    function draw() {
+      const visible=rows.filter(matches);
+      list.replaceChildren(...visible.map(item=>record(item)));
+      if (!visible.length) list.append(element('p',calendar?tr('Todavía no hay eventos.','No events yet.'):
+        tr('No hay bloques para este día y turno.','No periods for this day and shift.'),'empty-line'));
+      if (state.published!==null) return;
+      samples.replaceChildren(element('summary',tr('Usar un ejemplo como base','Start with a sample')));
+      samples.append(element('p',tr('Verificá cada dato. Solo se guardan los registros que elijas.',
+        'Check all details. Only records you choose will be saved.')));
+      const examples=calendar?events.map(e=>({
+        date:'2027-03-'+e.day,time:'',title_es:translations.es[e.title],title_en:translations.en[e.title],
+        detail_es:translations.es[e.title+'Detail'],detail_en:translations.en[e.title+'Detail']
+      })):buildDemoSchedule().filter(r=>matches({...r,day:String(r.day)})).map(r=>({
+        ...filter,start:r.time.slice(0,5),end:r.time.slice(-5),room:String(r.room||''),teacher:'',
+        kind:r.subject?'lesson':'break',title_es:r.subject?subjects[r.subject][0]:'Recreo',
+        title_en:r.subject?subjects[r.subject][1]:'Break'
+      }));
+      for (const example of examples) samples.append(record(example,true));
+    }
+    if (!calendar) {
+      const filters=element('div','','plan-filters');
+      for (const [key,caption,options] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],['day',label('thDay'),days()]]) {
+        const pick=select(filters,key,caption,options,filter[key]);
+        pick.onchange=()=>{filter[key]=pick.value;draw()};
+      }
+      panel.append(filters);
+    }
+    panel.append(list);
+    if (state.published===null) {
+      panel.append(element('p',tr('La primera publicación reemplaza todos los ejemplos de esta sección.',
+        'The first publication replaces all examples in this section.'),'team-note'),samples);
+    }
+    draw();
+    screen('',shortcuts(part),panel);
+    backTo(back);
+
+    function formFor(item={},example=false) {
+      const form=element('form','','plan-form');
+      const head=element('div','','plan-fields');
+      const edit=!!item.id;
+      form.append(backLink(),head);
+      const inputs={};
+      function input(key,name,type='text',optional=false,max=120) {
+        const f=field(head,key,name,type,item[key]??'');
+        f.required=!optional;
+        if (type==='text' || type==='textarea') f.maxLength=max;
+        return inputs[key]=f;
+      }
+      if (calendar) {
+        const date=input('date',tr('Fecha','Date'),'date');
+        date.min='2000-01-01';
+        date.max='2099-12-31';
+        if (!date.value) date.value=today();
+        input('time',tr('Hora de Córdoba (opcional)','Córdoba time (optional)'),'time',true);
+      } else {
+        for (const [key,name,choices] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],
+          ['day',label('thDay'),days()],['kind',tr('Tipo','Type'),[['lesson',tr('Clase','Lesson')],['break',label('break')]]]]) {
+          inputs[key]=select(head,key,name,choices,item[key]??filter[key]??'lesson');
+        }
+        input('start',tr('Desde','Starts'),'time');
+        input('end',tr('Hasta','Ends'),'time');
+        input('room',label('thRoom'),'text',true,40);
+        input('teacher',label('thTeacher'),'text',true,80);
+      }
+      for (const lang of ['es','en']) {
+        const suffix=lang==='es'?' · ES':' · EN';
+        input('title_'+lang,(calendar?tr('Título','Title'):label('thSubject'))+suffix).lang=lang;
+      }
+      if (calendar) {
+        for (const lang of ['es','en']) input('detail_'+lang,tr('Descripción','Description')+' · '+lang.toUpperCase(),
+          'textarea',true,1600).lang=lang;
+      } else {
+        function setBreak() {
+          const pause=inputs.kind.value==='break';
+          for (const key of ['room','teacher','title_es','title_en']) {
+            inputs[key].parentNode.hidden=pause;
+            inputs[key].required=!pause && key.startsWith('title');
+          }
+        }
+        inputs.kind.onchange=setBreak;
+        setBreak();
+      }
+      const note=element('p','','team-note');
+      note.setAttribute('role','alert');
+      note.hidden=true;
+      form.append(note);
+      form.oninput=()=>{note.hidden=true;changed(true)};
+      function invalid(text) {
+        note.textContent=text;
+        note.hidden=false;
+        note.scrollIntoView({block:'nearest'});
+      }
+      submit(form,tr('Guardar borrador','Save draft'),()=>{
+        const row=Object.fromEntries(Object.entries(inputs).map(([key,node])=>[key,node.value.trim()]));
+        row.id=item.id || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+        if (row.kind==='break') Object.assign(row,{title_es:'Recreo',title_en:'Break',teacher:'',room:''});
+        if (!row.title_es || !row.title_en) return invalid(tr('Completá ambos idiomas.','Complete both languages.'));
+        if (calendar && !!row.detail_es!==!!row.detail_en) return invalid(tr('Escribí la descripción en ambos idiomas o dejá las dos en blanco.',
+          'Enter both translations of the description or leave both blank.'));
+        const others=rows.filter(r=>r.id!==item.id);
+        if (!calendar) {
+          if (row.start>=row.end) return invalid(tr('La hora final debe ser posterior al inicio.','End time must be after start time.'));
+          const clash=others.find(r=>r.group===row.group && r.shift===row.shift && r.day===row.day && r.start<row.end && r.end>row.start);
+          if (clash) return invalid(tr('Se superpone con ','Overlaps with ')+current(clash,'title')+' · '+clash.start+'–'+clash.end);
+        }
+        return update('save',[...others,row]);
+      },button(tr('Cancelar','Cancel'),()=>{if (canLeave()) return reload()}));
+      if (edit) form.append(tool('remove',tr('Quitar del borrador','Remove from draft'),()=>{
+        if (confirm(tr('¿Quitar este registro? El cambio se verá al publicar.','Remove this record? The change takes effect on publication.')))
+          return update('save',rows.filter(r=>r.id!==item.id));
+      },'plan-remove'));
+      screen(edit?(calendar?tr('Editar evento','Edit event'):tr('Editar bloque','Edit period')):addText,form);
+      if (example) changed(true);
+      backTo(()=>{if (canLeave()) return reload()});
+    }
+  }
+  return {open,shortcuts,names};
+}

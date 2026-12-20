@@ -1,0 +1,57 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const fixture=require('./editorial.cjs');
+const setup=require('../scripts/setup-sql.cjs');
+(async()=>{
+  const {db,query,uid,login,denied}=await fixture();
+  const install=readFileSync(__dirname+'/../supabase/migrations/20261220000100_planner.sql','utf8');
+  await db.exec(setup());
+  await db.exec("insert into school_private.staff values ('"+uid(1)+"','editor'),('"+uid(2)+"','admin'),('"+uid(5)+"','admin')");
+  await db.exec(install);
+  const live=async()=> (await query('select public.get_school_planner() as p'))[0].p;
+  const act=async(part,action,rev,items)=>(await query('select public.manage_school_plan($1,$2,$3,$4) as p',
+    [part,action,rev,JSON.stringify(items)??null]))[0].p;
+  const event={id:'a'.repeat(32),title_es:'Acto',title_en:'Ceremony',date:'2028-02-29',time:'10:15',detail_es:'',detail_en:''};
+  const lesson={id:'b'.repeat(32),title_es:'Arte',title_en:'Art',group:'1A',day:'0',shift:'M',start:'08:00',end:'09:00',kind:'lesson',teacher:'',room:'11'};
+  for (const id of [0,1,5,6]) {
+    await login(id);
+    assert.deepEqual(await live(),{calendar:null,schedule:null});
+    await denied('select * from school_private.planner');
+    for (const action of ['read','save','publish','discard']) {
+      await assert.rejects(act('calendar',action,0,[event]),{code:'42501'});
+      await assert.rejects(act('schedule',action,0,[lesson]),{code:'42501'});
+    }
+  }
+  await login(2);
+  await denied("update school_private.planner set published='[]'");
+  for(const invalid of [[event,event],[{...event,extra:'x'}],[{...event,title_en:null}],[{...event,time:'24:00'}],null]) {
+    await assert.rejects(act('calendar','save',0,invalid),{code:'22023'});
+  }
+  await assert.rejects(act('calendar','save',0,[{...event,date:'2027-02-29'}]),{code:'22008'});
+  const v=await act('calendar','save',0,[event]);
+  assert.equal(v.revision,1);
+  await assert.rejects(act('calendar','publish',0),{code:'P0001'});
+  const next={...lesson,id:'c'.repeat(32),start:'08:59',end:'10:00'};
+  await assert.rejects(act('schedule','save',0,[lesson,next]),{code:'23P01'});
+  await assert.rejects(act('schedule','save',0,[{...lesson,end:'07:59'}]),{code:'22023'});
+  const slots=[lesson,{...next,start:'09:00'}];
+  await act('schedule','save',0,slots);
+  await login(0);
+  assert.deepEqual(await live(),{calendar:null,schedule:null});
+  await login(2);
+  await act('calendar','publish',1);
+  await act('calendar','save',2,[]);
+  await act('schedule','publish',1);
+  await db.exec('reset role');
+  await db.exec(install);
+  await login(0);
+  assert.deepEqual(await live(),{calendar:[event],schedule:slots});
+  await login(2);
+  await act('calendar','discard',3);
+  assert.equal((await act('calendar','read')).draft,null);
+  await act('schedule','save',2,[]);
+  await act('schedule','publish',3);
+  assert.deepEqual(await live(),{calendar:[event],schedule:[]});
+  await db.close();
+  console.log('PASS planner access, approval, stale writes, validation, overlap, discard and reinstall');
+})().catch(e=>{console.error(e);process.exitCode=1});

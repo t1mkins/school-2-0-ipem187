@@ -37,3 +37,7 @@ const setup = (await read('setup.html'))
   .replace('INVITE_SOURCE',()=>inviteSource.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
 await writeFile(join(dir,'setup.html'),setup);
+const plannerSQL=await read('../supabase/migrations/20261220000100_planner.sql');
+const installer=(await read('planner-install.html')).replace('PLANNER_SQL',
+  ()=>plannerSQL.replaceAll('&','&amp;').replaceAll('<','&lt;'));
+await writeFile(join(dir,'planner-install.html'),installer);

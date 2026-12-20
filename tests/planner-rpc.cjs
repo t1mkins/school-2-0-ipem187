@@ -1,0 +1,26 @@
+// Transport for local Playwright checks. No HTTP listener, project URL or live credentials.
+const fixture=require('./editorial.cjs');
+const setup=require('../scripts/setup-sql.cjs');
+const {readFileSync}=require('node:fs');
+const {createInterface}=require('node:readline');
+
+(async()=>{
+  const {db,query,login,uid}=await fixture();
+  await db.exec(setup());
+  await db.exec("insert into school_private.staff values ('"+uid(2)+"','admin')");
+  await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000100_planner.sql','utf8'));
+  const input=createInterface({input:process.stdin});
+  console.log('ready');
+  for await(const line of input) {
+    const {path,data,admin}=JSON.parse(line);
+    await login(admin?2:0);
+    try {
+      const rows=path.endsWith('/get_school_planner')
+        ? await query('select public.get_school_planner() as plan')
+        : await query('select public.manage_school_plan($1,$2,$3,$4) as plan',
+          [data.part,data.action,data.expected??null,JSON.stringify(data.items)??null]);
+      console.log(JSON.stringify(rows[0].plan));
+    } catch (e) {console.log(JSON.stringify({code:e.code,message:'RPC failed'}))}
+  }
+  await db.close();
+})();

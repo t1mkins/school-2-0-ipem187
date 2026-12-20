@@ -57,6 +57,8 @@ def check(browser, origin, width):
     def respond(url, method, data, authorization):
         path = urlparse(url).path
         response = []
+        if path.endswith('/get_school_planner'):
+            return dict(calendar=None,schedule=None)
         if path.endswith('/publications'):
             response = posts if 'archived_at=is.null' not in url else [x for x in posts if not x['archived_at']]
         elif path.endswith('/token') or path.endswith('/verify'):
@@ -226,6 +228,7 @@ def check(browser, origin, width):
     expect(tab('archive')).to_have_count(0)
     expect(tab('team')).to_have_count(0)
     expect(get('.invite-start')).to_have_count(0)
+    expect(get('#staff [data-plan]')).to_have_count(0)
     expect(get('.notebook')).to_be_visible()
     fits()
     get('#staff').get_by_text('Nueva noticia').click()

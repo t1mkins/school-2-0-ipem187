@@ -1447,8 +1447,13 @@ const events = [
 const byId = id => document.getElementById(id);
 const groupLabel = group => lang === 'es' ? `${group[0]}° Año ${group[1]}` : `Year ${group[0]} ${group[1]}`;
 const label = key => translations[lang][key];
-const subjectLabel = row => row.subject ? subjects[row.subject][lang === 'es' ? 0 : 1] : label('break');
-const roomLabel = row => row.room ? label('thRoom') + ' ' + row.room : label('yard');
+// Published text enters the same HTML renderers as the offline examples.
+function timetableText(value) {
+  return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
+const teacherLabel = row => row.published ? timetableText(row.teacher || '—') : label('teacher');
+const subjectLabel = row => row.published ? timetableText(row['title_'+lang]) : row.subject ? subjects[row.subject][lang === 'es' ? 0 : 1] : label('break');
+const roomLabel = row => row.published ? (row.room ? label('thRoom') + ' ' + timetableText(row.room) : '—') : row.room ? label('thRoom') + ' ' + row.room : label('yard');
 let lang = 'es';
 let shift = 'M';
 let view = 'week';
@@ -1462,7 +1467,18 @@ function updateOptions(select, options) {
 
 function renderPreview() {
   const group = byId('quickClass').value;
-  const lessons = schedule.filter(r => r.group === group && r.shift === 'M' && r.day === 0 && r.subject);
+  const available = schedule.filter(r => r.group === group && r.subject);
+  const first = available[0];
+  const lessons = available.filter(r => r.shift === first.shift && r.day === first.day);
+  if (!schedule.length || schedule[0].published) {
+    byId('previewTitle').textContent = first ? label('days')[first.day] : groupLabel(group);
+    document.querySelector('[data-i18n="previewShift"]').textContent = first ? label('turn'+first.shift) : label('missingDay');
+    byId('openPreview').hidden = !first;
+    if (!first) {
+      byId('previewLessons').textContent = label('empty');
+      return;
+    }
+  }
   byId('previewLessons').innerHTML = lessons.map(r =>
     `<div class="lesson"><b>${r.time}</b><span>${subjectLabel(r)}</span><small>${roomLabel(r)}</small></div>`
   ).join('');
@@ -1489,7 +1505,7 @@ function detailTable(rows) {
   const lines = rows.map(r => `
     <tr class="${r.subject ? '' : 'break'}">
       <th scope="row">${label('days')[r.day]}</th><td>${r.time}</td><td>${subjectLabel(r)}</td>
-      <td>${r.subject ? label('teacher') : '—'}</td><td>${roomLabel(r)}</td>
+      <td>${r.subject ? teacherLabel(r) : '—'}</td><td>${roomLabel(r)}</td>
     </tr>`).join('');
   return `<thead><tr>${headings}</tr></thead><tbody>${lines}</tbody>`;
 }
@@ -1501,7 +1517,7 @@ function dayCard(rows, day) {
     <span class="schedule-day-count">${count} ${label(count === 1 ? 'lesson' : 'lessons')}</span></h2>`;
   const lessons = entries.map(r => {
     const details = r.subject && view === 'detail'
-      ? `<div class="lesson-details">${label('teacher')} · ${roomLabel(r)}</div>` : '';
+      ? `<div class="lesson-details">${teacherLabel(r)} · ${roomLabel(r)}</div>` : '';
     return `<div class="lesson-card ${r.subject ? '' : 'break-card'}">
       <span class="lesson-time">${r.time}</span>
       <div class="lesson-main"><div class="lesson-subject">${subjectLabel(r)}</div>${details}</div>
@@ -1547,9 +1563,11 @@ byId('quickClass').onchange = () => {
   renderSchedule();
 };
 byId('openPreview').onclick = () => {
-  shift = 'M';
+  const first = schedule.find(r => r.group === byId('quickClass').value && r.subject);
+  if (!first) return;
+  shift = first.shift;
   view = 'detail';
-  byId('daySelect').value = '0';
+  byId('daySelect').value = String(first.day);
   renderSchedule();
   location.hash = 'schedule';
 };

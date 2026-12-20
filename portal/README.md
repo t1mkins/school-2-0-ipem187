@@ -2,7 +2,7 @@
 
 [Обновить работающий портал](UPDATE.ru.md) · [Первый вход на русском](START.ru.md) · [Configuración de Supabase](../supabase/README.md)
 
-The original standalone demo is unchanged. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. All other school data remains illustrative. The portal uses an in-memory session and treats news as plain text.
+The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal uses an in-memory session and treats news as plain text.
 
 Run from the repository root with Node.js 22.18 or later.
 
@@ -13,6 +13,16 @@ python3 tests/connected.py
 ```
 
 Open `portal/dist/setup.html` locally. It accepts the standard project URL and an `sb_publishable_` key. It produces a configured `index.html` on the device. Keep generated files out of Git. The setup file does not contact Supabase. Opening the generated file queries the project's public news feed. The code is bundled locally, with no CDN. Use a trusted browser or loopback HTTP server. Keep the generator private and check the project URL before entering any login details. Never give the browser a privileged key.
+
+## Calendar and timetable
+
+On an existing installation with staff roles, run the [planner migration](../supabase/migrations/20261220000100_planner.sql) in the project SQL Editor. The build also generates a local SQL copy page in `portal/dist/planner-install.html`. Keep it off the host. The result should be `planner ready`. The public site only requires the configured index.html.
+
+Administrators can open Calendar or Timetable from Home. Each section has one shared draft. Save changes, review the entire section, and publish or discard it. The same administrator can review and publish. Staff cannot read or write these drafts. Each public snapshot replaces the corresponding sample data, including when the last item is removed. Visitors see changes on reload. Events use Córdoba time, allow several entries on a date and support years 2000–2099. The timetable supports years 1–6, groups A/B, weekdays, morning and afternoon shifts. Lesson and break times must not overlap within the same class, shift and day. Check these groups and times with the school.
+
+Run `npm ci --prefix tests --ignore-scripts`, `npm test --prefix tests` and `python3 tests/planner.py` after building. The latter connects Chromium and Firefox to PGlite with simulated authentication. It checks the SQL copy page, ES/EN views, calendar navigation, publication, draft isolation, editing, deletion and overlapping periods. Live project configuration is unverified.
+
+## Staff and news
 
 If **Team** already loads invited accounts, the invitation update needs no SQL. Install [invite-staff](../supabase/functions/invite-staff/index.ts) in the same Supabase project as described in the [function guide](../supabase/README.md#invitaciones-desde-el-portal). The local generator includes a copy button for the function source. Use the Edge Functions editor, never SQL Editor. Select your previous trusted index.html in the generator, verify the project URL and download the new file. The generated portable page contains no server code or privileged key. Earlier projects without the roles directory need the [roles migration](../supabase/migrations/20261218000400_staff_roles.sql) first.
 

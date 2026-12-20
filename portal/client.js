@@ -1,3 +1,5 @@
+import {publicPlan} from './plan-public.js';
+import {planAdmin} from './plan-admin.js';
 import {storyReader} from './reader.js';
 import {newsMedia} from './media.js';
 import {createClient} from '@supabase/supabase-js';
@@ -107,13 +109,27 @@ async function run(action) {
   if (busy) return;
   busy=true;
   feedback.textContent='';
-  const disabled = [...dialog.querySelectorAll('button,input,textarea')];
+  const disabled = [...dialog.querySelectorAll('button,input,textarea,select')];
   disabled.forEach(node=>node.disabled=true);
   try { await action(); }
   catch (error) {
     const accessError = error.code==='42501' || error.status===401;
     if (accessError && role) await endSession();
     dialog.scrollTop=pageArea.scrollTop=0;
+    const planning=['schedule','calendar'].includes(section) && role==='admin';
+    if (planning && ['PGRST202','42883','P0001'].includes(error.code)) {
+      const part=section;
+      screen(planner.names()[part],tool('reload',tr('Actualizar','Refresh'),()=>dashboard(part)));
+      feedback.textContent=error.code==='P0001'
+        ? tr('La sección cambió. Actualizá antes de editar.','This section changed. Refresh before editing.')
+        : tr('Ejecutá planner.sql en Supabase y actualizá esta sección.','Run planner.sql in Supabase and refresh this section.');
+      return;
+    }
+    if (planning && ['22023','22008','23P01'].includes(error.code)) {
+      feedback.textContent=tr('Revisá las fechas, los textos y los horarios. No se guardaron los cambios.',
+        'Check the dates, text and times. Changes were not saved.');
+      return;
+    }
     const teamError=section==='team' && role==='admin';
     if (teamError && (error.code==='P0001' || error.code==='22023')) {
       screen(tr('Equipo y roles','Team & roles'),tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory()));
@@ -446,6 +462,7 @@ const icons = {
   external:'M5 19 19 5M6 5h13v13',
   arrow:'M4 12h16m-6-6 6 6-6 6',
   eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  schedule:'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
   calendar:'M3 6h18v15H3zM7 3v6m10-6v6M3 11h18',
   back:'M20 12H4m6-6-6 6 6 6',
   add:'M12 4v16M4 12h16',
@@ -580,7 +597,7 @@ function recordItem(row) {
 
 const sectionNames=()=>({
   home:tr('Inicio','Home'), news:tr('Noticias','News'), draft:tr('Borradores','Drafts'),
-  archive:tr('Archivo','Archive'), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
+  archive:tr('Archivo','Archive'), ...planner.names(), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
 });
 function navigation() {
   const school=element('div','','rail-school');
@@ -591,7 +608,7 @@ function navigation() {
   menu.setAttribute('role','navigation');
   menu.setAttribute('aria-label',roleName());
   for (const [key,name] of Object.entries(sectionNames())) {
-    if ((key==='archive' || key==='team') && role!=='admin') continue;
+    if (['archive','team','calendar','schedule'].includes(key) && role!=='admin') continue;
     const item=tool(key,name,()=>{
       if (!canLeave()) return;
       searchText='';
@@ -932,7 +949,7 @@ function overview(groups) {
     columns.append(block);
   }
   const note=element('small',tr('Prototipo no oficial','Unofficial prototype'),'mobile-note');
-  return [notebook,columns,note];
+  return role==='admin'?[notebook,planner.shortcuts(),columns,note]:[notebook,columns,note];
 }
 
 function listing(group) {
@@ -986,9 +1003,10 @@ async function dashboard(next='home',verifiedRole=null) {
   }
   role=current;
   const admin=role==='admin';
-  if (!admin && ['team','archive'].includes(next)) next='home';
+  if (!admin && ['team','archive','calendar','schedule'].includes(next)) next='home';
   if (section!==next) searchText='';
   section=next;
+  if (section==='calendar' || section==='schedule') return planner.open(section);
   if (section==='team') return teamDirectory();
   if (section==='account') return account();
   screen('',list);
@@ -1028,6 +1046,11 @@ document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async(
   if (role) await dashboard();
   else signIn();
 }));
+const publicPlanner=publicPlan({element,icon,tr,supabase});
+const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
+  changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
+  rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
+publicPlanner.load();
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);

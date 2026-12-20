@@ -474,3 +474,71 @@ body:has(.story-reader[open]){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
  .story-reader[open] .reader-page{animation:page-in var(--entrance) var(--ease)}
 }
+
+/* Calendar and timetable share the notebook's warm paper and ink. */
+.month-controls,.plan-links,.plan-fields,.plan-filters{display:grid;gap:12px}
+.month-controls{grid-template-columns:44px minmax(0,1fr) 44px;margin-top:16px;align-items:center;gap:8px}
+.month-picker select,.month-step,#staff .plan-fields select,#staff .plan-filters select{
+ width:100%;min-width:0;max-width:100%;height:46px;border:1px solid var(--line);border-radius:8px;
+ background:var(--paper);font:inherit;color:var(--wine);padding:8px
+}
+.month-picker{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px}
+.month-jump{border-radius:8px}
+.month-jump:hover{background:var(--butter)}
+.month-step{display:grid;place-items:center}
+.month-step:disabled{opacity:.4}
+.month-step:not(:disabled):hover{background:var(--sun)}
+.cal-day.is-today b{text-decoration:underline;text-underline-offset:4px}
+#eventList .entry-copy,#agenda .event>div:nth-child(2),#previewLessons .lesson>*,#scheduleTable td,.lesson-main{min-width:0;overflow-wrap:anywhere}
+.entry-copy p,.plan-item p{white-space:pre-line}
+#staff .plan-links{grid-template-columns:1fr 1fr;gap:10px;margin:0 0 28px}
+#staff .plan-links .tool{background:var(--butter);border:1px solid var(--line);min-height:54px;gap:10px;padding:10px 16px;justify-content:flex-start}
+#staff .plan-links .tool .icon:last-child:not(:only-child){margin-left:auto}
+#staff .plan-links .tool:is(:hover,[aria-current]){background:var(--sun)}
+.plan-desk,.plan-review,.plan-form{max-width:860px;min-width:0}
+#staff .plan-desk .list-heading{margin:0}
+.plan-count{margin:4px 0 16px;font-size:14px}
+.plan-commands{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+.plan-filters{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:20px}
+.plan-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin:12px 0 24px}
+#staff :is(.plan-fields,.plan-filters) label{min-width:0;margin:0}
+#staff :is(.plan-fields,.plan-filters) select{display:block;margin-top:4px;background:#fffef9;color:var(--ink);font-size:16px}
+#staff .plan-fields input{min-width:0;max-width:100%;height:46px}
+#staff .plan-fields textarea{min-height:120px}
+#staff .plan-form .plan-remove{margin-top:20px;padding-inline:0}
+.plan-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line);padding:16px 0;gap:12px}
+#staff .plan-item h3{font-size:19px;margin:4px 0}
+.plan-item p,.plan-examples p{font-size:15px}
+.plan-examples{margin-top:20px;border-top:1px solid var(--line)}
+.plan-examples summary{cursor:pointer;color:var(--wine);padding:16px 0;font-weight:500}
+.plan-examples p{margin-bottom:12px}
+.plan-review>h3{padding:16px 0}
+.plan-review .plan-confirm{margin-top:20px}
+@media(prefers-reduced-motion:no-preference){
+ .plan-form,.plan-desk,.plan-review,.month-controls~.calendar-grid{animation:update-in var(--panel) var(--ease)}
+}
+@media(max-width:850px){
+ #staff .rail-menu :is([data-section=calendar],[data-section=schedule]){display:none}
+ #staff .rail-menu:has(:is([data-section=calendar],[data-section=schedule])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
+}
+@media(max-width:600px){
+ #staff .plan-links{margin-bottom:22px;gap:8px}
+ #staff .plan-links .tool{padding-inline:10px;gap:6px;font-size:14px}
+ .plan-filters{grid-template-columns:1fr 1fr;gap:12px}
+ .plan-filters label:first-child{grid-column:1/-1}
+ .plan-fields{gap:12px}
+ #staff .plan-fields label:has(textarea,input[name^=title],input[name=date],input[name=time],input[name=teacher],input[name=room]){grid-column:1/-1}
+ #staff .plan-fields label:has(select[name=group]){grid-column:1/-1}
+ #staff .plan-fields label:has(select[name=kind]){grid-column:1/-1}
+ #staff .plan-fields label:has(select){display:flex;flex-direction:column;justify-content:end}
+ .plan-commands{gap:8px}
+ #staff .plan-commands .tool{width:100%}
+ #staff .plan-commands .plan-discard{margin:auto}
+ #staff .plan-item .plan-edit{padding-inline:6px}
+ #staff .plan-item h3{font-size:17px}
+ .plan-item{gap:6px}
+}
+@media(max-width:360px){
+ #staff .plan-links .tool{padding-inline:6px;font-size:13px}
+ .month-controls{gap:4px}
+}
