@@ -68,6 +68,17 @@ def check(engine,width):
     expect(get('.course-notices')).not_to_contain_text('Aviso 1A')
     expect(get('#agenda')).not_to_contain_text('Past')
     expect(get('#agenda')).to_contain_text('Future')
+    def check_alignment():
+        assert page.evaluate('''() => {
+          const x = el => el.getBoundingClientRect().left;
+          const aligned = nodes => nodes.every(el => Math.abs(x(el)-x(nodes[0])) < 1);
+          const find = selector => [...document.querySelectorAll(selector)];
+          return aligned(find('.course-edit,.course-status,.course-summary h1,.course-summary p,.course-next b'))
+              && aligned(find('.course-row .course-time')) && aligned(find('.course-row div'))
+              && getComputedStyle(document.querySelector('.course-edit')).borderBottomWidth==='0px'
+              && find('.course-next b,.course-row[aria-current]').every(el=>getComputedStyle(el).boxShadow==='none');
+        }''')
+    check_alignment()
     snap('today')
     get('.course-notices a[href="#notice-a0"]').click()
     expect(get('#notice-a0')).to_be_visible()
@@ -90,6 +101,7 @@ def check(engine,width):
     page.clock.fast_forward(25*60000+100)
     expect(get('.course-intro h1')).to_have_text('Break')
     expect(get('.course-next')).to_contain_text('10 min')
+    check_alignment()
     snap('break')
     page.clock.fast_forward(10*60000)
     expect(get('.course-intro h1')).to_have_text('Natural Sciences')

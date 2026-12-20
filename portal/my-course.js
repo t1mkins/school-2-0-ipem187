@@ -124,7 +124,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
     book.setAttribute('aria-labelledby',active?'course-day':'previewTitle');
     manage.className=active?'course-edit text-link':'btn secondary course-choose';
     if (active) {
-      manage.replaceChildren(icon('schedule'),name()+' · '+groupLabel(saved.group)+' · '+label('turn'+saved.shift),icon('edit'));
+      manage.replaceChildren(name()+' · '+groupLabel(saved.group)+' · '+label('turn'+saved.shift),icon('edit'));
       intro.prepend(manage);
       week.replaceChildren(tr('Ver mi semana','View my week'),icon('arrow'));
     } else {

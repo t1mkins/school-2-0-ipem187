@@ -15,7 +15,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion='Panel 1.7';
+const panelVersion='Panel 1.7.1';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
