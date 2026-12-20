@@ -38,9 +38,9 @@ const setup = (await read('setup.html'))
   .replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
 await writeFile(join(dir,'setup.html'),setup);
 const installer=await read('planner-install.html');
-async function installPage(name,file,title,note) {
+async function installPage(name,file,title,note,result=name+' ready') {
   const sql=await read('../supabase/migrations/'+file);
-  const page=installer.replaceAll('MODULE_NAME',name).replaceAll('INSTALL_TITLE',title)
+  const page=installer.replace('MODULE_NAME ready',result).replaceAll('MODULE_NAME',name).replaceAll('INSTALL_TITLE',title)
     .replace('INSTALL_NOTE',note).replace('INSTALL_SQL',()=>sql.replaceAll('&','&amp;').replaceAll('<','&lt;'));
   await writeFile(join(dir,name+'-install.html'),page);
 }
@@ -48,3 +48,5 @@ await installPage('planner','20261220000100_planner.sql','Календарь и 
   'Скрипт добавляет два общих черновика и их опубликованные версии.');
 await installPage('avisos','20261220000200_notices.sql','Объявления · Avisos',
   'Скрипт добавляет объявления для администратора. Требуется установленный модуль фотографий и PDF для новостей.');
+await installPage('escuela','20261220000300_school_pages.sql','О школе и контакты · 1.6',
+  'Скрипт добавляет два раздела с черновиками для администрации. Требуется установленный модуль фотографий для новостей.','school pages ready');

@@ -22,6 +22,7 @@ window.fetch=async(input,init)=>{
   calls.push(path);
   switch(path){
     case 'publications': case 'submissions': return Response.json([]);
+    case 'get_school_pages': return Response.json({about:null,contact:null});
     case 'get_school_notices': return Response.json({items:[],seconds:3600});
     case 'get_school_planner': return Response.json({calendar:null,schedule:null});
     case 'token':
@@ -62,7 +63,7 @@ def check(engine,options,width):
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
             expect(toggle).to_be_visible()
-            expect(page.locator('.panel-version')).to_have_text('Panel 1.5.1')
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.6')
             if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()
@@ -118,7 +119,7 @@ def check(engine,options,width):
         p.click('.top-entry')
         expect(p.locator('#staffTitle')).to_have_text('Redacción')
         expect(p.locator('[data-section=team]')).to_have_count(0)
-        expect(p.locator('[data-section=avisos],.create-notice')).to_have_count(0)
+        expect(p.locator('[data-section=about],[data-section=contact],[data-school],[data-section=avisos],.create-notice')).to_have_count(0)
         p.click('[data-section=account]')
         expect(p.locator('.session-note')).to_contain_text('guardada')
         other=visit('editor')

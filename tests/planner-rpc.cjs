@@ -10,6 +10,7 @@ const {createInterface}=require('node:readline');
   await db.exec("insert into school_private.staff values ('"+uid(2)+"','admin')");
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000100_planner.sql','utf8'));
   await require('./notices.cjs')(db);
+  await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000300_school_pages.sql','utf8'));
   const input=createInterface({input:process.stdin});
   console.log('ready');
   for await(const line of input) {
@@ -22,7 +23,12 @@ const {createInterface}=require('node:readline');
         console.log('{}');
         continue;
       }
-      const rows=path.endsWith('/get_school_notices')
+      const rows=path.endsWith('/get_school_pages')
+        ? await query('select public.get_school_pages() as plan')
+        : path.endsWith('/manage_school_page')
+        ? await query('select public.manage_school_page($1,$2,$3,$4) as plan',
+          [data.part,data.action,data.expected??null,JSON.stringify(data.doc)??null])
+        : path.endsWith('/get_school_notices')
         ? await query('select public.get_school_notices() as plan')
         : path.endsWith('/manage_school_notice')
         ? await query('select public.manage_school_notice($1,$2,$3,$4) as plan',

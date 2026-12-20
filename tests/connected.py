@@ -57,6 +57,7 @@ def check(browser, origin, width):
     def respond(url, method, data, authorization):
         path = urlparse(url).path
         response = []
+        if path.endswith('/get_school_pages'): return dict(about=None,contact=None)
         if path.endswith('/get_school_notices'): return dict(items=[],seconds=3600)
         if path.endswith('/get_school_planner'):
             return dict(calendar=None,schedule=None)

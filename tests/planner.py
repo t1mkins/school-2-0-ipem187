@@ -22,7 +22,7 @@ def check(browser,width):
         if path.endswith('/user'): return dict(id='admin',email='admin@example.org')
         if path.endswith('/my_staff_role'): return 'admin'
         if path.endswith(('/publications','/submissions')): return []
-        assert path.endswith(('/get_school_planner','/manage_school_plan','/upload','/get_school_notices','/manage_school_notice')),path
+        assert path.endswith(('/get_school_planner','/manage_school_plan','/upload','/get_school_pages','/manage_school_page','/get_school_notices','/manage_school_notice')),path
         db.stdin.write(dumps(dict(path=path,data=data,admin=admin))+'\n')
         db.stdin.flush()
         return loads(db.stdout.readline())
@@ -59,7 +59,7 @@ def check(browser,width):
             page.wait_for_timeout(250)
             page.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'planner-{width}-{name}.png'))
         assert page.evaluate("""document.documentElement.scrollWidth<=innerWidth &&
-          Array.from(document.querySelectorAll('#staff,.staff-scroll,.staff-paper,.plan-form,.plan-desk,.plan-links,.notice-board,.notice-card,.notice-controls')).every(el=>el.scrollWidth<=el.clientWidth+1)"""),name
+          Array.from(document.querySelectorAll('#staff,.staff-scroll,.staff-paper,.plan-form,.plan-desk,.plan-links,.notice-board,.notice-card,.notice-controls,.school-form,.school-links,.school-page')).every(el=>el.scrollWidth<=el.clientWidth+1)"""),name
     def fill(name,value):
         page.fill('.plan-form [name='+name+']',value)
     def save():
@@ -80,6 +80,7 @@ def check(browser,width):
         page.goto(url)
         login()
         snap('admin')
+        check_pages(page,snap,api)
         check_notices(page,snap,api)
         get('[data-section=home]').click()
         get('[data-plan=calendar]').click()
@@ -197,6 +198,96 @@ def check(browser,width):
         db.stdin.close()
         db.wait(timeout=8)
         page.close()
+
+def check_pages(page,snap,api):
+    get=page.locator
+    def fill(key,value):
+        get('.school-form [name='+key+']').fill(value)
+    def publish():
+        get('.school-form [type=submit]').click()
+        expect(get('#staff .staff-paper>.feedback')).to_have_text('Página publicada.')
+    get('[data-school=about]').click()
+    expect(get('.school-form input[type=file]')).to_have_count(1)
+    fill('title_es','Aprender en comunidad')
+    fill('body_es','Ejemplo · Compartimos proyectos de ciencia y arte con las familias.')
+    get('.school-save').click()
+    expect(get('.school-heading')).to_contain_text('Borrador')
+    assert api('/get_school_pages',{},False)['about'] is None
+    get('.school-form [type=submit]').click()
+    expect(get('.school-form [role=alert]')).to_contain_text('ambos idiomas')
+    fill('title_en','Learning together')
+    fill('body_en','Sample · We share science and art projects with families.')
+    png=page.evaluate("""()=>{const c=document.createElement('canvas'); c.width=800;c.height=450;
+      const g=c.getContext('2d');g.fillStyle='#fff4c6';g.fillRect(0,0,800,450);g.fillStyle='#ffce36';
+      g.fillRect(35,35,730,380);g.fillStyle='#781333';g.font='60px Georgia';g.fillText('IPEM 187',245,217);
+      g.font='25px Georgia';g.fillText('Ejemplo · Sample',304,268);return c.toDataURL().split(',')[1]}""")
+    sample=dict(name='example.png',mimeType='image/png',buffer=b64decode(png))
+    get('.school-form input[type=file]').set_input_files([sample]*7)
+    expect(get('.school-form .file-status')).to_have_text('El máximo es 6 fotos.')
+    get('.school-form input[type=file]').set_input_files(sample)
+    expect(get('.school-form .file-row')).to_have_count(1)
+    get('.staff-scroll').evaluate('n=>n.scrollTop=0')
+    snap('school-form')
+    get('.school-see').click()
+    expect(get('.school-preview')).to_contain_text('Aprender en comunidad')
+    get('.school-preview').get_by_text('English').click()
+    expect(get('.school-preview')).to_contain_text('Learning together')
+    page.keyboard.press('Escape')
+    expect(get('.school-form')).to_be_visible()
+    publish()
+    expect(get('#about .school-copy')).to_contain_text('Aprender en comunidad')
+    fill('title_es','Cambio privado')
+    get('.school-save').click()
+    expect(get('.school-heading')).to_contain_text('Borrador')
+    expect(get('#about .school-copy')).not_to_contain_text('Cambio privado')
+    get('[data-school=contact]').click()
+    fill('address','Calle de ejemplo 187, Córdoba')
+    fill('phone','+54 (351) 555-0100')
+    fill('phone2','351 555 0101')
+    fill('email','secretaria@example.org')
+    fill('hours_es','Lunes a viernes de 8 a 16 h')
+    fill('hours_en','Monday to Friday, 8 am to 4 pm')
+    fill('instagram','https://example.org/')
+    get('.school-form [type=submit]').click()
+    expect(get('.school-form [role=alert]')).to_contain_text('Instagram')
+    fill('instagram','https://www.instagram.com/example/')
+    get('.staff-scroll').evaluate('n=>n.scrollTop=0')
+    snap('contact-edit')
+    publish()
+    get('#staff .exit').click()
+    page.goto(url+'#about')
+    expect(get('#about .school-page img')).to_have_count(1)
+    expect(get('#about .panel')).to_be_hidden()
+    snap('about')
+    get('#about .photo-tile').click()
+    expect(get('.photo-view')).to_be_visible()
+    page.keyboard.press('Escape')
+    page.goto(url+'#contact')
+    expect(get('#contact .school-page')).to_be_visible()
+    expect(get('#contact a[href^="tel:"]')).to_have_count(2)
+    expect(get('#contact a[href^="tel:"]').first).to_have_attribute('href','tel:+543515550100')
+    expect(get('#contact a[href^="mailto:"]')).to_have_attribute('href','mailto:secretaria@example.org')
+    expect(get('#contact a[target="_blank"]')).to_have_attribute('rel','noopener noreferrer')
+    expect(get('#contact .school-page')).not_to_contain_text('Facebook')
+    snap('contact')
+    page.click('#langBtn')
+    expect(get('#contact .school-page')).to_contain_text('Monday to Friday')
+    expect(get('#about .school-page')).to_contain_text('Learning together')
+    page.reload()
+    expect(get('#contact .school-page')).to_contain_text('Office hours')
+    page.click('#langBtn')
+    get('.top-entry').click()
+    get('[data-school=about]').click()
+    expect(get('.school-form [name=title_es]')).to_have_value('Cambio privado')
+    get('.school-discard').click()
+    expect(get('.school-form [name=title_es]')).to_have_value('Aprender en comunidad')
+    get('.school-withdraw').click()
+    expect(get('#about .school-page')).to_have_count(0)
+    assert api('/get_school_pages',{},False)['contact']['email']=='secretaria@example.org'
+    get('#staff .exit').click()
+    page.goto(url+'#home')
+    get('.top-entry').click()
+    print('PASS ES/EN school and contact, photo upload, preview, draft isolation, publication, input validation, phone/email/social links, withdrawal')
 
 def check_notices(page,snap,api):
     get=page.locator
@@ -339,6 +430,11 @@ with sync_playwright() as pw:
         assert installer.evaluate('window.copied')==sql
         installer.set_content((root/'portal/dist/avisos-install.html').read_text())
         sql=(root/'supabase/migrations/20261220000200_notices.sql').read_text()
+        assert installer.locator('#code').input_value()==sql
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/escuela-install.html').read_text())
+        sql=(root/'supabase/migrations/20261220000300_school_pages.sql').read_text()
         assert installer.locator('#code').input_value()==sql
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql

@@ -215,17 +215,19 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
     parent.append(links);
   }
 
-  function editor(form,existing) {
+  function editor(form,existing,{photosOnly=false}={}) {
     const items=files(existing);
     const block=element('div','','media-edit');
     const actions=element('div','','file-actions');
     const list=element('div','','file-list');
     const note=element('p','','file-status');
     note.setAttribute('role','status');
-    const limits=element('small',tr(
+    const limits=element('small',photosOnly?tr(
+      'Hasta 6 fotos autorizadas de la escuela. La primera será la portada. Evitá datos personales de estudiantes.',
+      'Up to 6 approved school photos. The first is the cover. Avoid student personal data.'):tr(
       'Hasta 6 fotos y 2 PDF de 5 MB cada uno. La primera foto será la portada. Evitá datos personales de estudiantes.',
       'Up to 6 photos and 2 PDFs of 5 MB each. The first photo is the cover. Avoid student personal data.'));
-    block.append(element('h3',tr('Fotos y documentos','Photos and documents')),limits,actions,list,note);
+    block.append(element('h3',photosOnly?tr('Fotos de la escuela','School photos'):tr('Fotos y documentos','Photos and documents')),limits,actions,list,note);
     form.append(block);
     function draw() {
       list.replaceChildren();
@@ -261,7 +263,7 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
         list.append(row);
       }
     }
-    for(const isPhoto of [true,false]) {
+    for(const isPhoto of photosOnly?[true]:[true,false]) {
       const pick=element('label','', 'pick-file');
       const input=element('input');
       input.type='file';
@@ -275,7 +277,8 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
         if (!selected.length) return;
         run(async()=>{
           if (selected.length+items.filter(i=>photo(i)===isPhoto).length>(isPhoto?6:2)) {
-            note.textContent=tr('El máximo es 6 fotos y 2 PDF.','The limit is 6 photos and 2 PDFs.');
+            note.textContent=photosOnly?tr('El máximo es 6 fotos.','The limit is 6 photos.'):
+              tr('El máximo es 6 fotos y 2 PDF.','The limit is 6 photos and 2 PDFs.');
             return;
           }
           note.textContent=tr('Preparando archivos…','Preparing files…');

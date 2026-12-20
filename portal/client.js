@@ -1,3 +1,4 @@
+import {schoolPages} from './school-pages.js';
 import {notices} from './notices.js';
 import {staffSession} from './staff-session.js';
 import {publicPlan} from './plan-public.js';
@@ -10,7 +11,7 @@ const projectUrl = 'IPEM_PROJECT_URL';
 const device=staffSession(projectUrl);
 const supabase=createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth:device.auth});
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion='Panel 1.5.1';
+const panelVersion='Panel 1.6';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -118,6 +119,7 @@ async function run(action) {
     const accessError = error.code==='42501' || error.status===401;
     if (accessError && role) await endSession();
     dialog.scrollTop=pageArea.scrollTop=0;
+    if (['about','contact'].includes(section) && role==='admin') return schoolInfo.showError(section,error.code);
     if (section==='avisos' && role==='admin') return board.showError(error.code);
     const planning=['schedule','calendar'].includes(section) && role==='admin';
     if (planning && ['PGRST202','42883','P0001'].includes(error.code)) {
@@ -233,6 +235,7 @@ function renderFeed() {
     }
   }
   board.render();
+  schoolInfo.render();
   reader.sync();
 }
 
@@ -552,6 +555,11 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  about:'M2 21h20M4 21V9l8-6 8 6v12M10 21v-6h4v6M7 11h1m8 0h1M12 3V1',
+  contact:'M5 3h15v18H5zM3 7h4M3 12h4M3 17h4M15 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-6 8a4 4 0 0 1 8 0',
+  phone:'M4 3h4l2 5-3 2a16 16 0 0 0 7 7l2-3 5 2v4q0 2-3 1C10 20 4 14 3 6Q2 3 4 3Z',
+  pin:'M20 10Q20 15 12 22 4 15 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
   picture:'M3 4h18v16H3zM3 17l5-6 4 4 3-3 6 6M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
   download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   mail:'M3 5h18v14H3zM3 6l9 7 9-7',
@@ -700,7 +708,7 @@ function recordItem(row) {
 
 const sectionNames=()=>({
   home:tr('Inicio','Home'), news:tr('Noticias','News'), draft:tr('Borradores','Drafts'),
-  archive:tr('Archivo','Archive'), ...planner.names(), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
+  archive:tr('Archivo','Archive'), ...planner.names(), ...schoolInfo.names(), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
 });
 function navigation() {
   const school=element('div','','rail-school');
@@ -711,7 +719,7 @@ function navigation() {
   menu.setAttribute('role','navigation');
   menu.setAttribute('aria-label',roleName());
   for (const [key,name] of Object.entries(sectionNames())) {
-    if (['archive','team','calendar','schedule','avisos'].includes(key) && role!=='admin') continue;
+    if (['archive','team','calendar','schedule','avisos','about','contact'].includes(key) && role!=='admin') continue;
     const item=tool(key,name,()=>{
       if (!canLeave()) return;
       searchText='';
@@ -1095,7 +1103,7 @@ function overview(groups) {
     columns.append(block);
   }
   const note=element('small',tr('Prototipo no oficial','Unofficial prototype'),'mobile-note');
-  return role==='admin'?[notebook,planner.shortcuts(),summary,columns,note]:[notebook,summary,columns,note];
+  return role==='admin'?[notebook,planner.shortcuts(),schoolInfo.shortcuts(),summary,columns,note]:[notebook,summary,columns,note];
 }
 
 function listing(group) {
@@ -1153,10 +1161,11 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
   }
   if (role!==current) { role=current; renderAccess(); }
   const admin=role==='admin';
-  if (!admin && ['team','archive','calendar','schedule','avisos'].includes(next)) next='home';
+  if (!admin && ['team','archive','calendar','schedule','avisos','about','contact'].includes(next)) next='home';
   if (section!==next) searchText='';
   section=next;
   if (section==='calendar' || section==='schedule') return planner.open(section);
+  if (['about','contact'].includes(section)) return schoolInfo.open(section);
   if (section==='avisos') return board.open(composeNotice);
   if (section==='team') return teamDirectory();
   if (section==='account') return account();
@@ -1203,6 +1212,10 @@ const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedbac
 const board=notices({element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_notice',args))});
+const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,feedback,dashboard,canLeave,supabase,
+  changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
+  rpc:args=>result(supabase.rpc('manage_school_page',args))});
+schoolInfo.load();
 board.load();
 publicPlanner.load();
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,

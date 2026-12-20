@@ -30,7 +30,15 @@ Administrators can open Calendar or Timetable from Home. Each section has one sh
 
 Run `npm ci --prefix tests --ignore-scripts`, `npm test --prefix tests` and `python3 tests/planner.py` after building. The latter connects Chromium and Firefox to PGlite with simulated authentication. It checks the SQL copy page, ES/EN views, calendar navigation, publication, draft isolation, editing, deletion and overlapping periods. Live project configuration is unverified.
 
-## Panel 1.5.1
+## School pages · Panel 1.6
+
+After news media is enabled, run the [school pages migration](../supabase/migrations/20261220000300_school_pages.sql). The copy page at `portal/dist/escuela-install.html` is for local use. Expect `school pages ready`. Use only the generated index.html on the host.
+
+Home → Our school and Contact let administrators edit each page independently. Our school requires a bilingual heading and description to publish and accepts up to six approved photos. Contact supports an address, two phones, email, bilingual office hours and HTTPS profiles on Instagram, Facebook and YouTube. Empty fields stay hidden. Data must be confirmed by the school. Save draft, preview both languages and publish the chosen page. Withdrawing restores the original placeholder. The shared draft takes precedence over a withdrawn version.
+
+After building, run `npm test --prefix tests` and `python3 tests/planner.py`. These cover access checks, file visibility, concurrent edits, validation, independent publishing, preview, ES/EN, contact links and photo gallery in local Chromium and Firefox. Auth and file transfers use mocks. Production data and permissions require a separate check.
+
+## Staff workspace
 
 The sign-in form and Account display the panel version. Administrators can select New notice directly on Home. Notices has its own mobile navigation item. Archive is available from Home or News. Account lets staff switch between browser persistence and the current tab. On local files or with blocked storage the setting stays visible with an explanation. No additional migration is required after `avisos ready`.
 

@@ -6,6 +6,12 @@ La demo pública sigue funcionando sin conexión. La [versión conectada](../por
 
 Si ya funciona Equipo, seguí los pasos de [invitaciones](#invitaciones-desde-el-portal) sin volver a ejecutar SQL. Si tenés la eliminación de noticias pero falta Equipo, ejecutá [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
+## Escuela y contacto
+
+Con [los adjuntos de noticias](#archivos-de-noticias) instalados, ejecutá [escuela.sql](migrations/20261220000300_school_pages.sql) y verificá `school pages ready`. La migración admite repetición y no publica datos de ejemplo. La tabla `school_private.school_pages` tiene RLS, sin acceso directo para los clientes. Cada página tiene una revisión, un borrador y una versión publicada independientes.
+
+Solo administración puede llamar a `manage_school_page`. La función verifica el rol, la revisión, los campos y las fotos del bucket privado antes de guardar. `get_school_pages()` devuelve solo los contenidos publicados. La política de Storage permite leer las fotos de la galería publicada. Retirar la página conserva el borrador si ya existe, o guarda la publicación como borrador. No se eliminan objetos del bucket. Una foto compartida con una noticia o aviso vigente puede seguir visible allí.
+
 ## Avisos
 
 Después de instalar [los adjuntos de noticias](#archivos-de-noticias), ejecutá [avisos.sql](migrations/20261220000200_notices.sql) en SQL Editor y verificá `avisos ready`. La migración se puede volver a ejecutar. Conserva las cuentas, las publicaciones y los avisos existentes.

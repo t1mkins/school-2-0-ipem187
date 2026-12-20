@@ -547,9 +547,9 @@ body:has(.story-reader[open]){overflow:hidden}
  .plan-form,.plan-desk,.plan-review,.month-controls~.calendar-grid{animation:update-in var(--panel) var(--ease)}
 }
 @media(max-width:850px){
- #staff .rail-menu :is([data-section=calendar],[data-section=schedule],[data-section=archive]){display:none}
+ #staff .rail-menu :is([data-section=calendar],[data-section=schedule],[data-section=about],[data-section=contact],[data-section=archive]){display:none}
  #staff .rail-menu:has([data-section=archive][aria-current]) [data-section=news],
- #staff .rail-menu:has(:is([data-section=calendar],[data-section=schedule])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
+ #staff .rail-menu:has(:is([data-section=calendar],[data-section=schedule],[data-section=about],[data-section=contact])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
 }
 @media(max-width:600px){
  #staff .plan-links{margin-bottom:22px;gap:8px}
@@ -646,4 +646,56 @@ body:has(.story-reader[open]){overflow:hidden}
 }
 @media(prefers-reduced-motion:no-preference){
  .notice-card,.notice-lead{animation:update-in var(--panel) var(--ease)}
+}
+
+/* School information and contact pages, shared with the bilingual preview. */
+.school-page{overflow-wrap:anywhere}
+.school-about:has(.story-photos){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,64px);align-items:start}
+.school-copy{max-width:72ch;padding-top:20px;border-top:3px solid var(--sun)}
+.school-copy p{white-space:pre-wrap;line-height:1.75;margin-top:14px;font-size:17px}
+.school-page .story-photos{margin:0}
+.school-contact{max-width:830px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+.school-line{display:flex;gap:14px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
+.school-line>.icon{width:44px;height:44px;padding:11px;border-radius:10px;background:var(--butter);color:var(--wine)}
+.school-line small{display:block;margin-bottom:4px}
+.school-line a{display:flex;width:fit-content;align-items:center;gap:8px;min-height:44px;color:var(--wine);font-weight:500;overflow-wrap:anywhere}
+.school-line a:hover{text-decoration:underline;text-underline-offset:4px}
+.school-line p{padding:8px 0}
+.school-line>div{min-width:0}
+.school-links,.school-texts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#staff .school-links{margin-bottom:24px}
+#staff .plan-links+.school-links{margin:10px 0 0}
+#staff .school-links .tool{border:1px solid var(--line);border-radius:9px;background:var(--butter);min-height:52px;padding:10px 14px;justify-content:flex-start;gap:10px;white-space:normal;text-align:left}
+#staff .school-links .tool:hover,#staff .school-links .tool[aria-current]{background:var(--sun)}
+.school-links .icon:last-child:not(:only-child){margin-left:auto;width:16px}
+.school-form{max-width:none}
+.school-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:18px}
+.school-heading small{color:var(--wine);padding:4px 10px;background:var(--butter);border-radius:6px}
+#staff .school-form .plan-fields{margin-block:0}
+.school-hint{font-size:15px}
+.school-texts{gap:0 22px}
+#staff .school-form h3{margin:12px 0;color:var(--wine)}
+#staff .school-form textarea{min-height:190px}
+#staff .school-form .actions{display:flex;gap:8px;align-items:center}
+#staff .school-form .school-save{border:1px solid var(--line);min-height:46px}
+.school-manage{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+#staff .school-manage .tool{padding-inline:2px;font-size:14px}
+@media(max-width:850px){
+ .school-about:has(.story-photos),.school-contact,.school-texts{grid-template-columns:minmax(0,1fr)}
+ .school-about .story-photos{grid-row:1}
+ .school-line{padding:14px 0}
+ #staff .school-form textarea{min-height:126px}
+}
+@media(max-width:600px){
+ #staff .school-links{gap:8px}
+ #staff .school-links .tool{justify-content:center;font-size:14px;padding:8px 4px;gap:6px;min-height:48px}
+ #staff .school-links .icon:last-child:not(:only-child){display:none}
+ #staff .school-form .actions{display:grid;grid-template-columns:1fr 1fr}
+ #staff .school-form .actions .primary{grid-column:1/-1}
+ #staff .school-form .actions .tool{font-size:14px;padding-inline:2px;white-space:normal}
+ #staff .school-form .plan-fields{grid-template-columns:1fr;gap:10px}
+ #staff .school-heading h2{font-size:28px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .school-page{animation:update-in var(--panel) var(--ease)}
 }
