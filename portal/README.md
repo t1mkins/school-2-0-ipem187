@@ -4,6 +4,8 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## Standard build
+
 Run from the repository root with Node.js 22.18 or later.
 
 ```sh
@@ -13,6 +15,20 @@ python3 tests/connected.py
 ```
 
 Open `portal/dist/setup.html` locally. It accepts the standard project URL and an `sb_publishable_` key. It produces a configured `index.html` on the device. Keep generated files out of Git. The setup file does not contact Supabase. Opening the generated file queries the project's public news feed. The code is bundled locally, with no CDN. Use a trusted browser or loopback HTTP server. Keep the generator private and check the project URL before entering any login details. Never give the browser a privileged key.
+
+## Contraturno and Physical Education · 1.9.0
+
+Upgrade a working planner with [the additional validation migration](../supabase/migrations/20261222000100_contraturno.sql). Both build commands produce a local SQL copy page in `portal/dist/contraturno-install.html`. Never put this helper on the public host. Install the migration after the original planner. Update the site before publishing the new types. Existing timetables and revisions are preserved. This branch extends 1.7.3, excluding the separate dated exceptions experiment.
+
+The base shift identifies the class. Times are local to Córdoba. Years 5 and 6 support a single pair of named groups per class and shift. Enter both names in the editor. Only periods of different subgroups can overlap. PE and breaks include both groups. Saving a group in My class personalizes the home page and both timetable views. The timetable dropdown only changes the current view. The offline cache stores public subgroup numbers and public subject names. No student records or sign-in are required.
+
+After both builds, run `node tests/planner.cjs`, `python3 tests/planner.py`, `python3 tests/my-course.py` and `python3 tests/pwa.py`. Local PGlite tests cover upgrades, draft access, paired subjects, conflict checks and publication. Browser fixtures exercise both languages, layouts, group selection, the next lesson and offline timetables. Test names and times are illustrative.
+
+## News desk · 1.7.3
+
+Editors see their own drafts first on Home. The status filters use the two titles and bodies. Readiness indicates nonblank fields only. It does not approve a story. Incomplete drafts can be saved in Supabase with Save and continue or Ctrl/Cmd+S. Save draft returns to the list. Both require network access. No automatic saving, migration or new role is involved. The most recently saved draft ID stays in memory for ordering during this session. The public offline cache excludes drafts.
+
+Build both variants, then run `python3 tests/news-desk.py` for the PWA editor and `python3 tests/connected.py` for shared staff flows. The editor test uses simulated Auth and data in Chromium at 360 px and Firefox at 1280 px, with extra layout checks, ES/EN, partial drafts, status and search filters, rejected saves, retry, keyboard save and publication. Use `python3 tests/pwa.py` for the service worker and `npm test --prefix tests` for local database policy tests.
 
 ## Mi curso / My class · 1.7
 
@@ -89,3 +105,19 @@ Administrators can search Published, Drafts and Archive by title or text in eith
 Keep the default Supabase invite template for the initial test with a team member. Follow the bootstrap instructions in the Supabase guide. In a trusted local copy choose **News → Sign in → I have an invitation**. Enter the invited email and copy the original **Accept invitation** link without opening it. This one-time link is private. The client accepts only an invite link from the configured project, submits the token hash using the official Auth client, ignores redirects, and compares the verified email before password setup. With custom SMTP and the optional code template, **I have a code** remains available. There is no open registration. A project operator sends the initial administrator invitation via the dashboard. Subsequent invitations are available in **Team → Invite a team member**. Select a role, review the recipient and click **Send invitation** only when ready to send real mail. The default role is Staff. External recipients typically need custom SMTP. Only administrators can open **Team** to search invited accounts by email, filter by role, see pending invitations and grant, change or revoke another account's role. The directory is fetched on demand and is never persisted in browser storage. Role changes require confirmation and check the email and previous role on the server. Personal access is rechecked on navigation. Already rendered pages may remain visible until navigation. If Auth accepts the email but assignment is uncertain, refresh Team and check the role manually before taking further action. No personal student data is needed.
 
 The Playwright integration test loads the generated page in Firefox at 360 px and Chromium at 1280 px using a mocked fetch boundary, including default invite links, invalid projects and mismatched email, invitation codes, configuration import, full-screen navigation, drafts, bilingual previews, unsaved edits, publishing, editing archived stories, restore, search, cancellation, error handling, deletion, directory privacy, role changes, stale confirmations, invitation review, partial success, SMTP errors, rate limits, session revocation, entry points, image compression, gallery, upload errors, draft recovery and PDF downloads. The home layout is also checked from 320 to 1440 px. Run the separate PGlite SQL tests with `npm test --prefix tests`. Real email delivery, Auth, Storage, CORS and API permissions still require a test project. Publishing to a test project exposes the story through its public API even without a website deployment.
+
+## Optional PWA for Vercel
+
+The optional PWA build introduced in 1.7.2 reuses the Supabase schema from 1.7.1. The standard single-file build stays available. Run these commands from the repository root with Node.js 22.18+, ImageMagick 7 (`magick`), Python Playwright, Chromium on PATH and Playwright Firefox.
+
+```sh
+npm ci --prefix portal --ignore-scripts
+npm run build:pwa --prefix portal
+python3 tests/pwa.py
+```
+
+Open `portal/dist/setup-pwa.html` locally and select the previous configured portal. Place the generated `index.html` in `portal/dist/pwa/` alongside the manifest, four icons, worker and Vercel configuration. Keep generated files out of Git. For a plain static Vercel project, use just those eight files at the project root. Merge the headers if the project has custom Vercel settings. Keep the existing public HTTPS origin and serve the root without authentication or a redirect. A local file preview cannot install a PWA.
+
+Open the site online first. Choose **Instalar aplicación** in the mobile menu or footer. Offline mode saves the public shell and published timetable and calendar fields, including their save time. It never queues edits. Authentication uses the existing staff session settings separately. The service worker skips API traffic and query strings. Clear site data to remove offline copies and local preferences. Use a new build when changing the shell, worker or icons.
+
+The local test serves a temporary portal with simulated Supabase responses and a real service worker. It checks the Chromium manifest and installability diagnostics, simulated install buttons, offline navigation after closing a tab, ES/EN, a saved class, reconnect, partial service failure, missing data and cache contents at 360 px in Chromium and 1280 px in Firefox. Device installation, live data and Vercel routing require separate testing on the published origin.

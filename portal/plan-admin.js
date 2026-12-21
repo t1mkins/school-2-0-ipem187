@@ -4,6 +4,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
   changed,backTo,dashboard,rpc,apply}) {
   const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable'),avisos:tr('Avisos','Notices')});
   const current=(item,key)=>item[key+'_'+tr('es','en')];
+  const subName=id=>tr('Grupo ','Group ')+id;
+  const sameClass=(a,b)=>a.group===b.group && a.shift===b.shift;
   const filter={group:'1A',shift:'M',day:'0'};
   const groups=()=>classes.map(id=>[id,groupLabel(id)]);
   const shifts=()=>['M','T'].map(id=>[id,label('turn'+id)]);
@@ -61,6 +63,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     function details(item) {
       const lines=calendar?[dateLabel(item.date,{dateStyle:'medium'}),item.time]:
         [groupLabel(item.group),label('turn'+item.shift),label('days')[item.day],item.start+'–'+item.end];
+      if (item.kind==='contraturno') lines.push(label('contraturno')+' · '+subName(item.subgroup));
       return lines.filter(Boolean).join(' · ');
     }
     function record(item,example=false) {
@@ -93,7 +96,20 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
           box.append(line);
         }
       }
-      box.append(tool('check',publishText,()=>update('publish'),'btn primary plan-confirm'));
+      const incomplete=rows.find(a=>a.kind==='contraturno' && !rows.some(b=>
+        sameClass(a,b) && b.kind==='contraturno' && b.subgroup!==a.subgroup));
+      if (incomplete) {
+        const missing=incomplete.subgroup==='1'?'2':'1';
+        const message=element('p',groupLabel(incomplete.group)+' · '+label('turn'+incomplete.shift)+' · '+
+          tr('Falta el segundo grupo de Contraturno. Agregalo antes de publicar.',
+             'The other off-shift group is missing. Add it before publishing.'),'team-note');
+        message.setAttribute('role','alert');
+        const add=tool('add',tr('Agregar ','Add ')+subName(missing),()=>formFor({
+          group:incomplete.group,shift:incomplete.shift,day:incomplete.day,kind:'contraturno',subgroup:missing,
+          start:incomplete.start,end:incomplete.end
+        }),'btn primary plan-pair');
+        box.prepend(message,add);
+      } else box.append(tool('check',publishText,()=>update('publish'),'btn primary plan-confirm'));
       screen(tr('Revisar cambios','Review changes'),box);
       backTo(reload);
     }
@@ -166,9 +182,11 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         input('time',tr('Hora de Córdoba (opcional)','Córdoba time (optional)'),'time',true);
       } else {
         for (const [key,name,choices] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],
-          ['day',label('thDay'),days()],['kind',tr('Tipo','Type'),[['lesson',tr('Clase','Lesson')],['break',label('break')]]]]) {
+          ['day',label('thDay'),days()],['kind',tr('Tipo','Type'),[['lesson',tr('Clase','Lesson')],['break',label('break')],
+            ['contraturno',label('contraturno')],['pe',label('pe')]]]]) {
           inputs[key]=select(head,key,name,choices,item[key]??filter[key]??'lesson');
         }
+        inputs.subgroup=select(head,'subgroup',tr('Grupo de contraturno','Off-shift group'),[], '');
         input('start',tr('Desde','Starts'),'time');
         input('end',tr('Hasta','Ends'),'time');
         input('room',label('thRoom'),'text',true,40);
@@ -182,15 +200,56 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         for (const lang of ['es','en']) input('detail_'+lang,tr('Descripción','Description')+' · '+lang.toUpperCase(),
           'textarea',true,1600).lang=lang;
       } else {
-        function setBreak() {
-          const pause=inputs.kind.value==='break';
-          for (const key of ['room','teacher','title_es','title_en']) {
-            inputs[key].parentNode.hidden=pause;
-            inputs[key].required=!pause && key.startsWith('title');
+        const {group,shift,kind,subgroup,title_es,title_en}=inputs;
+        const guidance=element('p','','period-hint');
+        subgroup.parentNode.after(guidance);
+        const option=kind.querySelector('[value=contraturno]');
+        const names=new Map();
+        const currentClass=()=>({group:group.value,shift:shift.value});
+        const alternatives=()=>rows.filter(r=>r.kind==='contraturno' && sameClass(r,currentClass()));
+        let previous;
+        function configure(event) {
+          const eligible=/^[56]/.test(group.value);
+          option.disabled=option.hidden=!eligible;
+          if (!eligible && kind.value==='contraturno') kind.value='lesson';
+          const split=kind.value==='contraturno';
+          const sport=kind.value==='pe';
+          const pause=kind.value==='break';
+          subgroup.parentNode.hidden=!split;
+          if (split && event?.target!==subgroup) {
+            const known=alternatives();
+            const selected=!event && item.subgroup ? item.subgroup :
+              (known.some(r=>r.subgroup==='1') && !known.some(r=>r.subgroup==='2')?'2':'1');
+            subgroup.replaceChildren();
+            for (const id of ['1','2']) {
+              const row=known.find(r=>r.subgroup===id);
+              subgroup.add(new Option(subName(id)+(row?' · '+current(row,'title'):''),id));
+            }
+            subgroup.value=selected;
           }
+          const another=split && alternatives().find(r=>r.subgroup===subgroup.value && r.id!==item.id);
+          const scope=split?group.value+shift.value+subgroup.value:kind.value;
+          if (previous && previous!==scope) {
+            names.set(previous,[title_es.value,title_en.value]);
+            const row=split && alternatives().find(r=>r.subgroup===subgroup.value);
+            [title_es.value,title_en.value]=names.get(scope) || (row?[row.title_es,row.title_en]:['','']);
+          }
+          previous=scope;
+          for (const field of [title_es,title_en]) {
+            field.parentNode.hidden=pause || sport;
+            field.required=!pause && !sport;
+          }
+          for (const field of [inputs.room,inputs.teacher]) field.parentNode.hidden=pause;
+          guidance.hidden=!split && !sport;
+          guidance.textContent=sport?tr('Elegí el turno habitual del curso y la hora real de Educación Física. Participa todo el curso.',
+            'Choose the regular class shift and the actual PE time. The whole class attends.'):
+            tr('Usá el turno habitual del curso. Los grupos 1 y 2 pueden coincidir en horario.',
+              'Use the regular class shift. Groups 1 and 2 can meet at the same time.')+
+            (another?tr(' Al cambiar el nombre se actualizan todos los bloques de este grupo.',
+              ' Renaming this subject updates every period for this group.'):'');
         }
-        inputs.kind.onchange=setBreak;
-        setBreak();
+        for (const field of [kind,group,shift,subgroup]) field.onchange=configure;
+        configure();
       }
       const note=element('p','','team-note');
       note.setAttribute('role','alert');
@@ -205,15 +264,26 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       submit(form,tr('Guardar borrador','Save draft'),()=>{
         const row=Object.fromEntries(Object.entries(inputs).map(([key,node])=>[key,node.value.trim()]));
         row.id=item.id || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+        if (row.kind!=='contraturno') delete row.subgroup;
+        if (row.kind==='pe') Object.assign(row,{title_es:'Educación Física',title_en:'Physical Education'});
         if (row.kind==='break') Object.assign(row,{title_es:'Recreo',title_en:'Break',teacher:'',room:''});
         if (!row.title_es || !row.title_en) return invalid(tr('Completá ambos idiomas.','Complete both languages.'));
         if (calendar && !!row.detail_es!==!!row.detail_en) return invalid(tr('Escribí la descripción en ambos idiomas o dejá las dos en blanco.',
           'Enter both translations of the description or leave both blank.'));
-        const others=rows.filter(r=>r.id!==item.id);
+        let others=rows.filter(r=>r.id!==item.id);
         if (!calendar) {
           if (row.start>=row.end) return invalid(tr('La hora final debe ser posterior al inicio.','End time must be after start time.'));
-          const clash=others.find(r=>r.group===row.group && r.shift===row.shift && r.day===row.day && r.start<row.end && r.end>row.start);
+          const split=row.kind==='contraturno';
+          const parallel=r=>split && r.kind==='contraturno' && r.subgroup!==row.subgroup;
+          if (split && others.some(r=>sameClass(row,r) && parallel(r) && ['title_es','title_en'].some(
+            key=>r[key].trim().toLowerCase()===row[key].toLowerCase()))) {
+            return invalid(tr('Cada grupo necesita una materia distinta en ambos idiomas.',
+              'Use different subject names for the two groups in both languages.'));
+          }
+          const clash=others.find(r=>sameClass(row,r) && r.day===row.day && !parallel(r) && r.start<row.end && r.end>row.start);
           if (clash) return invalid(tr('Se superpone con ','Overlaps with ')+current(clash,'title')+' · '+clash.start+'–'+clash.end);
+          if (split) others=others.map(r=>sameClass(row,r) && r.kind==='contraturno' && r.subgroup===row.subgroup?
+            {...r,title_es:row.title_es,title_en:row.title_en}:r);
         }
         return update('save',[...others,row]);
       },button(tr('Cancelar','Cancel'),()=>{if (canLeave()) return reload()}));

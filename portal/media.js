@@ -229,6 +229,10 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
       'Up to 6 photos and 2 PDFs of 5 MB each. The first photo is the cover. Avoid student personal data.'));
     block.append(element('h3',photosOnly?tr('Fotos de la escuela','School photos'):tr('Fotos y documentos','Photos and documents')),limits,actions,list,note);
     form.append(block);
+    function markChanged() {
+      changed();
+      form.dispatchEvent(new Event('mediachange'));
+    }
     function draw() {
       list.replaceChildren();
       let photos=0,docs=0;
@@ -248,13 +252,13 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
           row.append(control(tr('Hacer portada','Set cover'),()=>{
             items.splice(items.indexOf(item),1);
             items.unshift(item);
-            changed();
+            markChanged();
             draw();
           },'text-link'));
         }
         const remove=control('×',()=>{
           items.splice(items.indexOf(item),1);
-          changed();
+          markChanged();
           note.textContent='';
           draw();
         },'file-remove');
@@ -295,7 +299,7 @@ export function newsMedia({supabase,element,icon,tr,run,changed}) {
             return;
           }
           items.push(...additions);
-          changed();
+          markChanged();
           note.textContent=tr('Listo para guardar.','Ready to save.');
           draw();
         });

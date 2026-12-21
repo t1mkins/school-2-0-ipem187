@@ -1,0 +1,48 @@
+.app-link{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--wine);font-size:15px;font-weight:500;text-align:left}
+#nav .app-link{display:none}
+.app-link:hover{color:var(--ink)}
+.app-help{width:min(420px,100% - 32px);max-height:90vh;max-height:90dvh;overscroll-behavior:contain;padding:0;border:1px solid var(--line);border-radius:16px;box-shadow:5px 7px var(--sun);background:var(--paper);color:var(--ink)}
+.app-help::backdrop{background:rgba(50,29,26,.46)}
+body:has(.app-help[open]){overflow:hidden}
+.app-brand{display:flex;align-items:center;gap:12px}
+.app-brand .crest{width:40px;height:40px}
+.app-brand h2{font-size:29px}
+.app-copy{padding:22px}
+.app-copy h3{font-size:23px;color:var(--wine);line-height:1.25}
+.app-copy ol{padding-left:22px;line-height:1.5}
+.app-copy li{padding-left:4px;margin:12px 0}
+.app-copy li::marker{color:var(--wine);font-weight:600}
+.app-copy .btn{width:100%;margin-top:18px}
+.app-copy small,.app-copy p{display:block;margin-top:16px}
+.app-saved,.app-required{white-space:pre-line;font-size:14px;border-radius:10px;padding:14px;background:var(--butter);color:var(--wine)}
+.app-stale :is(.page,.home-page,#calendar){scroll-margin-top:360px}
+.app-status{background:var(--wine);color:var(--paper)}
+.app-status .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px}
+.app-status strong,.app-status small{display:block}
+.app-status small{color:var(--paper);font-size:13px}
+.app-status button{color:var(--butter);flex:none}
+body:not(.app-stale) .app-required,
+.app-offline :is(.open-staff,.notice-banner,.course-notices),
+.app-offline :is(#about,#contact,#news,#announcements)>:not(.app-required),
+.missing-schedule #schedule>:not(.app-required),.missing-calendar #calendar>:not(.app-required),
+.missing-schedule #home .planner,.missing-calendar #home .content:has(#agenda),
+.app-offline #home .content:has(.feed){display:none!important}
+.app-stale .app-required{margin-block:32px}
+.missing-schedule .hero-grid{grid-template-columns:1fr}
+@media(max-width:1000px){
+ #nav .app-link{display:flex;border-top:1px solid var(--line);padding:10px 12px;min-height:48px;font-size:16px}
+}
+@media(max-width:560px){
+ .app-status .wrap{gap:8px}
+ .app-status button{font-size:13px}
+ .app-status .icon{display:none}
+ .app-link{font-size:14px;gap:6px}
+}
+@media(display-mode:standalone){
+ .topline{padding-top:env(safe-area-inset-top)}
+ header{top:env(safe-area-inset-top)}
+ footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:no-preference){
+ .app-help[open]{animation:page-in var(--entrance) var(--ease)}
+}

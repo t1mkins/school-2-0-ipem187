@@ -10,6 +10,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
     if (valid(value)) saved=value;
   } catch { /* The picker still works without storage. */ }
 
+  timetableChoice=saved;
   const hero=document.querySelector('#home .hero');
   const book=hero.querySelector('.planner');
   const intro=element('div','','course-intro');
@@ -38,18 +39,20 @@ export function myCourse({element,icon,tr,projectUrl}) {
   const name=()=>tr('Mi curso','My class');
   const subject=row=>row.published?row['title_'+lang]:subjectLabel(row);
   const room=row=>row.published?(row.room?label('thRoom')+' '+row.room:''):roomLabel(row);
-  let source='loading',onChange=()=>{},timer;
+  let source='loading',onChange=()=>{},timer,refreshChoices;
+  const selection=()=>saved && classSubjects(saved.group,saved.shift).find(row=>row.subgroup===saved.subgroup);
 
   function useSchedule(day) {
     if (!saved) return;
     byId('classSelect').value=saved.group;
     byId('daySelect').value=day;
     shift=saved.shift;
+    byId('subgroupSelect').dataset.scope='';
     view=day==='all'?'week':'detail';
     renderSchedule();
   }
   function save(value) {
-    saved=value;
+    saved=timetableChoice=value;
     temporary=false;
     try {
       if (value) localStorage.setItem(key,JSON.stringify(value));
@@ -57,6 +60,11 @@ export function myCourse({element,icon,tr,projectUrl}) {
     } catch { temporary=true; }
     modal.close();
     if (saved) useSchedule('all');
+    else {
+      byId('subgroupSelect').dataset.scope='';
+      renderSchedule();
+      renderPreview();
+    }
     render();
     onChange();
     manage.focus({preventScroll:true});
@@ -88,6 +96,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
       }
       set.append(options);
       form.append(set);
+      return set;
     }
     const unique=index=>[...new Set(classes.map(id=>id[index]))];
     choices('year',tr('Año','Year'),unique(0).map(y=>[y,y+tr('°','')]),initial.group[0]);
@@ -101,11 +110,34 @@ export function myCourse({element,icon,tr,projectUrl}) {
       tr('Seguir sin elegir','Continue without choosing'),'text-link');
     clear.type='button';
     clear.onclick=()=>saved?save(null):modal.close();
-    form.append(help,confirm,clear);
+    const extra=element('div','','course-subgroups');
+    form.append(extra,help,confirm,clear);
+    const chosen=new Map();
+    if (saved?.subgroup) chosen.set(saved.group+saved.shift,saved.subgroup);
+    refreshChoices=()=>{
+      const data=new FormData(form);
+      const group=data.get('year')+data.get('division');
+      const turn=data.get('shift');
+      const pair=classSubjects(group,turn);
+      extra.replaceChildren();
+      if (pair.length!==2) return;
+      const set=choices('subgroup',label('contraturno'),pair.map(row=>[row.subgroup,subject(row)]),chosen.get(group+turn));
+      for (const radio of set.querySelectorAll('input')) {
+        radio.required=true;
+        radio.onchange=()=>chosen.set(group+turn,radio.value);
+      }
+      extra.append(set);
+    };
+    form.onchange=e=>{if (e.target.name!=='subgroup') refreshChoices()};
+    refreshChoices();
     form.onsubmit=e=>{
       e.preventDefault();
       const data=new FormData(form);
       const value={group:data.get('year')+data.get('division'),shift:data.get('shift')};
+      if (data.has('subgroup')) value.subgroup=data.get('subgroup');
+      else if (saved?.subgroup && saved.group===value.group && saved.shift===value.shift && source!=='published') {
+        value.subgroup=saved.subgroup;
+      }
       if (valid(value)) save(value);
     };
     modal.replaceChildren(head,form);
@@ -124,7 +156,9 @@ export function myCourse({element,icon,tr,projectUrl}) {
     book.setAttribute('aria-labelledby',active?'course-day':'previewTitle');
     manage.className=active?'course-edit text-link':'btn secondary course-choose';
     if (active) {
-      manage.replaceChildren(name()+' · '+groupLabel(saved.group)+' · '+label('turn'+saved.shift),icon('edit'));
+      const selected=selection();
+      manage.replaceChildren(name()+' · '+groupLabel(saved.group)+' · '+label('turn'+saved.shift)+
+        (selected?' · '+subject(selected):''),icon('edit'));
       intro.prepend(manage);
       week.replaceChildren(tr('Ver mi semana','View my week'),icon('arrow'));
     } else {
@@ -142,11 +176,14 @@ export function myCourse({element,icon,tr,projectUrl}) {
     const day=(new Date(date+'T12:00Z').getUTCDay()+6)%7;
     const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
     const ready=source==='published'||source==='sample';
-    const rows=ready?schedule.filter(row=>row.group===saved.group && row.shift===saved.shift):[];
+    const selected=selection();
+    const needsChoice=ready && !selected && classSubjects(saved.group,saved.shift).length===2;
+    const rows=ready?schedule.filter(row=>row.group===saved.group && row.shift===saved.shift &&
+      (!selected || row.kind!=='contraturno' || row.subgroup===selected.subgroup)):[];
     const daily=rows.filter(row=>row.day===day);
     const start=row=>row.time.slice(0,5);
     const end=row=>row.time.slice(-5);
-    const now=daily.find(row=>start(row)<=time && time<end(row));
+    const now=!needsChoice && daily.find(row=>start(row)<=time && time<end(row));
     const next=daily.find(row=>row.subject && start(row)>time);
     const lessons=daily.filter(row=>row.subject);
     const later=rows.find(row=>row.subject && row.day>day) || rows.find(row=>row.subject);
@@ -165,6 +202,15 @@ export function myCourse({element,icon,tr,projectUrl}) {
       title.textContent=source==='loading'?tr('Cargando horario…','Loading timetable…'):
         tr('Horario no disponible','Timetable unavailable');
       detail.textContent=source==='loading'?'':tr('Reintentá desde Horarios.','Retry from Timetable.');
+    } else if (needsChoice) {
+      status.textContent=label('contraturno');
+      title.textContent=tr('Elegí tu grupo','Choose your group');
+      detail.textContent=tr('Estás viendo ambos grupos. Elegí tu materia para ver tu próxima clase.',
+        'Both groups are shown. Choose your subject to see your next lesson.');
+      const choose=element('button',tr('Elegir materia','Choose subject'),'text-link');
+      choose.type='button';
+      choose.onclick=open;
+      following.append(choose,icon('arrow'));
     } else if (now || next) {
       const row=now||next;
       status.textContent=now?tr('Ahora','Now'):tr('Próxima clase','Next lesson');
@@ -190,6 +236,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
       const line=element('div','','course-row');
       if (!row.subject) line.classList.add('course-break');
       const info=element('div');
+      if (row.kind==='contraturno') info.append(element('b',label('contraturno')+' · '+label('subgroup')+' '+row.subgroup));
       info.append(element('span',subject(row)));
       if (row.subject && room(row)) info.append(element('small',room(row)));
       if (row===now) {
@@ -216,6 +263,10 @@ export function myCourse({element,icon,tr,projectUrl}) {
   return {
     get selected(){return saved},
     listen(fn){onChange=fn},
-    update(value){source=value;tick()}
+    update(value){
+      source=value;
+      if (modal.open) refreshChoices();
+      render();
+    }
   };
 }

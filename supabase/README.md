@@ -6,6 +6,12 @@ La demo pública sigue funcionando sin conexión. La [versión conectada](../por
 
 Si ya funciona Equipo, seguí los pasos de [invitaciones](#invitaciones-desde-el-portal) sin volver a ejecutar SQL. Si tenés la eliminación de noticias pero falta Equipo, ejecutá [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.
 
+## Contraturno y Educación Física
+
+Con el módulo de horarios ya instalado, ejecutá [contraturno.sql](migrations/20261222000100_contraturno.sql). El resultado es `contraturno ready`. Conserva la revisión, el borrador y las publicaciones. No cambia los permisos. No vuelvas a ejecutar la migración anterior del calendario después de ésta sin volver a aplicar esta actualización.
+
+`shift` indica el turno habitual del curso. Los registros `lesson`, `break` y `pe` incluyen a todo el curso. Solo `contraturno` lleva el campo adicional `subgroup` con valor de texto `1` o `2`, para 5° o 6°. Cada grupo mantiene una materia bilingüe por curso, división y turno. El validador comprueba los dos horarios por separado y un trigger exige los dos grupos al publicar. El navegador conserva la elección de cada visitante.
+
 ## Recuperación de contraseña
 
 Desde la versión 1.6.1, agregá la dirección HTTPS exacta del portal a Authentication → URL Configuration → Redirect URLs. En el sitio publicado, administración puede copiarla en Cuenta → Seguridad → Configurar recuperación. Verificá Site URL, la plantilla Reset password con `{{ .ConfirmationURL }}` y la configuración SMTP. Conservá el registro por invitación. No hace falta otra migración.

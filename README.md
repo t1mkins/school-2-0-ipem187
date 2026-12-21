@@ -2,7 +2,11 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
-[1.7 · Mi curso · Обновление портала](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
+[1.9.0 · Contraturno y Educación Física · Обновление расписания](portal/UPDATE.ru.md) · [Migración de Supabase](supabase/migrations/20261222000100_contraturno.sql)
+
+La rama de desarrollo `school2-contraturno` parte de la aplicación 1.7.3. El despliegue automático de Vercel está desactivado para esta rama. La demo estática conserva los ejemplos. Para editar y publicar ambos grupos, usá la [versión conectada](portal/README.md).
+
+[1.7.3 · Redacción · Панель сотрудников](portal/UPDATE.ru.md) · [PWA para Vercel](portal/README.md#optional-pwa-for-vercel) · [1.7 · Mi curso · Обновление портала](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
 
 ## Español
 

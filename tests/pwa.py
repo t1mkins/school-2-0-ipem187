@@ -1,0 +1,176 @@
+"""Serve only a fixture build on loopback. Use real service workers and simulated public data."""
+from base64 import b64decode
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from json import loads
+from os import getenv
+from pathlib import Path
+from re import search
+from shutil import copytree, which
+from tempfile import TemporaryDirectory
+from threading import Thread
+from playwright.sync_api import expect, sync_playwright
+
+root=Path(__file__).resolve().parents[1]
+dist=root/'portal/dist'
+template=search("const template = '([^']+)'",(dist/'setup-pwa.html').read_text())[1]
+html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
+
+class Static(SimpleHTTPRequestHandler):
+    extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.webmanifest':'application/manifest+json'}
+    def log_message(self,*args): pass
+
+@contextmanager
+def host():
+    with TemporaryDirectory(dir=dist) as tmp:
+        copytree(dist/'pwa',tmp,dirs_exist_ok=True)
+        (Path(tmp)/'index.html').write_text(html)
+        config=loads((Path(tmp)/'manifest.webmanifest').read_text())
+        assert config['display']=='standalone' and config['start_url']=='./'
+        for icon in config['icons']:
+            image=(Path(tmp)/icon['src']).read_bytes()
+            assert str(int.from_bytes(image[16:20],'big'))+'x'+str(int.from_bytes(image[20:24],'big'))==icon['sizes']
+        with ThreadingHTTPServer(('127.0.0.1',0),partial(Static,directory=tmp)) as server:
+            Thread(target=server.serve_forever,daemon=True).start()
+            try: yield 'http://127.0.0.1:'+str(server.server_port)+'/'
+            finally: server.shutdown()
+
+mock="""const realFetch=window.fetch.bind(window);
+window.fetch=async (input,init)=>{
+  const url=new URL(new Request(input,init).url);
+  if(!url.hostname.endsWith('.supabase.co')) return realFetch(input,init);
+  if(!navigator.onLine) throw Error('offline');
+  if (url.pathname.endsWith('get_school_planner')) {
+    const title=localStorage.mockTitle||'Geografía';
+    if (title==='error') return Response.json({code:'error'},{status:400});
+    if (title==='empty') return Response.json({schedule:[],calendar:[]});
+    return Response.json({draft:'private-draft',schedule:Array.from({length:5},(_,day)=>({
+      id:'lesson'+day,group:'1A',shift:'M',start:'08:00',end:'09:00',day:String(day),kind:'lesson',
+      title_es:title,title_en:'Geography',teacher:'',room:'12',extra:'private-extra'
+    })).concat([
+      {id:'c1',group:'6A',shift:'M',start:'13:00',end:'14:30',day:'0',kind:'contraturno',subgroup:'1',title_es:'Marco Jurídico',title_en:'Law'},
+      {id:'c2',group:'6A',shift:'M',start:'13:10',end:'14:00',day:'0',kind:'contraturno',subgroup:'2',title_es:'Finanzas',title_en:'Finance'},
+      {id:'p',group:'6A',shift:'M',start:'15:00',end:'16:00',day:'0',kind:'pe',title_es:'Educación Física',title_en:'Physical Education'}
+    ]),calendar:[{id:'a',date:'2098-03-09',time:'10:00',title_es:'Feria',title_en:'Fair',detail_es:'',detail_en:''}]});
+  }
+  if(url.pathname.endsWith('get_school_notices'))return Response.json({items:[],seconds:3600});
+  return Response.json([]);
+}"""
+
+def test(engine,width,url):
+    profile=TemporaryDirectory(dir=dist)
+    ctx=engine.launch_persistent_context(profile.name,
+        executable_path=which('chromium') if engine.name=='chromium' else None,
+        viewport={'width':width,'height':860},reduced_motion='reduce')
+    ctx.add_init_script(mock)
+    if width==360:
+        ctx.add_init_script("Object.defineProperty(navigator,'userAgent',{value:'Android Chrome'})")
+    errors=[]
+    ctx.on('page',lambda p:p.on('pageerror',lambda e:errors.append(str(e))))
+    ctx.set_default_timeout(12000)
+    page=ctx.new_page()
+    page.goto(url)
+    page.wait_for_function('navigator.serviceWorker.controller!==null')
+    page.wait_for_function("""async()=>!!await caches.match(new URL('published-planner.json',location.href).href)""")
+    if engine.name=='chromium':
+        cdp=ctx.new_cdp_session(page)
+        manifest=cdp.send('Page.getAppManifest')
+        assert not manifest['errors'],manifest['errors']
+        reasons=cdp.send('Page.getInstallabilityErrors')
+        assert not reasons['installabilityErrors'],reasons
+        print('Manifest',manifest['url'],'Installability',reasons)
+    def snap(name):
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name
+        if getenv('PANEL_SCREENSHOTS'):
+            page.wait_for_timeout(180)
+            page.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'pwa-{width}-{name}.png'))
+    def open_install():
+        if width<1001:
+            page.click('#menuBtn')
+            snap('menu')
+            page.click('#nav .app-link')
+        else:
+            page.click('footer .app-link')
+        expect(page.locator('.app-help')).to_be_visible()
+        expect(page.locator('.app-saved')).to_contain_text('Córdoba')
+        snap('install')
+        page.keyboard.press('Escape')
+    open_install()
+    page.evaluate('''()=>{
+      const e=new Event('beforeinstallprompt',{cancelable:true});
+      e.prompt=()=>{window.usedPrompt=true};
+      e.userChoice=Promise.resolve({outcome:'dismissed'});
+      window.dispatchEvent(e);
+    }''')
+    page.click('footer .app-link')
+    page.click('.app-help .primary')
+    assert page.evaluate('window.usedPrompt')
+    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
+    expect(page.locator('footer .app-link')).to_be_hidden()
+    page.select_option('#quickClass','1A')
+    page.click('.course-choose')
+    page.click('.course-picker .primary')
+    page.click('.course-intro .primary')
+    expect(page.locator('#scheduleCards')).to_contain_text('Geografía')
+    await_cache="""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href);return c?await c.text():''}"""
+    cache=page.evaluate(await_cache)
+    assert 'Geografía' in cache and 'private-' not in cache
+    page.close()
+    ctx.set_offline(True)
+    page=ctx.new_page()
+    page.goto(url+'#schedule',wait_until='domcontentloaded')
+    expect(page.locator('.app-status')).to_be_visible()
+    expect(page.locator('.app-status')).to_contain_text('Sin conexión')
+    expect(page.locator('.app-status')).to_contain_text('Córdoba')
+    expect(page.locator('#scheduleCards')).to_contain_text('Geografía')
+    expect(page.locator('.top-entry')).to_be_hidden()
+    snap('offline')
+    page.select_option('#classSelect','6A')
+    page.select_option('#subgroupSelect','2')
+    expect(page.locator('#scheduleCards')).to_contain_text('Finanzas')
+    expect(page.locator('#scheduleCards')).to_contain_text('Educación Física')
+    expect(page.locator('#scheduleCards')).not_to_contain_text('Marco Jurídico')
+    page.select_option('#classSelect','1A')
+    page.click('#langBtn')
+    expect(page.locator('.app-status')).to_contain_text('Offline')
+    expect(page.locator('#scheduleCards')).to_contain_text('Geography')
+    page.evaluate("location.hash='calendar'")
+    expect(page.locator('#eventList')).to_contain_text('Fair')
+    page.evaluate("location.hash='news'")
+    expect(page.locator('#news .app-required')).to_be_visible()
+    page.evaluate("location.hash='home'")
+    expect(page.locator('.course-edit')).to_contain_text('Year 1 A')
+    page.click('#langBtn')
+    page.evaluate("localStorage.mockTitle='Música'")
+    ctx.set_offline(False)
+    expect(page.locator('.app-status')).to_be_hidden()
+    expect(page.locator('.top-entry')).to_be_visible()
+    page.click('.course-intro .primary')
+    expect(page.locator('#scheduleCards')).to_contain_text('Música')
+    page.evaluate("localStorage.mockTitle='error'")
+    page.reload()
+    expect(page.locator('.app-status')).to_contain_text('No se pudo actualizar')
+    expect(page.locator('#scheduleCards')).to_contain_text('Música')
+    expect(page.locator('.top-entry')).to_be_visible()
+    page.evaluate("localStorage.mockTitle='empty'")
+    page.click('.app-status button')
+    expect(page.locator('#scheduleEmpty')).to_be_visible()
+    page.wait_for_function("""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href); return c && !(await c.text()).includes('Música')}""")
+    keys=page.evaluate("""async()=>{let urls=[];for(const key of await caches.keys()){
+      const c=await caches.open(key);urls.push(...(await c.keys()).map(req=>req.url))}return urls}""")
+    assert len(keys)==7 and all(k.startswith(url) and '?' not in k for k in keys),keys
+    page.evaluate("""async()=>{for(const key of await caches.keys()) if(key.startsWith('ipem187:public:')) await caches.delete(key)}""")
+    ctx.set_offline(True)
+    page.goto(url+'index.html#schedule',wait_until='domcontentloaded')
+    expect(page.locator('.app-status')).to_contain_text('No hay horarios')
+    expect(page.locator('#schedule .app-required')).to_be_visible()
+    expect(page.locator('#scheduleCards')).to_be_hidden()
+    assert not errors,errors
+    print('PASS',engine.name,width,'install help, real service worker, offline cold start, calendar, personal timetable, ES/EN, reconnect, server error, empty snapshot, no private cache')
+    ctx.close()
+    profile.cleanup()
+
+with host() as url,sync_playwright() as pw:
+    for engine,width in [(pw.chromium,360),(pw.firefox,1280)]:
+        test(engine,width,url)

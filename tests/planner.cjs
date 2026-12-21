@@ -52,6 +52,43 @@ const setup=require('../scripts/setup-sql.cjs');
   await act('schedule','save',2,[]);
   await act('schedule','publish',3);
   assert.deepEqual(await live(),{calendar:[event],schedule:[]});
+  const upgrade=readFileSync(__dirname+'/../supabase/migrations/20261222000100_contraturno.sql','utf8');
+  await act('schedule','save',4,slots);
+  await db.exec('reset role');
+  await db.exec(upgrade);
+  await db.exec(upgrade);
+  await login(2);
+  assert.deepEqual((await act('schedule','read')).draft,slots);
+  assert.deepEqual(await live(),{calendar:[event],schedule:[]});
+  const first={...lesson,kind:'contraturno',group:'6A',subgroup:'1',title_es:'Marco Jurídico',title_en:'Legal Framework'};
+  const second={...first,subgroup:'2',id:next.id,title_es:'Administración Financiera',title_en:'Financial Management',start:'08:15',end:'08:50'};
+  const pe={...lesson,id:'d'.repeat(32),title_es:'Educación Física',title_en:'Physical Education',group:'6A',kind:'pe',start:'15:00',end:'16:00'};
+  const save=items=>act('schedule','save',5,items);
+  for (const items of [[{...first,group:'4A'}],[{...first,subgroup:'3'}],[{...first,subgroup:1}],
+    [Object.fromEntries(Object.entries(first).filter(([k])=>k!=='subgroup'))],[{...pe,subgroup:'1'}],
+    [first,{...second,day:'2',subgroup:'1'}],[first,{...second,title_es:first.title_es}],[{...pe,kind:'bad'}]]) {
+    await assert.rejects(save(items),{code:'22023'});
+  }
+  for (const row of [{...first,id:pe.id},{...pe,start:'08:55',end:'09:20'},
+    {...lesson,id:pe.id,group:'6A',kind:'break'},{...lesson,id:pe.id,group:'6A'}]) {
+    await assert.rejects(save([first,second,row]),{code:'23P01'});
+  }
+  await save([first]);
+  await assert.rejects(act('schedule','publish',6),{code:'P1871'});
+  const twin={...second,start:first.start,end:first.end};
+  const pair=[first,twin,pe,{...first,id:'e'.repeat(32),day:'1'}, {...second,id:'f'.repeat(32),day:'1'}];
+  await act('schedule','save',6,pair);
+  for (const actor of [0,1]) {
+    await login(actor);
+    assert.deepEqual((await live()).schedule,[]);
+    for(const action of ['read','publish','save','discard'])
+      await assert.rejects(act('schedule',action,7,pair),{code:'42501'});
+  }
+  await login(2);
+  await act('schedule','publish',7);
+  await login(0);
+  assert.deepEqual(await live(),{calendar:[event],schedule:pair});
   await db.close();
+  console.log('PASS paired Contraturno, PE, same times, contained overlaps, legacy snapshots, admin role and drafts');
   console.log('PASS planner access, approval, stale writes, validation, overlap, discard and reinstall');
 })().catch(e=>{console.error(e);process.exitCode=1});

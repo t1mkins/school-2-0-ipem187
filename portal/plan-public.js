@@ -12,7 +12,7 @@ export const eventOrder=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
 export const lessonOrder=(a,b)=>(a.group+a.shift+a.day+a.start).localeCompare(b.group+b.shift+b.day+b.start);
 export const eventId=item=>'event-'+item.id;
 
-export function publicPlan({course,element,icon,tr,supabase}) {
+export function publicPlan({course,element,icon,tr,supabase,app}) {
   let month='';
   let calendar=null;
   let hasSchedule=false;
@@ -186,8 +186,9 @@ export function publicPlan({course,element,icon,tr,supabase}) {
     }
     if (calendar!==null) renderCalendar();
   }
-  function apply(data) {
+  function apply(data,fromDisk=false) {
     generation++;
+    if (app && !fromDisk) app.save(data);
     if (Array.isArray(data.calendar)) {
       calendar=data.calendar.slice().sort(eventOrder);
       month='';
@@ -195,7 +196,7 @@ export function publicPlan({course,element,icon,tr,supabase}) {
     if (Array.isArray(data.schedule)) {
       hasSchedule=true;
       const rows=data.schedule.slice().sort(lessonOrder).map(item=>({
-        ...item,published:true,day:Number(item.day),subject:item.kind==='lesson',
+        ...item,published:true,day:Number(item.day),subject:item.kind!=='break',
         time:timetableText(item.start+'–'+item.end)
       }));
       schedule.splice(0,schedule.length,...rows);
@@ -216,13 +217,22 @@ export function publicPlan({course,element,icon,tr,supabase}) {
   byId('langBtn').addEventListener('click',captions);
   async function load() {
     const token=++generation;
-    const {data,error}=await supabase.rpc('get_school_planner');
+    const {data,error}=app && !navigator.onLine?{error:{status:0}}:await supabase.rpc('get_school_planner');
     if (token!==generation) return;
     if (!error && data) {
       apply(data);
       if (!hasSchedule) course.update('sample');
     }
-    else if (['PGRST202','42883'].includes(error?.code)) course.update('sample');
+    else if (['PGRST202','42883'].includes(error?.code)) {
+      app?.save({schedule:null,calendar:null});
+      course.update('sample');
+    }
+    else if (app) {
+      const cached=await app.fallback();
+      if (token!==generation || !cached) return;
+      apply(cached,true);
+      if (!hasSchedule) course.update('error');
+    }
     else {
       course.update('error');
       for (const id of ['calendar','schedule']) {

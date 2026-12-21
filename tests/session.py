@@ -63,7 +63,7 @@ def check(engine,options,width):
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
             expect(toggle).to_be_visible()
-            expect(page.locator('.panel-version')).to_have_text('Panel 1.7.1')
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.9.0')
             if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()

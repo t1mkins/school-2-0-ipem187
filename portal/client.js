@@ -1,3 +1,5 @@
+import {newsDesk,missingLanguages} from './news-desk.js';
+import {createApp} from './pwa/app.js';
 import {myCourse} from './my-course.js';
 import {accountSecurity,recoveryCallback} from './account-security.js';
 import {schoolPages} from './school-pages.js';
@@ -15,7 +17,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion='Panel 1.7.1';
+const panelVersion=__IPEM_APP__?'Panel 1.9.0 · PWA':'Panel 1.9.0';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -45,6 +47,8 @@ let section = 'home';
 let dirty = false;
 let goBack = null;
 let searchText = '';
+let draftFilter='all';
+let lastSavedDraft=null;
 const roleName=()=>role==='admin'?tr('Administración','Administration'):tr('Redacción','News desk');
 const canLeave=()=>!dirty || window.confirm(tr('¿Salir sin guardar los cambios?','Leave without saving your changes?'));
 window.addEventListener('beforeunload',e=>{
@@ -134,6 +138,11 @@ async function run(action) {
         : tr('Ejecutá planner.sql en Supabase y actualizá esta sección.','Run planner.sql in Supabase and refresh this section.');
       return;
     }
+    if (planning && error.code==='P1871') {
+      feedback.textContent=tr('Agregá las dos materias de Contraturno antes de publicar.',
+        'Add both off-shift subjects before publishing.');
+      return;
+    }
     if (planning && ['22023','22008','23P01'].includes(error.code)) {
       feedback.textContent=tr('Revisá las fechas, los textos y los horarios. No se guardaron los cambios.',
         'Check the dates, text and times. Changes were not saved.');
@@ -143,7 +152,9 @@ async function run(action) {
     if (teamError && (error.code==='P0001' || error.code==='22023')) {
       screen(tr('Equipo y roles','Team & roles'),tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory()));
     }
-    feedback.textContent = error.code==='media'
+    feedback.textContent = error.code==='empty_story'
+      ? tr('Agregá un título, texto o archivo antes de guardar.','Add a title, text or file before saving.')
+      : error.code==='media'
       ? tr('No se guardó la noticia. Verificá la conexión y la instalación de news-media.sql en Supabase.',
         'Story not saved. Check the connection and the news-media.sql installation in Supabase.')
       : teamError && (error.code==='P0001' || error.code==='22023')
@@ -263,6 +274,8 @@ async function refresh() {
   renderFeed();
 }
 function clearAccount() {
+  draftFilter='all';
+  lastSavedDraft=null;
   media.clearPhotos();
   role=null;
   identity='';
@@ -470,19 +483,48 @@ function edit(draft=null,original=null) {
   const source=draft || original;
   const archived=Boolean(original?.archived_at || draft?.parent?.archived_at);
   const fields={};
+  const counts={};
+  const state=element('div','','draft-state');
+  const saved=element('span','','save-state');
+  saved.setAttribute('role','status');
+  let savedText=draft?tr('Borrador guardado','Draft saved'):original?tr('Sin cambios','No changes'):tr('Nuevo borrador','New draft');
+  const quickSave=tool('draft',tr('Guardar y seguir','Save and continue'),saveHere,'save-here');
+  quickSave.setAttribute('aria-keyshortcuts','Control+S Meta+S');
+  state.append(saved,quickSave);
+  form.append(state);
+  form.addEventListener('keydown',event=>{
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s') {
+      event.preventDefault();
+      if (!event.repeat) run(()=>saveHere(event.target));
+    }
+  });
   const languages=element('div','','editor-languages');
   form.append(languages);
   function selectLanguage(code) {
     form.dataset.language=code;
     for (const tab of languages.children) tab.setAttribute('aria-pressed',String(tab.lang===code));
   }
+  const readContent=()=>Object.fromEntries(Object.entries(fields).map(([key,f])=>[key,f.value.trim()]));
   function updateChecks() {
+    const content=readContent();
+    const missing=missingLanguages(content);
     for (const tab of languages.children) {
-      const complete=['title','body'].every(part=>fields[part+'_'+tab.lang].value.trim());
+      const complete=!missing.includes(tab.lang);
       tab.querySelector('svg').style.visibility=complete?'visible':'hidden';
+      tab.setAttribute('aria-label',tab.textContent+' · '+(complete?tr('Completo','Complete'):tr('Incompleto','Incomplete')));
     }
+    for (const [key,f] of Object.entries(fields)) {
+      counts[key].textContent=f.value.length+' / '+f.maxLength;
+      f.setCustomValidity(f.value && !f.value.trim()?tr('Escribí algo más que espacios.','Enter more than spaces.'):'');
+    }
+    const message=dirty?tr('Sin guardar','Unsaved changes'):savedText;
+    if (saved.textContent!==message) saved.textContent=message;
+    state.dataset.dirty=String(dirty);
+    const label=desk.progress(content);
+    if (readiness.textContent!==label) readiness.replaceChildren(desk.status(content));
   }
-  form.oninput=()=>{dirty=true;updateChecks()};
+  form.oninput=e=>{if (e.target.type!=='file') {dirty=true;updateChecks()}};
+  form.addEventListener('mediachange',updateChecks);
   // Reveal the first missing translation before the browser focuses its field.
   form.addEventListener('invalid',()=>{
     const missing=Object.values(fields).find(field=>!field.validity.valid);
@@ -512,14 +554,38 @@ function edit(draft=null,original=null) {
       f.lang=code;
       f.maxLength=header?180:20000;
       fields[key]=f;
+      const count=element('small','','story-count');
+      count.setAttribute('aria-hidden','true');
+      f.before(count);
+      counts[key]=count;
     }
   }
-  selectLanguage(es()?'es':'en');
-  updateChecks();
+  const missing=draft?missingLanguages(draft.content):[];
+  selectLanguage(missing.length===1?missing[0]:es()?'es':'en');
+  const readiness=element('div','','story-readiness');
+  readiness.setAttribute('role','status');
+  form.append(readiness);
   const attachments=media.editor(form,source?.content.media);
-  const readContent=()=>Object.fromEntries(Object.entries(fields).map(([key,f])=>[key,f.value.trim()]));
+  updateChecks();
+  async function saveHere(active=quickSave) {
+    const top=pageArea.scrollTop;
+    saved.textContent=tr('Guardando…','Saving…');
+    try {
+      await save();
+      savedText=tr('Guardado · ','Saved · ')+new Date().toLocaleTimeString(es()?'es-AR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+      requestAnimationFrame(()=>{
+        if (form.isConnected) {
+          if (form.contains(active)) active.focus({preventScroll:true});
+          pageArea.scrollTop=top;
+        }
+      });
+    } finally { updateChecks(); }
+  }
   async function save() {
     const content=readContent();
+    if (!Object.values(content).some(Boolean) && !attachments.items.length) {
+      throw {code:'empty_story'};
+    }
     await attachments.save(content);
     const entry={kind:'news',content};
     if (original) Object.assign(entry,{publication_id:original.id,base_version:original.version});
@@ -527,7 +593,12 @@ function edit(draft=null,original=null) {
     const action=id ? table.update({content}).eq('id',id).eq('state','draft') : table.insert(entry);
     const row=await result(action.select('id').single());
     id=row.id;
+    lastSavedDraft=id;
+    draftFilter='all';
+    searchText='';
     dirty=false;
+    savedText=tr('Borrador guardado','Draft saved');
+    updateChecks();
   }
   submit(form,archived?tr('Guardar en el archivo','Save in archive'):tr('Publicar','Publish'),async()=>{
     const prompt=archived
@@ -543,7 +614,6 @@ function edit(draft=null,original=null) {
       tr('Noticia publicada.','Story published.');
   },button(tr('Guardar borrador','Save draft'),async()=>{
     await save();
-    searchText='';
     await dashboard('draft');
     feedback.textContent=tr('Borrador guardado.','Draft saved.');
   }),tool('eye',tr('Vista previa','Preview'),()=>{
@@ -560,6 +630,7 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  install:'M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6',
   about:'M2 21h20M4 21V9l8-6 8 6v12M10 21v-6h4v6M7 11h1m8 0h1M12 3V1',
   contact:'M5 3h15v18H5zM3 7h4M3 12h4M3 17h4M15 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-6 8a4 4 0 0 1 8 0',
   phone:'M4 3h4l2 5-3 2a16 16 0 0 0 7 7l2-3 5 2v4q0 2-3 1C10 20 4 14 3 6Q2 3 4 3Z',
@@ -610,6 +681,7 @@ function tool(key,text,action,cls='') {
 }
 const localized = (row,field) => row.content[field+(es()?'_es':'_en')] || row.content[field+(es()?'_en':'_es')];
 const titleFor = row => String(localized(row,'title') || tr('Sin título','Untitled'));
+const desk=newsDesk({element,icon,button,tr,titleFor,edit,dashboard});
 const isDraft = row => row.version===undefined;
 const sectionOf = row => isDraft(row)?'draft':row.archived_at?'archive':'news';
 
@@ -681,6 +753,7 @@ function recordItem(row) {
     preview(row.content,()=>dashboard(section));
   const summary=recordSummary(row);
   const heading=summary.querySelector('h3');
+  if (draft) heading.after(desk.status(row.content));
   heading.replaceChildren(button(titleFor(row),open,'record-title'));
   const actions=group();
   if (draft || role==='admin') actions.append(tool('edit',tr('Editar','Edit'),open));
@@ -1068,8 +1141,7 @@ function overview(groups) {
   const today=element('div','','today');
   today.append(icon('calendar'),date[0].toUpperCase()+date.slice(1));
   const totals=element('div','','totals');
-  for (const [key,group] of Object.entries(groups)) {
-    if (key==='archive' && role!=='admin') continue;
+  if (role==='admin') for (const [key,group] of Object.entries(groups)) {
     const entry=button('',()=>dashboard(key),'total');
     entry.dataset.list=key;
     entry.append(element('b',String(group.rows.length)),element('span',group.name));
@@ -1084,11 +1156,16 @@ function overview(groups) {
   const summary=element('div','','news-summary');
   summary.append(element('h2',tr('Noticias','News')),totals);
   const columns=element('div','','overview-lists');
-  for (const key of ['news','draft']) {
+  if (role==='editor') {
+    columns.classList.add('editor-home');
+    columns.append(desk.queue(groups.draft.rows,draftFilter,key=>{draftFilter=key}));
+  }
+  for (const key of role==='editor'?['news']:['news','draft']) {
     const group=groups[key];
     const block=element('section');
     const heading=element('div','','list-heading');
-    const more=button(tr('Ver todo','View all'),()=>dashboard(key));
+    const total=role==='editor'?' ('+group.rows.length+')':'';
+    const more=button(tr('Ver todo','View all')+total,()=>dashboard(key));
     more.append(icon('arrow'));
     more.setAttribute('aria-label',more.textContent+' · '+group.name);
     heading.append(element('h2',key==='news'?tr('Últimas noticias','Latest news'):group.name),more);
@@ -1109,7 +1186,7 @@ function overview(groups) {
     columns.append(block);
   }
   const note=element('small',tr('Prototipo no oficial','Unofficial prototype'),'mobile-note');
-  return role==='admin'?[notebook,planner.shortcuts(),schoolInfo.shortcuts(),summary,columns,note]:[notebook,summary,columns,note];
+  return role==='admin'?[notebook,planner.shortcuts(),schoolInfo.shortcuts(),summary,columns,note]:[notebook,columns,note];
 }
 
 function listing(group) {
@@ -1129,13 +1206,22 @@ function listing(group) {
   function draw() {
     searchText=input.value;
     const query=normalize(searchText.trim());
-    const rows=group.rows.filter(row=>!query ||
-      Object.values(row.content).some(value=>normalize(String(value)).includes(query)));
+    const rows=group.rows.filter(row=>(section!=='draft' || desk.matches(row,draftFilter)) && (!query ||
+      Object.values(row.content).some(value=>normalize(String(value)).includes(query))));
     items.replaceChildren(...rows.map(recordItem));
     if (!rows.length) {
       const empty=element('div','','desk-empty');
       empty.append(icon(query?'search':section),element('p',query ?
         tr('No hay coincidencias.','No matching stories.') : group.empty));
+      if (query || (section==='draft' && draftFilter!=='all')) {
+        empty.querySelector('p').textContent=tr('No hay coincidencias.','No matching stories.');
+        empty.append(button(tr('Limpiar filtros','Clear filters'),()=>{
+          input.value='';
+          draftFilter='all';
+          list.querySelectorAll('.draft-filter').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.filter==='all')));
+          draw();
+        }));
+      }
       items.append(empty);
     }
   }
@@ -1145,7 +1231,10 @@ function listing(group) {
     const target=section==='news'?'archive':'news';
     list.append(tool(target,sectionNames()[target],()=>dashboard(target),'archive-shortcut'));
   }
-  if (group.rows.length) list.append(search);
+  if (group.rows.length) {
+    list.append(search);
+    if (section==='draft') list.append(desk.filters(group.rows,draftFilter,key=>{draftFilter=key;draw()}));
+  }
   list.append(items);
   draw();
   return list;
@@ -1169,6 +1258,7 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
   const admin=role==='admin';
   if (!admin && ['team','archive','calendar','schedule','avisos','about','contact'].includes(next)) next='home';
   if (section!==next) searchText='';
+  if (section!==next && !(section==='home' && next==='draft')) draftFilter='all';
   section=next;
   if (section==='calendar' || section==='schedule') return planner.open(section);
   if (['about','contact'].includes(section)) return schoolInfo.open(section);
@@ -1180,6 +1270,8 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
     result(supabase.from('submissions').select('id,content,publication_id').eq('kind','news').eq('state','draft')),
     result(admin?published():published().is('archived_at',null))
   ]).catch(retry);
+  const recent=drafts.findIndex(row=>row.id===lastSavedDraft);
+  if (recent>0) drafts.unshift(...drafts.splice(recent,1));
   const parents=new Map(all.map(row=>[row.id,row]));
   for (const draft of drafts) draft.parent=parents.get(draft.publication_id);
   const groups={
@@ -1214,7 +1306,8 @@ document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async(
 const security=accountSecurity({projectUrl,client,main:supabase,device,tr,element,icon,tool,button,screen,
   field,submit,feedback,signIn,account,endSession,backTo:fn=>{goBack=fn}});
 const course=myCourse({element,icon,tr,projectUrl});
-const publicPlanner=publicPlan({course,element,icon,tr,supabase});
+const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
+const publicPlanner=publicPlan({course,element,icon,tr,supabase,app});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
@@ -1225,9 +1318,6 @@ const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,fee
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_page',args))});
 course.listen(board.render);
-schoolInfo.load();
-board.load();
-publicPlanner.load();
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);
@@ -1235,5 +1325,13 @@ renderFeed();
 if (recovery) {
   dialog.showModal();
   run(()=>security.receive(recovery));
-} else if (device.remembered) resume().catch(()=>{}); // Retry from the profile button.
-refresh();
+} else if (device.remembered && (!app || navigator.onLine)) resume().catch(()=>{});
+function loadPublic() {
+  publicPlanner.load();
+  if (app && !navigator.onLine) return;
+  schoolInfo.load();
+  board.load();
+  refresh();
+}
+app?.connect(loadPublic);
+loadPublic();

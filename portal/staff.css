@@ -797,3 +797,56 @@ body:has(.course-picker[open]){overflow:hidden}
  .course-options span{transition:background var(--feedback),border-color var(--feedback)}
  .course-picker[open],.has-course :is(.course-intro,.course-sheet){animation:page-in var(--entrance) var(--ease)}
 }
+
+/* News desk. Keep the notebook and lead with the editor's unfinished work. */
+#staff .editor-home{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(26px,4vw,58px)}
+#staff .editor-home .list-heading{min-height:44px;margin-bottom:6px}
+#staff .draft-filters{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--butter);margin-bottom:12px}
+#staff .draft-filter{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 0 auto;color:var(--wine);font-weight:500;font-size:14px;min-height:44px;border-radius:9px}
+#staff .draft-filter[aria-pressed=true]{background:var(--wine);color:var(--paper)}
+#staff .draft-filter:not([aria-pressed=true]):hover{background:var(--paper)}
+.draft-filter span{font-variant-numeric:tabular-nums;font-weight:600}
+.draft-stack .jump:first-child{border-top:0}
+#staff .draft-status{display:flex;align-items:center;gap:6px;color:var(--secondary);font-size:14px;font-weight:500;line-height:1.4}
+#staff .draft-status .icon{width:16px;height:16px;color:var(--wine)}
+#staff .draft-status[data-ready=true] .icon{background:var(--sun);border-radius:50%;padding:2px;stroke-width:2.8}
+#staff :is(.record,.jump) .draft-status{margin-top:5px}
+#staff .draft-stack .stamp{min-height:50px}
+#staff .draft-stack .jump{padding-block:15px}
+#staff .story-count{float:right;color:var(--secondary);font:400 13px/1.6 "DM Sans",sans-serif;font-variant-numeric:tabular-nums}
+#staff .draft-state{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;border-block:1px solid var(--line);margin:-8px 0 18px;padding-block:5px}
+#staff .save-state{font-size:14px;color:var(--secondary);display:flex;align-items:center;gap:8px;line-height:1.3}
+#staff .draft-state[data-dirty=true] .save-state::before{content:"";background:var(--sun);width:9px;height:9px;flex:none;border-radius:50%}
+#staff .tool.save-here{background:var(--butter);padding-inline:12px;gap:8px}
+#staff .tool.save-here:hover{background:var(--sun)}
+.story-readiness{grid-column:1/-1;margin-bottom:18px}
+#staff .story-form .actions button[type=submit]{border-color:transparent}
+@media(max-width:1100px){
+ #staff .editor-home{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+ #staff .draft-filter{gap:5px;font-size:13px}
+ #staff .draft-state{margin:-12px 0 14px}
+ #staff .save-state{font-size:13px}
+ #staff .tool.save-here{font-size:14px;padding-inline:10px}
+ #staff .draft-stack .stamp{min-height:44px}
+ #staff .draft-stack .jump{padding-block:13px}
+ #staff .draft-status{font-size:13px}
+}
+@media(max-width:374px){
+ #staff .tool.save-here{font-size:13px;padding-inline:8px}
+ #staff .draft-filter{gap:4px;font-size:12px}
+}
+
+/* The shift is always the class's main shift, even for a separate PE period. */
+#staff .plan-fields label:has(select[name=subgroup]),.period-hint{grid-column:1/-1}
+.period-hint{background:var(--butter);border-radius:10px;color:var(--ink);font-size:14px;line-height:1.5;padding:12px 14px}
+#staff .plan-pair{margin:10px 14px 14px 0}
+.course-subgroups .course-options{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+.course-subgroups .course-options span{min-height:46px;height:auto;padding:10px 14px;justify-items:start;overflow-wrap:anywhere}
+.course-subgroups .course-options input:checked+span{font-weight:600}
+.course-subgroups legend{display:flex;gap:8px;align-items:center}
+.course-edit{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.course-edit .icon{flex:none}
+.course-next .icon{align-self:center;color:var(--wine)}
+.course-row div{min-width:0;overflow-wrap:anywhere}

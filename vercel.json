@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "school2-contraturno": false
+    }
+  }
+}

@@ -17,6 +17,12 @@ api="""window.fetch=async (input,init)=>{
     if(location.search==='?offline') return Response.json({code:'offline'},{status:500});
     const entry=(start,end,title_es,title_en,kind='lesson')=>({start,end,group:'2B',shift:'T',
       day:'0',kind,room:'22',teacher:'',title_es,title_en});
+    if(location.search==='?groups') return Response.json({calendar:[],schedule:[
+      {...entry('09:00','10:00','Educación Física','Physical Education','pe'),group:'5B'},
+      {...entry('14:00','15:00','Legislación','Law','contraturno'),group:'5B',subgroup:'1'},
+      {...entry('14:10','15:10','Finanzas','Finance','contraturno'),group:'5B',subgroup:'2'},
+      {...entry('15:20','16:00','Matemática','Math'),group:'5B'}
+    ]});
     const event=(id,time)=>({id,date:'2026-03-09',time,title_es:id,title_en:id,detail_es:'',detail_en:''});
     return Response.json({calendar:[event('AllDay',''),event('Past','10:00'),event('Future','18:00')],schedule:[
       entry('14:50','15:00','Recreo','Break','break'),
@@ -97,6 +103,25 @@ def check(engine,width):
     page.reload()
     expect(get('.course-intro h1')).to_have_text('Matemática')
     get('#langBtn').click()
+    expect(get('.course-intro h1')).to_have_text('Mathematics')
+    page.goto(url+'?groups')
+    page.click('.course-edit')
+    pick('5')
+    page.check('.course-picker [name=subgroup][value="2"]')
+    snap('groups')
+    page.click('.course-picker .primary')
+    expect(get('.course-summary h1')).to_have_text('Finance')
+    expect(get('.course-sheet')).to_contain_text('Physical Education')
+    expect(get('.course-sheet')).not_to_contain_text('Law')
+    expect(get('.course-next')).to_contain_text('Math')
+    page.reload()
+    expect(get('.course-edit')).to_contain_text('Finance')
+    snap('personal')
+    page.click('.course-edit')
+    pick()
+    expect(get('.course-subgroups input')).to_have_count(0)
+    page.click('.course-picker .primary')
+    page.goto(url)
     expect(get('.course-intro h1')).to_have_text('Mathematics')
     page.clock.fast_forward(25*60000+100)
     expect(get('.course-intro h1')).to_have_text('Break')

@@ -355,6 +355,15 @@ select:hover{border-color:var(--wine)}
 .turns{display:flex;background:#fffef9;padding:4px;border-radius:12px;gap:4px}
 .turns button,.paper-options b{font-size:15px;font-weight:500;min-height:44px;border-radius:8px;flex:1}
 .turns button:not(.selected):hover,.paper-options label:hover input:not(:checked)+b{background:var(--butter)}
+.subgroup-filter{display:flex;align-items:center;gap:12px;margin-top:12px;color:var(--wine);font-size:15px;font-weight:500}
+.subgroup-filter select{min-width:0;max-width:360px;font-size:16px}
+.period-mark{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;color:var(--wine)}
+.period-mark.split{display:flex;font-size:12px;line-height:1.3;font-weight:500;margin-bottom:4px}
+.period-mark.sport{margin-right:6px}
+.period-mark .icon{width:16px;height:16px;flex:none}
+.weekly-period+.weekly-period{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.lesson-subject,.lesson-main,.weekly-period,.subgroup-filter,.sched-info,.lesson>span,.lesson>small{overflow-wrap:anywhere;min-width:0}
+@media(max-width:540px){.subgroup-filter{display:block}.subgroup-filter select{margin-top:6px;max-width:none}}
 .sched-info{font:500 16px/24px "DM Sans",system-ui,sans-serif;color:var(--wine);margin:24px 0 16px}
 .schedule-empty{padding:32px 16px;text-align:center}
 .schedule-empty p{margin-bottom:16px}
@@ -1054,6 +1063,7 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
   </div>
   <label><span data-i18n="thDay"><x-es class="es">Día</x-es><x-en class="en" lang="en">Day</x-en></span><select id="daySelect"></select></label>
  </div>
+ <label class="subgroup-filter" hidden><span data-i18n="contraturno"><x-es class="es">Contraturno</x-es><x-en class="en" lang="en">Off-shift classes</x-en></span><select id="subgroupSelect"></select></label>
  <p class="sched-info" id="scheduleInfo" role="status"></p>
  <div class="schedule-empty" id="scheduleEmpty" hidden>
   <p role="status" data-i18n="empty"><x-es class="es">No hay horarios cargados para estos filtros</x-es><x-en class="en" lang="en">No timetable data matches these filters</x-en></p>
@@ -1221,6 +1231,10 @@ const translations = {
     "scheduleDemo": "Horarios de ejemplo sin confirmar por la escuela",
     "thDay": "Día",
     "thTime": "Horario",
+    "contraturno": "Contraturno",
+    "subgroup": "Grupo",
+    "allGroups": "Ambos grupos",
+    "pe": "Educación Física",
     "thSubject": "Materia",
     "thTeacher": "Docente",
     "thRoom": "Aula",
@@ -1346,6 +1360,10 @@ const translations = {
     "scheduleDemo": "Sample timetable awaiting school confirmation",
     "thDay": "Day",
     "thTime": "Time",
+    "contraturno": "Off-shift classes",
+    "subgroup": "Group",
+    "allGroups": "Both groups",
+    "pe": "Physical Education",
     "thSubject": "Subject",
     "thTeacher": "Teacher",
     "thRoom": "Room",
@@ -1452,7 +1470,39 @@ function timetableText(value) {
   return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 }
 const teacherLabel = row => row.published ? timetableText(row.teacher || '—') : label('teacher');
-const subjectLabel = row => row.published ? timetableText(row['title_'+lang]) : row.subject ? subjects[row.subject][lang === 'es' ? 0 : 1] : label('break');
+// The saved class gives the initial filter. Browsing never changes the preference.
+let timetableChoice=null;
+function classSubjects(group,turn) {
+  if (!/^[56]/.test(group)) return [];
+  const subjects=new Map();
+  for (const row of schedule) {
+    if (row.group===group && row.shift===turn && row.kind==='contraturno')
+      subjects.set(row.subgroup,row);
+  }
+  return ['1','2'].map(id=>subjects.get(id)).filter(Boolean);
+}
+function subgroupFilter(group) {
+  const select=byId('subgroupSelect');
+  const options=classSubjects(group,shift);
+  const scope=group+shift;
+  const initial=timetableChoice?.group===group && timetableChoice.shift===shift ? timetableChoice.subgroup : '';
+  const selected=select.dataset.scope===scope ? select.value : initial;
+  select.parentNode.hidden=options.length<2;
+  select.dataset.scope=options.length===2?scope:'';
+  if (options.length<2) return '';
+  updateOptions(select,[['',label('allGroups')],...options.map(r=>[r.subgroup,r['title_'+lang]])]);
+  select.value=options.some(r=>r.subgroup===selected)?selected:'';
+  return select.value;
+}
+function periodMark(row) {
+  if (row.kind!=='contraturno' && row.kind!=='pe') return '';
+  const split=row.kind==='contraturno';
+  const path=split?'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14':
+    'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7l5 4-2 6H9l-2-6 5-4ZM12 7V2M7 11l-4-2m14 2 4-2M9 17l-2 3m8-3 2 3';
+  const text=split?label('contraturno')+' · '+label('subgroup')+' '+timetableText(row.subgroup):'';
+  return `<span class="period-mark ${split?'split':'sport'}"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="${path}"/></svg>${text}</span>`;
+}
+const subjectLabel = row => row.published ? periodMark(row)+ timetableText(row['title_'+lang]) : row.subject ? subjects[row.subject][lang === 'es' ? 0 : 1] : label('break');
 const roomLabel = row => row.published ? (row.room ? label('thRoom') + ' ' + timetableText(row.room) : '—') : row.room ? label('thRoom') + ' ' + row.room : label('yard');
 let lang = 'es';
 let shift = 'M';
@@ -1490,9 +1540,9 @@ function weeklyTable(rows, days) {
   const lines = times.map(time => {
     const period = rows.filter(r => r.time === time);
     const cells = days.map(day => {
-      const row = period.find(r => r.day === day);
-      if (!row) return '<td>—</td>';
-      return `<td>${subjectLabel(row)}${row.subject ? `<small>${roomLabel(row)}</small>` : ''}</td>`;
+      const simultaneous = period.filter(r => r.day === day);
+      if (!simultaneous.length) return '<td>—</td>';
+      return '<td>'+simultaneous.map(row=>`<div class="weekly-period">${subjectLabel(row)}${row.subject ? `<small>${roomLabel(row)}</small>` : ''}</div>`).join('')+'</td>';
     }).join('');
     return `<tr class="${period.some(r => r.subject) ? '' : 'break'}"><th scope="row">${time}</th>${cells}</tr>`;
   }).join('');
@@ -1513,8 +1563,13 @@ function detailTable(rows) {
 function dayCard(rows, day) {
   const entries = rows.filter(r => r.day === day);
   const count = entries.filter(r => r.subject).length;
+  let total=count+' '+label(count===1?'lesson':'lessons');
+  if (!byId('subgroupSelect').value && entries.some(r=>r.kind==='contraturno')) {
+    const [one,two]=['1','2'].map(id=>entries.filter(r=>r.subject && (r.kind!=='contraturno' || r.subgroup===id)).length);
+    total=one===two?one+(lang==='es'?' por grupo':' per group'):'G1 · '+one+' / G2 · '+two;
+  }
   const heading = `<h2 class="schedule-day-title">${label('days')[day]}
-    <span class="schedule-day-count">${count} ${label(count === 1 ? 'lesson' : 'lessons')}</span></h2>`;
+    <span class="schedule-day-count">${total}</span></h2>`;
   const lessons = entries.map(r => {
     const details = r.subject && view === 'detail'
       ? `<div class="lesson-details">${teacherLabel(r)} · ${roomLabel(r)}</div>` : '';
@@ -1534,7 +1589,9 @@ function renderSchedule() {
   }
   const day = byId('daySelect').value;
   const days = day === 'all' ? [0,1,2,3,4] : [Number(day)];
-  const rows = schedule.filter(r => r.group === group && r.shift === shift && days.includes(r.day));
+  const subgroup=subgroupFilter(group);
+  const rows = schedule.filter(r => r.group === group && r.shift === shift && days.includes(r.day)
+    && (!subgroup || r.kind!=='contraturno' || r.subgroup===subgroup));
   const empty = !rows.some(r => r.subject);
   document.querySelectorAll('[data-view], [data-shift]').forEach(button => {
     const active = button.dataset.view === view || button.dataset.shift === shift;
@@ -1543,9 +1600,11 @@ function renderSchedule() {
   });
   const summary = [groupLabel(group), label('turn' + shift), byId('daySelect').selectedOptions[0].text];
   if (!empty) {
-    const times = rows.map(r => r.time).sort();
-    summary.push(times[0].split('–')[0] + '–' + times[times.length - 1].split('–')[1]);
+    const start=rows.map(r=>r.time.slice(0,5)).sort()[0];
+    const end=rows.map(r=>r.time.slice(-5)).sort().pop();
+    summary.push(start+'–'+end);
   }
+  if (subgroup) summary.push(label('subgroup')+' '+subgroup);
   byId('scheduleInfo').textContent = summary.join(' · ');
   byId('scheduleEmpty').hidden = !empty;
   byId('results').hidden = empty;
@@ -1579,7 +1638,7 @@ document.querySelectorAll('[data-shift]').forEach(button => button.onclick = () 
   shift = button.dataset.shift;
   renderSchedule();
 });
-byId('daySelect').onchange = byId('classSelect').onchange = renderSchedule;
+byId('subgroupSelect').onchange = byId('daySelect').onchange = byId('classSelect').onchange = renderSchedule;
 byId('resetFilters').onclick = () => {
   byId('daySelect').value = 'all';
   byId('classSelect').value = classes[0];

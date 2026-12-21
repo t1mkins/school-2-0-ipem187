@@ -5,12 +5,14 @@ import {dirname, join} from 'node:path';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = file => readFile(join(root,file),'utf8');
+const app=process.argv.includes('--pwa');
 const js = await build({
+  define:{__IPEM_APP__:String(app)},
   entryPoints:[join(root,'client.js')], bundle:true, platform:'browser',
   format:'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
 });
 const code = js.outputFiles[0].text;
-const css = await read('staff.css');
+const css = await read('staff.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
 let template = await read('../demo/index.html');
 // Remove sample stories from both locations before loading the test feed.
@@ -30,13 +32,27 @@ for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
 }
 const dir = join(root,'dist');
 await mkdir(dir,{recursive:true});
+if (app) {
+  template=template.replace('</head>',`
+    <meta name="ipem-public-shell" content="1">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="IPEM 187">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    </head>`);
+  const {buildApp}=await import('./pwa/build.mjs');
+  await buildApp(dir,template);
+}
 const inviteSource = await read('../supabase/functions/invite-staff/index.ts');
 const mediaSQL = await read('../supabase/migrations/20261218000500_news_media.sql');
 const setup = (await read('setup.html'))
   .replace('MEDIA_SQL',()=>mediaSQL.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('INVITE_SOURCE',()=>inviteSource.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('PORTAL_BASE64',()=>Buffer.from(template).toString('base64'));
-await writeFile(join(dir,'setup.html'),setup);
+await writeFile(join(dir,app?'setup-pwa.html':'setup.html'),app?
+  setup.replace('Обнови сайт','IPEM 187 · PWA').replace('Открой скачанный index.html в браузере.',
+    'Помести index.html в папку pwa рядом с sw.js и manifest.webmanifest. Приложение работает по HTTPS.'):setup);
 const installer=await read('planner-install.html');
 async function installPage(name,file,title,note,result=name+' ready') {
   const sql=await read('../supabase/migrations/'+file);
@@ -50,3 +66,5 @@ await installPage('avisos','20261220000200_notices.sql','Объявления ·
   'Скрипт добавляет объявления для администратора. Требуется установленный модуль фотографий и PDF для новостей.');
 await installPage('escuela','20261220000300_school_pages.sql','О школе и контакты · 1.6',
   'Скрипт добавляет два раздела с черновиками для администрации. Требуется установленный модуль фотографий для новостей.','school pages ready');
+await installPage('contraturno','20261222000100_contraturno.sql','Расписание · 1.9.0',
+  'Обновление для существующего модуля расписания. Сначала нужен planner ready. Для PWA обнови все файлы сайта из ZIP.');

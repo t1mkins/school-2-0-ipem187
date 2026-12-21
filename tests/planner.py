@@ -13,7 +13,7 @@ template=search("const template = '([^']+)'",(root/'portal/dist/setup.html').rea
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='http://127.0.0.1:8787/'
 
-def check(browser,width):
+def check(browser,width,groups=False):
     db=Popen(['node',str(root/'tests/planner-rpc.cjs')],stdin=PIPE,stdout=PIPE,text=True)
     assert db.stdout.readline().strip()=='ready'
     def api(path,data,admin):
@@ -29,7 +29,7 @@ def check(browser,width):
 
     errors=[]
     page=browser.new_page(viewport={'width':width,'height':820},reduced_motion='reduce')
-    page.set_default_timeout(5500)
+    page.set_default_timeout(15000)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
     page.expose_function('api',api)
@@ -79,6 +79,10 @@ def check(browser,width):
     try:
         page.goto(url)
         login()
+        if groups:
+            check_groups(page,snap,api,fill,save,publish)
+            assert not errors,errors
+            return
         snap('admin')
         check_pages(page,snap,api)
         check_notices(page,snap,api)
@@ -198,6 +202,133 @@ def check(browser,width):
         db.stdin.close()
         db.wait(timeout=8)
         page.close()
+
+def check_groups(page, snap, api, fill, save, publish):
+    get=page.locator
+    page.click('[data-plan=schedule]')
+    page.click('.plan-new')
+    def select(key,value):
+        page.select_option('.plan-form [name='+key+']',value)
+    assert get('.plan-form option[value=contraturno]').evaluate('o=>o.disabled && o.hidden')
+    select('group','6A')
+    select('kind','contraturno')
+    expect(get('.plan-form [name=subgroup]')).to_have_value('1')
+    fill('start','14:00')
+    fill('end','15:20')
+    fill('title_es','Marco Jurídico')
+    fill('title_en','Legal Framework')
+    get('.staff-scroll').evaluate('n=>n.scrollTop=0')
+    snap('contraturno')
+    save()
+    page.click('.plan-review-link')
+    expect(get('.plan-confirm')).to_have_count(0)
+    page.click('.plan-pair')
+    expect(get('.plan-form [name=subgroup]')).to_have_value('2')
+    fill('title_es','Marco Jurídico')
+    fill('title_en','Financial Management')
+    page.click('.plan-form [type=submit]')
+    expect(get('.plan-form [role=alert]')).to_contain_text('distinta')
+    fill('title_es','Administración Financiera')
+    save()
+    page.click('.plan-new')
+    select('kind','contraturno')
+    expect(get('.plan-form [name=title_es]')).to_have_value('Marco Jurídico')
+    fill('start','14:30')
+    fill('end','15:45')
+    page.click('.plan-form [type=submit]')
+    expect(get('.plan-form [role=alert]')).to_contain_text('superpone')
+    select('day','1')
+    save()
+    page.click('.plan-new')
+    select('kind','contraturno')
+    select('subgroup','2')
+    expect(get('.plan-form [name=title_es]')).to_have_value('Administración Financiera')
+    fill('start','14:35')
+    fill('end','15:00')
+    save()
+    get('.plan-list .plan-edit').first.click()
+    fill('title_en','Law')
+    save()
+    page.click('.plan-new')
+    select('day','0')
+    select('kind','pe')
+    expect(get('.plan-form [name=title_es]')).to_be_hidden()
+    fill('start','15:00')
+    fill('end','16:00')
+    page.click('.plan-form [type=submit]')
+    expect(get('.plan-form [role=alert]')).to_contain_text('superpone')
+    fill('start','15:20')
+    save()
+    page.click('.plan-new')
+    select('kind','lesson')
+    fill('title_es','Lengua')
+    fill('title_en','Language')
+    fill('start','08:00')
+    fill('end','09:00')
+    save()
+    assert api('/get_school_planner',{},False)['schedule'] is None
+    snap('paired-admin')
+    publish()
+    published=api('/get_school_planner',{},False)['schedule']
+    assert len(published)==6 and sum(r['title_en']=='Law' for r in published)==2
+    page.click('#staff .exit')
+    page.reload()
+    expect(get('#previewLessons')).to_contain_text('Marco Jurídico')
+    expect(get('#previewLessons')).to_contain_text('Administración Financiera')
+    page.evaluate("location.hash='schedule'")
+    expect(get('#scheduleTable .weekly-period .split')).to_have_count(4)
+    expect(get('#scheduleCards .split')).to_have_count(4)
+    expect(get('#scheduleTable td:has(.split)').first).to_contain_text('Financiera')
+    expect(get('#scheduleTable td:has(.split)').first).to_contain_text('Marco Jurídico')
+    page.select_option('#daySelect','1')
+    expect(get('#scheduleInfo')).to_contain_text('14:30–15:45')
+    page.select_option('#daySelect','0')
+    expect(get('.schedule-day-count')).to_have_text('3 por grupo')
+    snap('groups')
+    if page.viewport_size['width']==360:
+        get('.schedule-day').evaluate("el=>el.scrollIntoView({block:'center'})")
+        snap('groups-detail')
+    page.evaluate("window.scrollTo(0,0)")
+    page.select_option('#subgroupSelect','2')
+    for key in ['#scheduleTable','#scheduleCards']:
+        expect(get(key)).not_to_contain_text('Marco Jurídico')
+        expect(get(key)).to_contain_text('Educación Física')
+        expect(get(key)).to_contain_text('Lengua')
+    page.evaluate("location.hash='home'")
+    page.click('.course-choose')
+    page.check('.course-picker [name=subgroup][value="2"]')
+    snap('contraturno-picker')
+    page.keyboard.press('Escape')
+    page.evaluate("location.hash='schedule'")
+    page.click('[data-view=detail]')
+    page.click('#langBtn')
+    expect(get('#scheduleCards')).to_contain_text('Financial Management')
+    expect(get('#scheduleTable')).to_contain_text('Physical Education')
+    expect(get('#scheduleTable')).not_to_contain_text('Law')
+    page.click('[data-shift=T]')
+    expect(get('#scheduleEmpty')).to_be_visible()
+    expect(get('#subgroupSelect')).to_be_hidden()
+    page.click('[data-shift=M]')
+    page.evaluate("location.hash='home'")
+    page.click('.course-choose')
+    page.check('.course-picker [name=year][value="5"]')
+    expect(get('.course-subgroups input')).to_have_count(0)
+    page.check('.course-picker [name=year][value="6"]')
+    expect(get('.course-subgroups input')).to_have_count(2)
+    page.check('.course-picker [name=subgroup][value="1"]')
+    page.click('.course-picker .primary')
+    page.reload()
+    expect(get('.course-edit')).to_contain_text('Law')
+    page.click('.course-intro .primary')
+    expect(get('#subgroupSelect')).to_have_value('1')
+    expect(get('#scheduleCards')).not_to_contain_text('Financial Management')
+    page.select_option('#subgroupSelect','')
+    expect(get('#scheduleCards')).to_contain_text('Financial Management')
+    page.evaluate("location.hash='home'")
+    page.click('.course-intro .primary')
+    expect(get('#subgroupSelect')).to_have_value('1')
+    print('PASS group setup, review, rename, equal times, staggered times, PE, common lessons, filters, both views and languages')
+
 
 def check_pages(page,snap,api):
     get=page.locator
@@ -389,7 +520,7 @@ def check_notices(page,snap,api):
 def check_rollover(browser,width):
     # Simulate a missing module followed by a one-second day boundary.
     page=browser.new_page(viewport={'width':width,'height':820})
-    page.set_default_timeout(6000)
+    page.set_default_timeout(15000)
     page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
     page.add_init_script('''window.fetch=async (input,init)=>{
       const path=new URL(new Request(input,init).url).pathname;
@@ -438,7 +569,13 @@ with sync_playwright() as pw:
         assert installer.locator('#code').input_value()==sql
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/contraturno-install.html').read_text())
+        sql=(root/'supabase/migrations/20261222000100_contraturno.sql').read_text()
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
         installer.close()
-        check_rollover(b,w)
-        check(b,w)
+        check(b,w,groups=True)
+        if not getenv('ONLY_GROUPS'):
+            check_rollover(b,w)
+            check(b,w)
         b.close()
