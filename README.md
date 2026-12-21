@@ -1,13 +1,22 @@
-# School 2.0 · IPEM 187 José Américo Malanca
+# School 2.0 · IPEM 187 · 1.7.3
 
-## Español
+**Prototipo no oficial / Unofficial prototype**
 
-Prototipo no oficial del portal escolar. Incluye navegación en español e inglés y una vista del horario por curso, división, turno y día. Los horarios, avisos y eventos de la demo son ejemplos, no datos confirmados por la escuela.
+Rama de distribución para el proyecto existente de Vercel. Contiene la plantilla de la aplicación, el manifiesto, los íconos y el service worker. La configuración del proyecto de Supabase se agrega durante la compilación. El directorio público es `dist`.
 
-Para probarlo, descargá [`demo/index.html`](demo/index.html) y abrilo en tu navegador. No requiere instalación ni servidor. Las fuentes de Google son opcionales para la visualización.
+## Configuración
 
-## English
+1. En Vercel, configurá `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` para el entorno que vayas a usar. Usá solo la URL del proyecto sin barra final y la clave publicable del navegador. Nunca uses una clave secreta o de servicio.
+2. Usá la rama `school2-vercel` y la raíz del repositorio. El ajuste de framework es **Other**. El archivo `vercel.json` define el comando de compilación y la carpeta de salida.
+3. Comprobá que la vista previa muestre **Panel 1.7.3 · PWA** en el acceso del personal. Verificá el dominio antes de pasar a producción.
 
-Unofficial school portal prototype. It includes Spanish and English navigation and a timetable you can filter by class, group, shift, and day. Demo timetables, notices, and events are samples, not school-confirmed information.
+## Prueba local
 
-To try it, download [`demo/index.html`](demo/index.html) and open it in your browser. No installation or server is required. Google Fonts are optional for display.
+Con Node.js 22 o posterior y un archivo de configuración local fuera del repositorio, ejecutá lo siguiente.
+
+```sh
+node --env-file=../IPEM187-Vercel-settings.txt build.mjs
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
+```
+
+Abrí http://127.0.0.1:4173/ en el navegador. Solo el resultado compilado contiene la configuración pública de Supabase. Los cambios en el panel con una cuenta real afectan al proyecto configurado.

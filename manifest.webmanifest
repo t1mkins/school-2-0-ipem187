@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "IPEM 187 · José Américo Malanca",
+  "short_name": "IPEM 187",
+  "description": "School 2.0 · Horarios, calendario, noticias y avisos. Prototipo no oficial.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffdf5",
+  "theme_color": "#fff4c6",
+  "categories": ["education"],
+  "icons": [
+    {"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"./icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Horarios","url":"./#schedule"},
+    {"name":"Calendario","url":"./#calendar"},
+    {"name":"Avisos","url":"./#announcements"}
+  ]
+}
