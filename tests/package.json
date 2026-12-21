@@ -2,7 +2,7 @@
   "name": "school2-database-tests",
   "private": true,
   "scripts": {
-    "test": "node editorial.cjs && node news.cjs && node invite.mjs && node media.cjs && node planner.cjs && node notices.cjs && node school-pages.cjs"
+    "test": "node editorial.cjs && node news.cjs && node invite.mjs && node media.cjs && node planner.cjs && node changes.cjs && node notices.cjs && node school-pages.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3"

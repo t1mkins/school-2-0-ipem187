@@ -1,3 +1,4 @@
+import {addDays,datedRows} from './dated.js';
 import {dateLabel,schoolClock} from './plan-public.js';
 
 // This is a browser preference, independent of staff authentication.
@@ -44,6 +45,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
     if (!saved) return;
     byId('classSelect').value=saved.group;
     byId('daySelect').value=day;
+    timetableWeek?.reset();
     shift=saved.shift;
     view=day==='all'?'week':'detail';
     renderSchedule();
@@ -143,13 +145,24 @@ export function myCourse({element,icon,tr,projectUrl}) {
     const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
     const ready=source==='published'||source==='sample';
     const rows=ready?schedule.filter(row=>row.group===saved.group && row.shift===saved.shift):[];
-    const daily=rows.filter(row=>row.day===day);
+    const changes=source==='published' && timetableWeek?timetableWeek.forClass(saved.group,saved.shift):[];
+    const daily=changes.length?datedRows(rows,changes,date):rows.filter(row=>row.day===day);
+    const notices=changes.filter(c=>c.date===date || c.target===date);
     const start=row=>row.time.slice(0,5);
     const end=row=>row.time.slice(-5);
     const now=daily.find(row=>start(row)<=time && time<end(row));
     const next=daily.find(row=>row.subject && start(row)>time);
     const lessons=daily.filter(row=>row.subject);
-    const later=rows.find(row=>row.subject && row.day>day) || rows.find(row=>row.subject);
+    let later;
+    if (!now && !next && rows.some(r=>r.subject)) {
+      // Each dated exception can eliminate at most one weekly occurrence.
+      for (let i=1;i<=7*(changes.length+1) && !later;i++) {
+        const candidate=addDays(date,i);
+        const upcoming=changes.length?datedRows(rows,changes,candidate):rows.filter(r=>r.day===(day+i)%7);
+        const first=upcoming.find(r=>r.subject);
+        if (first) later={...first,date:candidate};
+      }
+    }
     const status=element('div','','course-status');
     const title=element('h1');
     const detail=element('p');
@@ -181,10 +194,14 @@ export function myCourse({element,icon,tr,projectUrl}) {
         tr('Sin clases para hoy','No lessons today');
       detail.textContent=later?tr('Según el horario semanal','According to the weekly timetable'):
         tr('No hay clases cargadas para este curso y turno.','No lessons listed for this class and shift.');
-      if (later) following.append(element('b',label('days')[later.day]+' · '+start(later)),subject(later));
+      if (later) {
+        const when=label('days')[later.day]+(changes.length?' '+dateLabel(later.date,{day:'numeric',month:'short'}):'');
+        following.append(element('b',when+' · '+start(later)),subject(later));
+      }
     }
     if (source==='sample') status.prepend(tr('Ejemplo','Sample')+(status.textContent?' · ':''));
     summary.replaceChildren(status,title,detail,following);
+    for (const c of notices) summary.append(timetableWeek.card(c));
     if (temporary) summary.append(element('small',tr('Disponible solo en esta pestaña.','Only saved in this tab.')));
     for (const row of daily) {
       const line=element('div','','course-row');
@@ -201,8 +218,8 @@ export function myCourse({element,icon,tr,projectUrl}) {
     }
     if (!daily.length) list.append(element('p',!ready?title.textContent:tr('No hay clases en el horario de hoy.','No lessons scheduled today.')));
     // Keep the detail link focused across minute updates.
-    link.hidden=!lessons.length;
-    if (lessons.length) {
+    link.hidden=!lessons.length && !notices.length;
+    if (!link.hidden) {
       link.onclick=()=>useSchedule(String(day));
       link.replaceChildren(tr('Ver detalle de hoy','View today’s details'),icon('arrow'));
     }

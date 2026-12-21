@@ -1457,6 +1457,8 @@ const roomLabel = row => row.published ? (row.room ? label('thRoom') + ' ' + tim
 let lang = 'es';
 let shift = 'M';
 let view = 'week';
+// The connected portal can supply the selected week's dated lessons.
+let timetableWeek = null;
 
 function updateOptions(select, options) {
   const previous = select.value;
@@ -1467,7 +1469,7 @@ function updateOptions(select, options) {
 
 function renderPreview() {
   const group = byId('quickClass').value;
-  const available = schedule.filter(r => r.group === group && r.subject);
+  const available = (timetableWeek?.current() ?? schedule).filter(r => r.group === group && r.subject);
   const first = available[0];
   const lessons = available.filter(r => r.shift === first.shift && r.day === first.day);
   if (!schedule.length || schedule[0].published) {
@@ -1534,7 +1536,8 @@ function renderSchedule() {
   }
   const day = byId('daySelect').value;
   const days = day === 'all' ? [0,1,2,3,4] : [Number(day)];
-  const rows = schedule.filter(r => r.group === group && r.shift === shift && days.includes(r.day));
+  const source = timetableWeek?.rows(group, shift, days) ?? schedule;
+  const rows = source.filter(r => r.group === group && r.shift === shift && days.includes(r.day));
   const empty = !rows.some(r => r.subject);
   document.querySelectorAll('[data-view], [data-shift]').forEach(button => {
     const active = button.dataset.view === view || button.dataset.shift === shift;
@@ -1563,7 +1566,8 @@ byId('quickClass').onchange = () => {
   renderSchedule();
 };
 byId('openPreview').onclick = () => {
-  const first = schedule.find(r => r.group === byId('quickClass').value && r.subject);
+  timetableWeek?.reset();
+  const first = (timetableWeek?.current() ?? schedule).find(r => r.group === byId('quickClass').value && r.subject);
   if (!first) return;
   shift = first.shift;
   view = 'detail';
@@ -1581,6 +1585,7 @@ document.querySelectorAll('[data-shift]').forEach(button => button.onclick = () 
 });
 byId('daySelect').onchange = byId('classSelect').onchange = renderSchedule;
 byId('resetFilters').onclick = () => {
+  timetableWeek?.reset();
   byId('daySelect').value = 'all';
   byId('classSelect').value = classes[0];
   shift = 'M';

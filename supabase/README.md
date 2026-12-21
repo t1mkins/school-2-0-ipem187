@@ -30,7 +30,13 @@ La función pública `get_school_notices()` devuelve los avisos vigentes y los s
 
 Después de configurar los roles, aplicá [planner.sql](migrations/20261220000100_planner.sql) en el proyecto existente. El resultado es `planner ready`. No repitas la instalación inicial. La migración se puede volver a ejecutar y no modifica las noticias ni las cuentas.
 
-El portal lee `get_school_planner()`. La respuesta solo incluye las dos versiones publicadas. Cada sección se almacena en una fila de `school_private.planner`, con RLS y sin permisos directos para los clientes. `manage_school_plan` comprueba el rol de administración, bloquea la fila y valida la revisión, los campos y los horarios. Solo administración puede leer el borrador compartido, cambiarlo, descartarlo o publicarlo. Puede hacerlo una misma persona. Esta función es independiente del flujo anterior de sugerencias de horarios en `submissions`, que el portal no usa. Los datos de prueba se mantienen separados hasta la primera publicación.
+El portal lee `get_school_planner()`. La respuesta incluye únicamente información publicada. Cada sección se almacena en una fila de `school_private.planner`, con RLS y sin permisos directos para los clientes. `manage_school_plan` comprueba el rol de administración, bloquea la fila y valida la revisión, los campos y los horarios. Solo administración puede leer el borrador compartido, cambiarlo, descartarlo o publicarlo. Puede hacerlo una misma persona. Esta función es independiente del flujo anterior de sugerencias de horarios en `submissions`, que el portal no usa. Los datos de prueba se mantienen separados hasta la primera publicación.
+
+## Cambios por fecha
+
+Después de planner.sql aplicá [changes.sql](migrations/20261221000100_timetable_changes.sql). Esperá `IPEM 187 | changes ready`. Esta actualización reemplaza las funciones del planificador. Si se reinstala planner.sql, aplicá changes.sql al final.
+
+La fila del horario guarda `changes_draft` y `changes_live`. Los cambios y el horario comparten el bloqueo y la revisión, pero se publican por separado. Solo administración puede usar `manage_school_plan` con `part='changes'`. Las familias reciben los cambios publicados en `get_school_planner()`. Cada cambio toma una clase publicada como referencia. Se verifican fecha, día, duplicados y superposiciones por curso, división y turno, incluso entre traslados y recreos. Las aulas y docentes compartidos entre cursos requieren control manual. Al publicar otro horario semanal se retiran los cambios vencidos según la fecha de Córdoba.
 
 ## Instalación en un proyecto nuevo de prueba
 

@@ -797,3 +797,33 @@ body:has(.course-picker[open]){overflow:hidden}
  .course-options span{transition:background var(--feedback),border-color var(--feedback)}
  .course-picker[open],.has-course :is(.course-intro,.course-sheet){animation:page-in var(--entrance) var(--ease)}
 }
+
+/* Dated changes share the weekly planner's visual hierarchy. */
+.dated-week{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:12px;max-width:468px;margin:18px auto;text-align:center;color:var(--wine)}
+.dated-week strong{display:block;font-size:16px}
+.dated-week .text-link{min-height:40px;text-decoration:underline;text-underline-offset:4px}
+.change-card{padding:14px 16px;background:var(--butter);color:var(--ink);border-radius:10px;line-height:1.4;overflow-wrap:anywhere}
+.change-card b{display:block;color:var(--wine);margin-bottom:4px}
+.change-card strong{display:block;font-weight:500}
+.change-card p,.course-summary .change-card p:not(:empty){margin:4px 0;font-size:14px}
+.change-card .change-to{font-weight:600;color:var(--wine)}
+.dated-notes:not(:empty){display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.course-summary .change-card{max-width:440px;background:var(--paper);margin-top:14px}
+#staff .plan-dated{margin:0 0 20px;background:var(--butter)}
+#staff .changes-desk>.plan-commands{margin-top:18px}
+#staff .changes-desk>p{max-width:55ch}
+.change-record{padding:14px 0;border-bottom:1px solid var(--line)}
+.change-record .change-card{margin:6px 0}
+#staff .change-record .tool{margin-right:16px}
+#staff .change-form .plan-fields label:has(select[name=lesson],select[name=action],input[name=target]),.change-source{grid-column:1/-1}
+.change-source{font-size:14px;margin-top:-8px}
+@media(max-width:680px){
+ .dated-week{gap:6px}
+ .dated-week strong{font-size:14px}
+ #staff .plan-dated{width:100%}
+ .change-card{padding:12px}
+}
+#staff .change-form .plan-fields label:has(select[name=group]){grid-column:auto}
+#staff .change-form .plan-fields label:has(input[name=date]){grid-column:1/-1}
+#staff .change-form .plan-fields select{appearance:auto}
+#staff .change-form .plan-fields{margin-bottom:16px}

@@ -15,7 +15,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion='Panel 1.7.1';
+const panelVersion='Panel 1.8';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -134,7 +134,15 @@ async function run(action) {
         : tr('Ejecutá planner.sql en Supabase y actualizá esta sección.','Run planner.sql in Supabase and refresh this section.');
       return;
     }
-    if (planning && ['22023','22008','23P01'].includes(error.code)) {
+    if (planning && ['23503','23P01'].includes(error.code)) {
+      feedback.textContent=error.code==='23503'?
+        tr('Hay cambios por fecha para esa clase. Quitalos del borrador y de la versión publicada antes de modificar el horario semanal.',
+          'Remove the lesson’s dated changes from the draft and published versions before changing its weekly slot.'):
+        tr('Hay horarios superpuestos. Revisá también los cambios por fecha.',
+          'Periods overlap. Check dated changes as well.');
+      return;
+    }
+    if (planning && ['22023','22008'].includes(error.code)) {
       feedback.textContent=tr('Revisá las fechas, los textos y los horarios. No se guardaron los cambios.',
         'Check the dates, text and times. Changes were not saved.');
       return;

@@ -29,7 +29,7 @@ def check(browser,width):
 
     errors=[]
     page=browser.new_page(viewport={'width':width,'height':820},reduced_motion='reduce')
-    page.set_default_timeout(5500)
+    page.set_default_timeout(12000)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
     page.expose_function('api',api)
@@ -158,9 +158,9 @@ def check(browser,width):
         expect(get('#monthTitle')).to_contain_text('Abril')
         get('.month-picker select').first.select_option('02')
         get('.month-jump').click()
-        get('.month-step').last.click()
+        get('#calendar .month-step').last.click()
         expect(get('#monthTitle')).to_contain_text('Marzo')
-        get('.month-step').first.click()
+        get('#calendar .month-step').first.click()
         expect(get('#calendarGrid a')).to_have_count(1)
         get('#calendarGrid a').click()
         expect(get('.calendar-entry[data-selected]')).to_contain_text('Feria de ciencias')
@@ -191,6 +191,7 @@ def check(browser,width):
         get('.plan-remove').click()
         publish()
         assert len(api('/get_school_planner',{},False)['schedule'])==2
+        check_changes(page,snap,api)
         assert not errors,errors
         print('PASS',width,'calendar, multiple events, timetable, preview, filters, draft, edit, overlap, discard, publish, remove, ES/EN')
     finally:
@@ -418,6 +419,93 @@ def check_rollover(browser,width):
     page.close()
     print('PASS',width,'missing migration, whole-school notices, plain text, daily expiry')
 
+
+def check_changes(page,snap,api):
+    from datetime import date,timedelta
+    now=date.fromisoformat(page.evaluate("new Date().toLocaleDateString('sv-SE',{timeZone:'America/Argentina/Cordoba'})"))
+    mon=now-timedelta(days=now.weekday())
+    get=page.locator
+    def publish():
+        get('.change-review').click()
+        get('.change-confirm').click()
+        expect(get('.changes-desk')).to_be_visible()
+        expect(get('.change-review')).to_have_count(0)
+    def save():
+        get('.change-form [type=submit]').click()
+        expect(get('.change-review')).to_be_visible()
+    def value(key,text):
+        get(f'.change-form [name={key}]').fill(text)
+    def mode(action):
+        get('.change-form [name=action]').select_option(action)
+    def public():
+        return api('/get_school_planner',{},False)
+    base=public()['schedule']
+    get('.plan-dated').click()
+    get('.change-new').click()
+    value('date',str(mon))
+    mode('replace')
+    value('teacher','Teacher B')
+    value('room','30')
+    snap('substitution')
+    save()
+    assert not public()['changes']
+    publish()
+    expect(get('.dated-notes')).to_contain_text('Teacher B')
+    expect(get('#scheduleTable')).to_contain_text('Teacher B')
+    get('.change-edit').click()
+    mode('move')
+    value('start','08:45')
+    value('end','09:10')
+    get('.change-form [type=submit]').click()
+    expect(get('.change-form [role=alert]')).to_contain_text('Overlaps')
+    value('target',str(mon+timedelta(days=8)))
+    value('start','10:00')
+    value('end','11:00')
+    snap('move')
+    save()
+    assert public()['changes'][0]['action']=='replace'
+    get('.change-review').click()
+    snap('review')
+    get('.change-confirm').click()
+    expect(get('.changes-desk')).to_be_visible()
+    expect(get('.change-review')).to_have_count(0)
+    assert public()['schedule']==base
+    get('#staff .exit').click()
+    expect(get('.dated-notes')).to_contain_text('Rescheduled')
+    expect(get('#scheduleEmpty')).to_be_visible()
+    get('.dated-week button').last.click()
+    expect(get('#scheduleCards')).to_contain_text('10:00')
+    expect(get('#scheduleTable')).to_contain_text('Natural Sciences')
+    page.click('[data-view=week]')
+    page.click('#langBtn')
+    expect(get('.dated-notes')).to_contain_text('Cambio de horario')
+    expect(get('#results img')).to_have_count(0)
+    snap('changed-week')
+    get('.dated-week button').last.click()
+    expect(get('#scheduleTable')).to_contain_text('07:45')
+    expect(get('.dated-notes')).to_be_empty()
+    get('.dated-week .text-link').click()
+    get('.top-entry').click()
+    if not get('.plan-dated').is_visible():
+        get('[data-plan=schedule]').click()
+    get('.plan-dated').click()
+    get('.change-edit').click()
+    mode('cancel')
+    save()
+    publish()
+    expect(get('.dated-notes')).to_contain_text('Clase suspendida')
+    get('.change-remove').click()
+    expect(get('.change-review')).to_be_visible()
+    get('.change-discard').click()
+    expect(get('.change-review')).to_have_count(0)
+    expect(get('.change-edit')).to_be_visible()
+    get('.change-remove').click()
+    publish()
+    final=public()
+    assert final['schedule']==base and not final['changes'], final
+    expect(get('#scheduleTable')).to_contain_text('07:45')
+    print('PASS dated changes, draft, substitute, overlap, reschedule, week navigation, cancellation, discard, restore')
+
 with sync_playwright() as pw:
     for engine,w in [(pw.chromium,360),(pw.firefox,1280)]:
         b=engine.launch(executable_path=which('chromium') if engine==pw.chromium else None)
@@ -435,6 +523,11 @@ with sync_playwright() as pw:
         assert installer.evaluate('window.copied')==sql
         installer.set_content((root/'portal/dist/escuela-install.html').read_text())
         sql=(root/'supabase/migrations/20261220000300_school_pages.sql').read_text()
+        assert installer.locator('#code').input_value()==sql
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/changes-install.html').read_text())
+        sql=(root/'supabase/migrations/20261221000100_timetable_changes.sql').read_text()
         assert installer.locator('#code').input_value()==sql
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql

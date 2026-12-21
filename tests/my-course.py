@@ -15,10 +15,16 @@ api="""window.fetch=async (input,init)=>{
   if (path.endsWith('/get_school_planner')) {
     if(location.search==='?demo') return Response.json({schedule:null});
     if(location.search==='?offline') return Response.json({code:'offline'},{status:500});
-    const entry=(start,end,title_es,title_en,kind='lesson')=>({start,end,group:'2B',shift:'T',
+    const entry=(start,end,title_es,title_en,kind='lesson')=>({id:start,start,end,group:'2B',shift:'T',
       day:'0',kind,room:'22',teacher:'',title_es,title_en});
     const event=(id,time)=>({id,date:'2026-03-09',time,title_es:id,title_en:id,detail_es:'',detail_en:''});
-    return Response.json({calendar:[event('AllDay',''),event('Past','10:00'),event('Future','18:00')],schedule:[
+    const date='2026-03-09';
+    const changes=location.search==='?dated'?[
+      {...entry('13:30','14:50','Geografía','Geography'),lesson:'13:30',date,target:date,action:'replace',teacher:'Teacher B'},
+      {...entry('15:00','16:20','Ciencias Naturales','Natural Sciences'),lesson:'15:00',date,target:date,action:'cancel'},
+      {...entry('16:00','17:10','Lengua y Literatura','Language and Literature'),lesson:'16:30',date,target:'2026-03-10',action:'move'}
+    ]:undefined;
+    return Response.json({changes,calendar:[event('AllDay',''),event('Past','10:00'),event('Future','18:00')],schedule:[
       entry('14:50','15:00','Recreo','Break','break'),
       entry('15:00','16:20','Ciencias Naturales','Natural Sciences'),
       entry('13:30','14:50','Matemática','Mathematics'),
@@ -80,6 +86,28 @@ def check(engine,width):
         }''')
     check_alignment()
     snap('today')
+    page.goto(url+'?dated')
+    expect(get('.course-intro h1')).to_have_text('Geografía')
+    expect(get('.course-summary .change-card')).to_have_count(3)
+    expect(get('.course-next')).not_to_contain_text('Ciencias Naturales')
+    expect(get('.course-list')).not_to_contain_text('Lengua y Literatura')
+    expect(get('.course-list')).not_to_contain_text('Ciencias Naturales')
+    expect(get('.course-summary')).to_contain_text('Teacher B')
+    snap('dated')
+    get('.course-sheet a').click()
+    expect(get('.dated-notes .change-card')).to_have_count(3)
+    expect(get('#scheduleCards')).to_contain_text('Geografía')
+    expect(get('#scheduleCards')).not_to_contain_text('Lengua y Literatura')
+    page.select_option('#daySelect','1')
+    expect(get('#scheduleCards')).to_contain_text('16:00')
+    expect(get('#scheduleCards')).to_contain_text('Lengua y Literatura')
+    get('.dated-week button').last.click()
+    expect(get('#scheduleEmpty')).to_be_visible()
+    page.select_option('#daySelect','0')
+    expect(get('#scheduleCards')).to_contain_text('Matemática')
+    expect(get('.dated-notes')).to_be_empty()
+    page.goto(url)
+    expect(get('.course-intro h1')).to_have_text('Matemática')
     get('.course-notices a[href="#notice-a0"]').click()
     expect(get('#notice-a0')).to_be_visible()
     page.goto(url+'#home')

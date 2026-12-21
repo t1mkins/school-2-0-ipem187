@@ -1,3 +1,4 @@
+import {datedTimetable} from './dated.js';
 // The original planner script supplies the translated labels and timetable renderers.
 const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',
   year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -199,6 +200,10 @@ export function publicPlan({course,element,icon,tr,supabase}) {
         time:timetableText(item.start+'–'+item.end)
       }));
       schedule.splice(0,schedule.length,...rows);
+      if (Array.isArray(data.changes)) {
+        if (!timetableWeek) timetableWeek=datedTimetable({element,tr,icon,today,dateLabel});
+        timetableWeek.set(data.changes);
+      }
       const selected=byId('classSelect');
       const first=rows.find(r=>r.group===selected.value && r.subject) || rows.find(r=>r.subject);
       if (!course.selected && first && !rows.some(r=>r.group===selected.value && r.shift===shift && r.subject)) {

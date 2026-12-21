@@ -14,6 +14,16 @@ python3 tests/connected.py
 
 Open `portal/dist/setup.html` locally. It accepts the standard project URL and an `sb_publishable_` key. It produces a configured `index.html` on the device. Keep generated files out of Git. The setup file does not contact Supabase. Opening the generated file queries the project's public news feed. The code is bundled locally, with no CDN. Use a trusted browser or loopback HTTP server. Keep the generator private and check the project URL before entering any login details. Never give the browser a privileged key.
 
+## Dated changes · 1.8
+
+Install [changes.sql](../supabase/migrations/20261221000100_timetable_changes.sql) after the planner migration. The local helper `portal/dist/changes-install.html` copies the SQL for the Supabase SQL Editor. Only the configured index.html belongs on the host.
+
+Open **Administration → Timetable → Dated changes** and select a published weekday lesson. Cancel just that occurrence, change its teacher, room or subject, or move the lesson to a different time or weekday in the same class and shift. Save, review the shared changes draft and publish it. Remove a change and publish again to restore the regular slot. The weekly and dated drafts share a revision lock but publish independently. The same admin may review and publish. Switching weeks updates both public formats. My class uses Córdoba dates. Refresh open pages after publication.
+
+The database rejects overlaps including breaks within a class and shift. It does not check rooms or teachers across classes. Resolve affected changes before editing their weekly source. Publishing a new weekly timetable retires elapsed changes. The school calendar does not cancel lessons automatically.
+
+Run `node tests/changes.cjs`, `python3 tests/planner.py` and `python3 tests/my-course.py` after building. These exercise SQL and browser behavior locally with test data.
+
 ## Mi curso / My class · 1.7
 
 On the home page, choose a year (1–6), division (A or B) and shift (morning or afternoon). The pencil button edits or removes this choice. The browser stores just the group and shift under a project-specific key. When storage is unavailable, the choice lasts until reload. Browsing other classes leaves the saved preference unchanged.

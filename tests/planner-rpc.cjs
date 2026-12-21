@@ -9,6 +9,7 @@ const {createInterface}=require('node:readline');
   await db.exec(setup());
   await db.exec("insert into school_private.staff values ('"+uid(2)+"','admin')");
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000100_planner.sql','utf8'));
+  await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261221000100_timetable_changes.sql','utf8'));
   await require('./notices.cjs')(db);
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000300_school_pages.sql','utf8'));
   const input=createInterface({input:process.stdin});

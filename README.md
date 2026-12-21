@@ -2,7 +2,9 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
-[1.7 · Mi curso · Обновление портала](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
+[1.8 · Cambios por fecha · Обновление портала](portal/UPDATE.ru.md) · [Recuperación de contraseña](supabase/README.md#recuperación-de-contraseña) · [Passwords and sessions](portal/README.md)
+
+La versión conectada 1.8 permite suspender, sustituir o reprogramar una clase desde **Administración → Horarios → Cambios por fecha**. Requiere la [actualización de Supabase](supabase/README.md#cambios-por-fecha). [English instructions](portal/README.md#dated-changes--18).
 
 ## Español
 

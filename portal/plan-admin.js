@@ -1,3 +1,4 @@
+import {changesAdmin} from './changes-admin.js';
 import {today,dateLabel,eventOrder,lessonOrder} from './plan-public.js';
 
 export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,
@@ -30,6 +31,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     return group;
   }
 
+  const dated=changesAdmin({element,tr,button,tool,screen,field,submit,feedback,canLeave,changed,
+    backTo,dashboard,rpc,apply,select,filter});
   async function open(part) {
     const calendar=part==='calendar';
     const order=calendar?eventOrder:lessonOrder;
@@ -47,7 +50,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const backLink=()=>tool('back',tr('Volver','Back'),()=>{if (canLeave()) return reload()},'back-link');
     async function update(action,items) {
       const result=await rpc({part,action,expected:state.revision,items});
-      if (action==='publish') apply({[part]:result.published});
+      if (action==='publish') apply({[part]:result.published,changes:result.changes});
       if (action==='save' && !calendar && items.length) {
         const last=items[items.length-1];
         if (items.length>=rows.length) for (const key of Object.keys(filter)) filter[key]=last[key];
@@ -107,6 +110,11 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     const count=hasDraft?tr('Borrador compartido','Shared draft'):state.published?tr('Publicado','Published'):tr('Sin publicar','Unpublished');
     panel.append(header,element('p',count+' · '+rows.length+' '+tr('registros','records'),'plan-count'),commands);
+    if (!calendar) {
+      if (Array.isArray(state.changes)) panel.append(tool('calendar',dated.name(),dated.open,'btn secondary plan-dated'));
+      else panel.append(element('p',tr('Para usar cambios por fecha, instalá changes.sql en Supabase.',
+        'Install changes.sql in Supabase to use dated changes.'),'team-note'));
+    }
     const matches=item=>calendar || Object.keys(filter).every(key=>filter[key]===item[key]);
     const list=element('div','','plan-list');
     const samples=element('details','','plan-examples');
