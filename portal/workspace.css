@@ -75,3 +75,32 @@
 @media(prefers-reduced-motion:no-preference){
  #staff :is(.panel-hub,.panel-quick){animation:update-in var(--panel) var(--ease)}
 }
+
+/* 1.95. Staff profile, privacy controls and administration history. */
+#staff .profile-card,#staff .profile-editor,#staff .staff-history{max-width:620px}
+#staff .profile-card{background:linear-gradient(115deg,#fff9d9,#fff1b9);padding:18px;border:1px solid #ebdca6;border-radius:15px;margin:14px 0 24px;box-shadow:4px 5px var(--sun)}
+#staff .profile-card .profile{border:0;padding:0 0 14px;gap:12px}
+#staff .profile-card .profile>div{min-width:0}
+#staff .profile-card .profile h3{font-size:19px}
+#staff .profile-card p,#staff .history-item p{font-size:15px}
+#staff .profile-card small,#staff .history-item small,#staff .profile-editor small{font-size:13px;color:var(--secondary)}
+#staff .profile-buttons,#staff .profile-picture{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#staff .profile-buttons{border-top:1px solid var(--line);padding-top:12px}
+#staff .profile-buttons .tool{background:var(--paper);border:1px solid var(--line);flex:1;padding:6px;font-size:14px}
+#staff .profile-picture{margin:10px 0}
+#staff .profile-picture .initial{width:72px;height:72px}
+#staff .profile-picture [hidden]{display:none}
+#staff .profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+#staff .profile-fields label{margin:0}
+#staff .profile-fields label:nth-child(3){grid-column:1/-1}
+#staff .profile-fields select{width:100%;min-height:46px;margin-top:4px;padding:8px;background:var(--paper);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:16px}
+#staff .history-item{border-bottom:1px solid var(--line);padding:16px 0}
+#staff .history-item h3{margin:4px 0;font-size:17px}
+#staff .notebook h2{overflow-wrap:anywhere}
+#staff .admin-book .flight{max-height:48%}
+.reader-page .story-credit{font-size:16px;color:var(--wine);font-weight:500;margin:0 0 16px}
+@media(max-width:540px){
+ #staff .profile-fields{grid-template-columns:minmax(0,1fr)}
+ #staff .profile-card{padding:14px}
+ #staff .profile-picture .tool{font-size:14px;padding-inline:6px}
+}

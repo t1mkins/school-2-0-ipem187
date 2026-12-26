@@ -4,6 +4,18 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.95 · Staff profiles and publishing history
+
+Apply `20261227000100_profiles.sql` after the existing staff, timetable, notices and school page migrations. It is transactional and safe to rerun. The installer at `portal/dist/profiles-install.html` copies SQL for a project owner. Keep this page and the SQL file outside the web root. Build the two variants with `node portal/build.mjs` and `node portal/build.mjs --pwa`.
+
+The profile belongs to the authenticated, confirmed staff member. The private table has RLS enabled and no direct client grants. The API accepts no user ID or role. A revision check prevents simultaneous edits from silently overwriting each other. Removing a staff assignment removes the profile. Profile photos are square JPEG thumbnails (192 px, up to 32 KiB), stored in the private row. Photos do not use a public bucket. Profile preferences load when opening the staff panel. Language follows the site unless explicitly selected. An explicit choice switches the portal language on panel entry.
+
+Opt-in bylines are off by default. The original draft author's name is copied at first publication and retained across edits, archiving and subsequent changes to the profile or role. Changing the setting only affects future publications. Public feeds do not expose profile IDs, titles, photos or emails. A client running against an older schema can still read news and use the existing editors.
+
+The admin activity log begins at installation. It records the latest 300 changes to publications, notice and planning sections, school pages and deleted news drafts. It does not record logins or a full revision history. The UI resolves staff email and available titles at read time. Deleted records are represented by short IDs. It is not a backup.
+
+Run `npm --prefix tests test` for local database policies and `ONLY_PROFILES=1 python3 tests/planner.py` for browser checks with PGlite. The latter covers both languages, photo selection and removal, profile settings, returning sessions, the byline and activity at 360 and 1280 px. The public demo remains standalone.
+
 ## 1.94.1 · Integrated staff workspace
 
 Build the connected client with `node portal/build.mjs` and the PWA with `node portal/build.mjs --pwa` from the repository root after installing the dependencies below. The offline demo has no staff login. The admin menu now groups school pages, FAQs, notices and news under **Content**, and the timetable, calendar, exams and agenda under **Academic**. The latter uses the original editor, with shared revisions and whole-section publication. The draft centre counts each shared section once, including an empty list awaiting publication. The existing editor role keeps Home, News, Drafts and Account. The role is checked on navigation and the database still enforces permissions.

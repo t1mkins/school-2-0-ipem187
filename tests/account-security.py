@@ -41,6 +41,7 @@ window.fetch=async(input,init)=>{
       const mode=recovery?'temporary-reset':body.password==='Current test password'?'verified':'main';
       return ok({access_token:mode+'-access',refresh_token:mode+'-refresh',expires_in:3600,token_type:'bearer',user});
     }
+    case 'my_school_profile':return Response.json({revision:0});
     case 'my_staff_role':return ok(window.revoked?null:'admin');
     case 'user':
       if(req.method==='PUT'){

@@ -1,3 +1,4 @@
+import {staffProfiles} from './profiles.js';
 import {staffWorkspace} from './staff-workspace.js';
 import {faqPage} from './faq.js';
 import {portalSearch} from './search.js';
@@ -21,7 +22,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.94.1 · PWA':'Panel 1.94.1';
+const panelVersion=__IPEM_APP__?'Panel 1.95 · PWA':'Panel 1.95';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -216,6 +217,7 @@ dialog.addEventListener('keydown',e=>{
   }
 });
 dialog.onclose=()=>{
+  profiles.clear();
   workspace.reset();
   goBack=null;
   dirty=false;
@@ -267,7 +269,7 @@ function renderFeed() {
       const text=localized(row,'body').trim().replace(/\s+/g,' ');
       const limit=compact?150:260;
       const excerpt=text.length>limit?text.slice(0,limit).replace(/\s+\S*$/,'')+'…':text;
-      copy.append(element('div',dateFor(row),'meta'),element('h3',titleFor(row)));
+      copy.append(element('div',[dateFor(row),row.byline].filter(Boolean).join(' · '),'meta'),element('h3',titleFor(row)));
       media.feed(copy,row.content,compact);
       copy.insertBefore(element('p',excerpt),copy.querySelector('.story-documents'));
       copy.append(reader.linkFor(row,compact));
@@ -285,13 +287,19 @@ function dateFor(row,dateStyle='medium') {
     {timeZone:'America/Argentina/Cordoba',dateStyle});
 }
 
-function published() {
-  return supabase.from('publications').select('id,content,version,published_at,archived_at')
-    .eq('kind','news').order('published_at',{ascending:false});
+async function published(archive=false) {
+  async function request(columns) {
+    const q=supabase.from('publications').select(columns).eq('kind','news').order('published_at',{ascending:false});
+    return archive?q:q.is('archived_at',null);
+  }
+  const columns='id,content,version,published_at,archived_at';
+  const response=await request(columns+',byline');
+  // Preserve the feed when updating the site before installing the profile module.
+  return ['42703','PGRST204'].includes(response.error?.code)?request(columns):response;
 }
 async function refresh() {
   const serial=++feedRequest;
-  const {data,error}=await published().is('archived_at',null);
+  const {data,error}=await published();
   if (serial!==feedRequest) return;
   media.clearPhotos();
   articles=error ? [] : data;
@@ -299,6 +307,7 @@ async function refresh() {
   renderFeed();
 }
 function clearAccount() {
+  profiles.clear();
   workspace.reset();
   draftFilter='all';
   lastSavedDraft=null;
@@ -371,7 +380,7 @@ async function checkRole(remember) {
   role=next;
   const temporary=remember && !device.remember();
   renderAccess();
-  await dashboard('home',next);
+  await enterDesk(next);
   if (temporary) feedback.textContent=tr('No se pudo guardar la sesión. Solo estará activa en esta pestaña.',
     'Could not save sign-in. This session is only active in this tab.');
 }
@@ -403,6 +412,14 @@ function resume() {
   if (!restoring) restoring=restoreAccount().finally(()=>{restoring=null});
   return restoring;
 }
+async function enterDesk(verifiedRole) {
+  const current=verifiedRole || await result(supabase.rpc('my_staff_role'));
+  if (!['editor','admin'].includes(current)) return endSession();
+  await profiles.load();
+  if (!role) return;
+  profiles.applyLanguage();
+  await dashboard(profiles.start,current);
+}
 async function openDesk() {
   if (!role && device.remembered) {
     screen(access(),element('p',tr('Verificando la sesión…','Checking your session…')));
@@ -415,7 +432,7 @@ async function openDesk() {
       return;
     }
   }
-  if (role) await dashboard();
+  if (role) await enterDesk();
   else signIn();
 }
 // Accept the standard Supabase invitation without navigating to its redirect.
@@ -1125,10 +1142,7 @@ function sessionSetting() {
 }
 
 function account() {
-  const profile=element('div','','profile');
-  const who=element('div');
-  who.append(element('h3',identity),element('p',roleName()));
-  profile.append(element('b',identity.slice(0,1).toUpperCase(),'initial'),who);
+  const profile=profiles.header(identity,roleName(),role==='admin');
   const settings=element('div','','account-options');
   const change=button(es()?'English':'Español',()=>{
     document.querySelector('#langBtn').click();
@@ -1178,7 +1192,7 @@ function overview(groups,snapshot) {
   const today=element('div','','today');
   today.append(icon('calendar'),date[0].toUpperCase()+date.slice(1));
   const drawing=document.querySelector('#paper-flight').content.cloneNode(true);
-  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',greeting));
+  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',profiles.greeting(greeting)));
   if (role==='admin') return workspace.home(groups,notebook,snapshot);
   const actions=element('div','','publish-actions');
   actions.append(newStory());
@@ -1295,7 +1309,7 @@ async function dashboard(next='home',verifiedRole=null,intent=false) {
   screen('',list);
   const [drafts,all,snapshot]=await Promise.all([
     result(supabase.from('submissions').select('id,content,publication_id').eq('kind','news').eq('state','draft')),
-    result(admin?published():published().is('archived_at',null)),
+    result(published(admin)),
     admin && ['home','pending','find'].includes(section)?workspace.load():null
   ]).catch(retry);
   if (!list.isConnected || current!==role) return;
@@ -1354,6 +1368,8 @@ const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,fee
 course.listen(()=>{board.render();exams.follow()});
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
+const profiles=staffProfiles({element,tool,button,field,submit,screen,tr,feedback,run,canLeave,account,sectionNames,
+  changed:value=>{dirty=value},backTo:fn=>{goBack=fn},rpc:(name,args)=>result(supabase.rpc(name,args))});
 const workspace=staffWorkspace({element,button,icon,tr,dashboard,sectionNames,titleFor,localized,dateFor,
   edit,preview,publicPlanner,exams,board,faq,read:(fn,args)=>result(supabase.rpc(fn,args))});
 finder=portalSearch({faq,element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,

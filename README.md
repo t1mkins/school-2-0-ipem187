@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.95 · Perfiles del personal
+
+La rama `school2-profiles-195` parte de la versión 1.94.1. En **Cuenta → Editar perfil** cada integrante del personal puede completar nombre, apellido y cargo, elegir su foto, el idioma y la pantalla de inicio. Firmar las próximas noticias es opcional. Solo se muestra el nombre y apellido al público cuando se activa esa opción. La administración puede consultar **Cuenta → Actividad**.
+
+Aplicá la [migración de perfiles](supabase/migrations/20261227000100_profiles.sql) al proyecto existente antes de actualizar el portal. [Guía paso a paso](portal/UPDATE.ru.md) · [Pruebas](portal/README.md).
+
 ## 1.94.1 · Panel del personal
 
 La rama `school2-panel-194` integra el diseño en el portal conectado de la versión 1.93. La administración tiene cinco secciones. En **Contenido** se editan noticias, avisos, preguntas frecuentes, la presentación y el contacto de la escuela. En **Académico → Horarios** podés editar bloques, revisar el borrador y publicar el horario completo. El calendario y las mesas de examen están en el mismo menú. La lupa busca en ambas lenguas. El personal de redacción mantiene sus cuatro pestañas y solo puede trabajar con noticias.

@@ -25,6 +25,7 @@ window.fetch=async(input,init)=>{
     case 'get_school_notices':return Response.json({items:[],seconds:3600});
     case 'get_school_planner':return Response.json({calendar:null,schedule:null});
     case 'token':return Response.json({user:{id:'t',email:'staff@example.org'},access_token:'test-access',refresh_token:'test-refresh',token_type:'bearer',expires_in:3600});
+    case 'my_school_profile':return Response.json({revision:0});
     case 'my_staff_role':return Response.json('editor');
     case 'submissions':{
       if(req.method==='GET')return Response.json(drafts);

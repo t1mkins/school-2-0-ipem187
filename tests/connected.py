@@ -74,6 +74,7 @@ def check(browser, origin, width):
                         'token_type':'bearer','user':{'id':'staff','email':'invite@example.org'}}
         elif path.endswith('/auth/v1/user'):
             response = {'id':'staff','email':'invite@example.org'}
+        elif path.endswith('/my_school_profile'): return dict(revision=0)
         elif path.endswith('/my_staff_role'):
             response = None if revoked else 'admin' if admin else 'editor'
         elif path=='/functions/v1/invite-staff':

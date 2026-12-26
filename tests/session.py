@@ -34,6 +34,7 @@ window.fetch=async(input,init)=>{
     case 'user':
       if(window.invalidUser) return Response.json({message:'No user'},{status:401});
       return Response.json(user);
+    case 'my_school_profile':return Response.json({revision:0});
     case 'my_staff_role':
       if(req.headers.get('authorization')!=='Bearer test-access') return Response.json(null);
       if(window.failRole) return Response.json({message:'Offline'},{status:503});
@@ -63,7 +64,7 @@ def check(engine,options,width):
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
             expect(toggle).to_be_visible()
-            expect(page.locator('.panel-version')).to_have_text('Panel 1.94.1')
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.95')
             if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()

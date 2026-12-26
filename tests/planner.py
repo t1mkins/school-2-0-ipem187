@@ -157,7 +157,72 @@ def check_exams(page,snap,api,fill,save,publish):
             assert page.evaluate("document.querySelector('#nav').getBoundingClientRect().right <= document.querySelector('.nav-actions').getBoundingClientRect().left+1 && document.querySelector('.brand').offsetHeight<70"),width
     print('PASS exams, admin create/edit/import, public filters, archive, Mi curso, ES/EN',page.context.browser.browser_type.name)
 
-def check(browser,width,groups=False,exams=False,faq=False):
+def check_profile(page,snap,api):
+    get=page.locator
+    account=get('[data-section=account]')
+    account.click()
+    get('.edit-profile').click()
+    form=get('.profile-editor')
+    signature=form.locator('[name=signature]')
+    expect(signature).not_to_be_checked()
+    signature.check()
+    form.locator('[type=submit]').click()
+    expect(form.locator('[role=alert]').last).to_contain_text('nombre')
+    signature.uncheck()
+    form.locator('[name=first]').fill('Ana')
+    form.locator('[name=last]').fill('Ríos')
+    form.locator('[name=job]').fill('Docente')
+    with page.expect_file_chooser() as chooser:
+        form.locator('.profile-picture .tool').first.click()
+    png=page.evaluate("""()=>{const c=document.createElement('canvas');c.width=600;c.height=420;
+      const g=c.getContext('2d');g.fillStyle='#ffda58';g.fillRect(0,0,600,420);
+      g.fillStyle='#781333';g.font='168px Georgia';g.textAlign='center';g.fillText('AR',300,270);
+      return c.toDataURL().split(',')[1]}""")
+    chooser.value.set_files(dict(name='profile.png',mimeType='image/png',buffer=b64decode(png)))
+    expect(form.locator('img')).to_be_visible()
+    get('.staff-scroll').evaluate('n=>n.scrollTop=0')
+    expect(form.locator('[role=alert]').last).to_be_empty()
+    snap('profile-edit')
+    form.locator('[type=submit]').click()
+    expect(get('.profile-card')).to_contain_text('Ana Ríos')
+    snap('profile')
+    saved=api('/my_school_profile',{},True)
+    assert saved['revision']==1 and 0<len(b64decode(saved['photo']))<=32768
+    assert not saved['signature']
+    get('[data-section=home]').click()
+    expect(get('.notebook h2')).to_contain_text(', Ana!')
+    snap('greeting')
+    account.click()
+    get('.edit-profile').click()
+    form.locator('[name=language]').select_option('en')
+    form.locator('[name=start]').select_option('draft')
+    signature.check()
+    form.locator('[type=submit]').click()
+    expect(get('.edit-profile')).to_have_text('Edit profile')
+    get('#staff .exit').click()
+    page.reload()
+    get('.top-entry').click()
+    expect(get('.desk .list-heading')).to_contain_text('Drafts')
+    account.click()
+    expect(get('.profile-card img')).to_be_visible()
+    get('.edit-profile').click()
+    form.locator('.erase-photo').click()
+    expect(form.locator('img')).to_have_count(0)
+    form.locator('[type=submit]').click()
+    expect(get('.profile-card')).to_contain_text('Ana Ríos')
+    assert api('/my_school_profile',{},True)['photo']==''
+    api('/manage_school_plan',dict(part='schedule',action='save',expected=0,items=[]),True)
+    get('.view-activity').click()
+    expect(get('.staff-history')).to_contain_text('Timetable')
+    snap('history')
+    assert page.evaluate("!JSON.stringify(localStorage).includes('Ríos')")
+    get('#staff .exit').click()
+    page.goto(url+'#story-demo')
+    expect(get('.story-credit')).to_have_text('By Ana Ríos')
+    snap('byline')
+    print('PASS profile, validation, private photo, preferences, repeat login, greeting, removal, history',page.context.browser.browser_type.name)
+
+def check(browser,width,groups=False,exams=False,faq=False,profiles=False):
     db=Popen(['node',str(root/'tests/planner-rpc.cjs')],stdin=PIPE,stdout=PIPE,text=True)
     assert db.stdout.readline().strip()=='ready'
     def api(path,data,admin):
@@ -165,8 +230,11 @@ def check(browser,width,groups=False,exams=False,faq=False):
             return dict(access_token='test',refresh_token='refresh',expires_in=3600,token_type='bearer',user=dict(id='admin',email='admin@example.org'))
         if path.endswith('/user'): return dict(id='admin',email='admin@example.org')
         if path.endswith('/my_staff_role'): return 'admin'
+        if profiles and path.endswith('/publications'):
+            return [dict(id='demo',byline='Ana Ríos',published_at='2026-03-10T14:00:00Z',version=1,
+                         content=dict(title_es='Feria escolar',body_es='Ejemplo',title_en='School fair',body_en='Example'))]
         if path.endswith(('/publications','/submissions')): return []
-        assert path.endswith(('/get_school_planner','/manage_school_plan','/upload','/get_school_pages','/manage_school_page','/get_school_notices','/manage_school_notice')),path
+        assert path.endswith(('/my_school_profile','/school_activity','/get_school_planner','/manage_school_plan','/upload','/get_school_pages','/manage_school_page','/get_school_notices','/manage_school_notice')),path
         db.stdin.write(dumps(dict(path=path,data=data,admin=admin))+'\n')
         db.stdin.flush()
         return loads(db.stdout.readline())
@@ -224,6 +292,10 @@ def check(browser,width,groups=False,exams=False,faq=False):
     try:
         page.goto(url)
         login()
+        if profiles:
+            check_profile(page,snap,api)
+            assert not errors,errors
+            return
         if faq:
             check_faq(page,snap,api,fill,save,publish)
             assert not errors,errors
@@ -772,7 +844,15 @@ with sync_playwright() as pw:
         sql=(root/'supabase/migrations/20261226000100_faq.sql').read_text()
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/profiles-install.html').read_text())
+        sql=(root/'supabase/migrations/20261227000100_profiles.sql').read_text()
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
         installer.close()
+        check(b,w,profiles=True)
+        if getenv('ONLY_PROFILES'):
+            b.close()
+            continue
         check(b,w,faq=True)
         if getenv('ONLY_FAQ'):
             b.close()
