@@ -1,0 +1,150 @@
+"""Exercise an offline prototype built with build.py. No live portal or school data."""
+from pathlib import Path
+from shutil import which
+from playwright.sync_api import sync_playwright,expect
+import sys,os
+
+source=Path(sys.argv[1]).resolve()
+shots=Path(os.getenv('SHOTS','/tmp/preview196'))
+shots.mkdir(exist_ok=True)
+def check(browser,w,local=False):
+    p=browser.new_page(viewport={'width':w,'height':844 if w<800 else 936},reduced_motion='reduce')
+    p.set_default_timeout(3500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    url=source.as_uri() if local else 'https://preview.example.org/'
+    def guard(route):
+        if route.request.url==url:
+            if local:route.continue_()
+            else:route.fulfill(path=str(source),content_type='text/html')
+        else:
+            errors.append('Unexpected network request')
+            route.abort()
+    p.route('**/*',guard)
+    p.goto(url)
+    g=p.locator
+    def snap(key):
+        p.mouse.move(0,0)
+        assert p.evaluate("""document.documentElement.scrollWidth<=innerWidth &&
+          [...document.querySelectorAll('header,.wrap,dialog[open],.inside,.planner,.course,.period')].every(n=>n.scrollWidth<=n.clientWidth+1)"""),(w,key)
+        if w in (360,1280) and not os.getenv('NO_SHOTS'):
+            p.screenshot(path=str(shots/f'{w}-{key}.png'))
+    def click(k):
+        g(f'[data-act="{k}"]:visible').first.click()
+    def close():
+        g('dialog [data-act=close]').click()
+    def choose(key,value):
+        g(f'input[name={key}][value="{value}"]').locator('..').click()
+    def dialog(k):
+        g(f'dialog [data-act="{k}"]').click()
+    def language():
+        if not g('header .language').is_visible():click('menu')
+        click('lang')
+    expect(g('h1')).to_contain_text('Miércoles')
+    expect(g('#today')).to_contain_text('Economía')
+    snap('inicio')
+    for size in (320,375,414,540,600,760,768,940,941,1024,1440):
+        p.set_viewport_size(dict(width=size,height=844))
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('.top').scrollWidth<=document.querySelector('.top').clientWidth+1"),size
+    p.set_viewport_size(dict(width=w,height=844 if w<800 else 936))
+    click('course')
+    snap('curso')
+    choose('group',2)
+    p.click('form [type=submit]')
+    click('time')
+    dialog('minute-890')
+    expect(g('#today h2')).to_have_text('Administración Financiera')
+    snap('contraturno')
+    click('course')
+    choose('year',3)
+    expect(g('#groups input')).to_have_count(0)
+    choose('year',6)
+    choose('division','A')
+    choose('shift','T')
+    p.click('form [type=submit]')
+    expect(g('.intro .course')).to_contain_text('6º A · Tarde')
+    p.reload()
+    expect(g('.intro .course')).to_contain_text('6º A · Tarde')
+    click('course')
+    choose('division','B')
+    choose('shift','M')
+    choose('group',1)
+    p.click('form [type=submit]')
+    for n,title in [(420,'Empieza'),(615,'En pausa'),(1120,'Primera clase'),(890,'Marco Jurídico'),(580,'Economía')]:
+        click('time')
+        dialog('minute-'+str(n))
+        expect(g('#today')).to_contain_text(title)
+    click('schedule')
+    expect(g('dialog .now')).to_contain_text('Economía')
+    expect(g('dialog')).to_contain_text('Marco Jurídico')
+    snap('horario')
+    dialog('day-1')
+    expect(g('dialog')).to_contain_text('Educación Física')
+    dialog('week')
+    expect(g('dialog h3')).to_have_count(5)
+    close()
+    click('notice-0')
+    expect(g('dialog')).to_contain_text('aula 14')
+    dialog('avisos')
+    dialog('notice-1')
+    dialog('back')
+    close()
+    click('menu')
+    dialog('calendar')
+    dialog('event-1')
+    expect(g('dialog')).to_contain_text('Feria')
+    dialog('back')
+    dialog('back')
+    dialog('exams')
+    dialog('event-2')
+    expect(g('dialog')).to_contain_text('Matemática')
+    close()
+    click('search')
+    g('input[type=search]').fill('XYZabc')
+    expect(g('#hits')).to_contain_text('coincidencias')
+    g('input[type=search]').fill('marco juridico')
+    g('#hits button').first.click()
+    expect(g('dialog')).to_contain_text('Marco Jurídico')
+    close()
+    click('account')
+    expect(g('dialog input')).to_have_count(0)
+    close()
+    p.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+    snap('noticias')
+    click('story-0')
+    snap('articulo')
+    close()
+    click('home')
+    language()
+    expect(g('#today h2')).to_have_text('Economics')
+    p.reload()
+    expect(g('h1')).to_contain_text('Wednesday')
+    snap('english')
+    click('menu')
+    dialog('faq')
+    g('summary').first.click()
+    expect(g('details[open]')).to_contain_text('Tap')
+    close()
+    click('menu')
+    dialog('news')
+    dialog('story-0')
+    expect(g('dialog')).to_contain_text('young entrepreneurs')
+    close()
+    for k in ('about','contact'):
+        click('menu')
+        dialog(k)
+        expect(g('dialog')).to_contain_text('Malanca')
+        close()
+    language()
+    assert not errors,errors
+    print('PASS',browser.browser_type.name,w,'offline',local,'ES/EN, persistence, shifts, groups, periods, time, timetable, notices, agenda, news, search, FAQ, navigation')
+    p.close()
+
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=which('chromium'))
+    for width in [360,1280]:check(b,width)
+    b.close()
+    if not os.getenv('ONLY_CHROMIUM'):
+        b=pw.firefox.launch()
+        check(b,390,True)
+        b.close()
