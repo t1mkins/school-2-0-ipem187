@@ -62,6 +62,7 @@ export function examBoard({element,icon,tr,course}) {
   }
   function row(r,first) {
     const line=element('article','',first?'exam-next':'');
+    line.dataset.exam=r.id;
     const stamp=element('time','','exam-stamp');
     stamp.dateTime=r.date+'T'+r.time+'-03:00';
     stamp.append(element('b',Number(r.date.slice(-2))),element('span',dateLabel(r.date,{month:'short'})));
@@ -153,8 +154,19 @@ export function examBoard({element,icon,tr,course}) {
   document.addEventListener('visibilitychange',rollover);
   setInterval(rollover,60000);
   render();
-  return {follow,apply(rows) {
-    source=Array.isArray(rows)?rows.slice().sort(eventOrder):rows===false?false:[];
-    render();
-  }};
+  return {follow,
+    get published(){return source || []},
+    reveal(item){
+      archive=past(item);
+      group=item.group;
+      date=item.date;
+      search='';
+      render();
+      return Array.from(list.children).find(node=>node.dataset.exam===item.id);
+    },
+    apply(rows) {
+      source=Array.isArray(rows)?rows.slice().sort(eventOrder):rows===false?false:[];
+      render();
+    }
+  };
 }

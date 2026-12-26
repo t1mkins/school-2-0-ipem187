@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "school2-contraturno": false,
-      "school2-exams": false
+      "school2-exams": false,
+      "school2-search": false
     }
   }
 }

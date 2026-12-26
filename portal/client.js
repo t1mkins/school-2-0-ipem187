@@ -1,3 +1,4 @@
+import {portalSearch} from './search.js';
 import {examBoard} from './exams.js';
 import {newsDesk,missingLanguages} from './news-desk.js';
 import {createApp} from './pwa/app.js';
@@ -18,7 +19,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.91 · PWA':'Panel 1.91';
+const panelVersion=__IPEM_APP__?'Panel 1.92 · PWA':'Panel 1.92';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -1315,12 +1316,14 @@ const security=accountSecurity({projectUrl,client,main:supabase,device,tr,elemen
   field,submit,feedback,signIn,account,endSession,backTo:fn=>{goBack=fn}});
 const course=myCourse({element,icon,tr,projectUrl});
 const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
+let finder;
+const refreshSearch=()=>finder?.refresh();
 const exams=examBoard({element,icon,tr,course});
-const publicPlanner=publicPlan({course,exams,element,icon,tr,supabase,app});
+const publicPlanner=publicPlan({refreshSearch,course,exams,element,icon,tr,supabase,app});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
-const board=notices({course,element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
+const board=notices({refreshSearch,course,element,icon,tr,supabase,media,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_notice',args))});
 const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,feedback,dashboard,canLeave,supabase,
@@ -1329,6 +1332,8 @@ const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,fee
 course.listen(()=>{board.render();exams.follow()});
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
+finder=portalSearch({element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,
+  news:()=>articles,feedStatus:()=>feedMessage});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);
 renderFeed();
 if (recovery) {

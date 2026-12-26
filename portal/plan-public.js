@@ -12,10 +12,10 @@ export const eventOrder=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
 export const lessonOrder=(a,b)=>(a.group+a.shift+a.day+a.start).localeCompare(b.group+b.shift+b.day+b.start);
 export const eventId=item=>'event-'+item.id;
 
-export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
+export function publicPlan({refreshSearch,course,exams,element,icon,tr,supabase,app}) {
   let month='';
   let calendar=null;
-  let hasSchedule=false;
+  let hasSchedule=false, status='loading';
   let generation=0;
   const text=(key,value)=>{document.querySelector('[data-i18n="'+key+'"]').textContent=value};
   const local=(item,key)=>item[key+'_'+tr('es','en')];
@@ -169,9 +169,11 @@ export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
     renderMonth();
   }
   // Resolve a cross-month link before the planner focuses its target.
-  window.addEventListener('hashchange',()=>{
-    const item=calendar?.find(row=>'#'+eventId(row)===location.hash);
+  function revealEvent(item) {
     if (item && monthOf(item)!==month) { month=monthOf(item); renderMonth(); }
+  }
+  window.addEventListener('hashchange',()=>{
+    revealEvent(calendar?.find(row=>'#'+eventId(row)===location.hash));
   },true);
 
   function captions() {
@@ -188,6 +190,7 @@ export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
   }
   function apply(data,fromDisk=false) {
     generation++;
+    status=fromDisk?'cached':'ready';
     if (app && !fromDisk) app.save(data);
     if ('exams' in data) exams.apply(data.exams);
     if (Array.isArray(data.calendar)) {
@@ -212,6 +215,7 @@ export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
       course.update('published');
     }
     captions();
+    refreshSearch();
     if (calendar!==null && location.hash.startsWith('#event-') && !document.querySelector('dialog[open]')) displayPage();
   }
   captions();
@@ -227,6 +231,8 @@ export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
     else if (['PGRST202','42883'].includes(error?.code)) {
       app?.save({schedule:null,calendar:null,exams:null});
       exams.apply(false);
+      status='error';
+      refreshSearch();
       course.update('sample');
     }
     else if (app) {
@@ -237,6 +243,8 @@ export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
     }
     else {
       exams.apply(false);
+      status='error';
+      refreshSearch();
       course.update('error');
       for (const id of ['calendar','schedule']) {
         const warning=element('p','','team-note plan-unavailable');
@@ -252,5 +260,9 @@ export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
       }
     }
   }
-  return {apply,load};
+  return {apply,load,revealEvent,
+    get status(){return status},
+    get events(){return calendar || []},
+    get lessons(){return hasSchedule ? schedule.filter(r=>r.published && r.subject) : []}
+  };
 }

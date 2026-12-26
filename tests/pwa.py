@@ -127,6 +127,16 @@ def test(engine,width,url):
     expect(page.locator('#scheduleCards')).to_contain_text('Geografía')
     expect(page.locator('.top-entry')).to_be_hidden()
     snap('offline')
+    page.click('.find-trigger')
+    expect(page.locator('.find-group')).to_have_count(3)
+    expect(page.locator('.find-note')).to_contain_text('Sin conexión')
+    page.fill('.find-field input','geografia')
+    expect(page.locator('.find-hit')).to_have_count(3)
+    page.fill('.find-field input','ingles')
+    page.click('.find-hit[data-section=exams]')
+    expect(page.locator('#exams .find-target')).to_contain_text('Inglés')
+    page.evaluate("location.hash='schedule'")
+
     page.select_option('#classSelect','6A')
     page.select_option('#subgroupSelect','2')
     expect(page.locator('#scheduleCards')).to_contain_text('Finanzas')
@@ -170,7 +180,7 @@ def test(engine,width,url):
     expect(page.locator('#schedule .app-required')).to_be_visible()
     expect(page.locator('#scheduleCards')).to_be_hidden()
     assert not errors,errors
-    print('PASS',engine.name,width,'install help, real service worker, offline cold start, calendar, personal timetable, ES/EN, reconnect, server error, empty snapshot, no private cache')
+    print('PASS',engine.name,width,'install help, offline search, real service worker, offline cold start, calendar, personal timetable, ES/EN, reconnect, server error, empty snapshot, no private cache')
     ctx.close()
     profile.cleanup()
 

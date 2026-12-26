@@ -4,6 +4,14 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.92 · Portal search
+
+Build the connected portal or PWA as below. No database migration or new configuration is needed on 1.91. The magnifying glass and the `/` shortcut open the same dialog. Both languages are indexed together. Use a class code like `5B`, a subject, or words from the body of an article. Enter opens the first match. Escape closes the dialog. Click a section with more than three matches to see the rest.
+
+The index is built in memory from the public views, never the staff desk. It covers published lessons (excluding breaks), exams from today onward in Córdoba, loaded public stories, current notices and published calendar entries. Mi curso prioritizes matching lessons and exams. Selecting a result sets the visible timetable filters without saving a new class. The PWA can search saved planner data offline. No search history is stored by the app. Search cannot find text inside attachments or records the page has not loaded. Edit content in the existing administration screens. Synthetic cases belong in `tests/search.py`.
+
+Build both variants and run `python3 tests/search.py` and `python3 tests/pwa.py` with Playwright Chromium and Firefox. Tests cover both locales, direct navigation including cross-month events and Contraturno, empty results, keyboard use, offline search and unchanged fetch count during typing. Set `PANEL_SCREENSHOTS` to a temporary directory to capture screenshots.
+
 ## 1.91 · Exam dates
 
 After installing the planner and Contraturno, apply [the exams migration](../supabase/migrations/20261223000100_exams.sql) in the same project. Do not reinstall the old planner over it. Both builds include `#exams`. The school supplies all dates. Only an administrator can edit or publish the shared exams draft. Publishing replaces the whole exam list, including past dates. A stale revision must be reloaded. There is a limit of 2,000 entries including the archive.

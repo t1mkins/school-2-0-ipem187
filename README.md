@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.92 · Búsqueda en el portal
+
+La rama `school2-search` continúa la versión 1.91. En la [versión conectada](portal/README.md), tocá la lupa o presioná `/` para buscar en horarios, exámenes, noticias, avisos y calendario. Probá con una materia publicada, por ejemplo `matematica`. La búsqueda acepta los nombres en español e inglés y usa los datos públicos ya cargados. No requiere cambios en Supabase. La demo estática sigue intacta.
+
+[Actualizar desde 1.91 en ruso](portal/UPDATE.ru.md) · [Compilar la PWA](portal/README.md#optional-pwa-for-vercel) · [Pruebas de búsqueda](tests/search.py)
+
 ## 1.91 · Mesas de examen
 
 La rama `school2-exams` continúa el trabajo de Contraturno (1.90). La [versión conectada](portal/README.md) incorpora la sección `#exams` en español e inglés. En **Administración → Inicio → Exámenes** podés cargar las mesas de a una o pegar varias filas, revisar el borrador y publicar. La demo estática no cambia. No hay fechas de examen de ejemplo en el sitio conectado.

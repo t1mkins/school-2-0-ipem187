@@ -1,6 +1,6 @@
 import {dateLabel} from './plan-public.js';
 
-export function notices({course:preference,element,icon,tr,supabase,media,tool,screen,field,submit,feedback,
+export function notices({refreshSearch,course:preference,element,icon,tr,supabase,media,tool,screen,field,submit,feedback,
   canLeave,changed,backTo,dashboard,rpc}) {
   const name=()=>tr('Avisos','Notices');
   const local=(doc,field)=>doc[field+'_'+tr('es','en')];
@@ -55,6 +55,7 @@ export function notices({course:preference,element,icon,tr,supabase,media,tool,s
   const matches=target=>target==='all' || (['M','T'].includes(target)
     ? !shift || shift===target : !group || target.startsWith(group) || group.startsWith(target));
   function render() {
+    refreshSearch();
     samples.hidden=intro.hidden=status!=='missing';
     panel.replaceChildren();
     banner.replaceChildren();
@@ -300,5 +301,11 @@ export function notices({course:preference,element,icon,tr,supabase,media,tool,s
     filter.onchange=draw;
     draw();
   }
-  return {load,render,open,showError};
+  return {load,render,open,showError,
+    get status(){return status},
+    get active(){return status==='ready'?items:[]},
+    reveal(doc){
+      if (!matches(doc.audience)) { group=shift=''; render(); }
+    }
+  };
 }
