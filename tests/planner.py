@@ -13,6 +13,70 @@ template=search("const template = '([^']+)'",(root/'portal/dist/setup.html').rea
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='http://127.0.0.1:8787/'
 
+def check_faq(page,snap,api,fill,save,publish):
+    g=page.locator
+    g('[data-plan=faq]').click()
+    expect(g('.plan-item')).to_have_count(6)
+    assert api('/get_school_planner',{},False)['faq'] is None
+    snap('faq-admin')
+    g('.plan-new').click()
+    g('.plan-form [name=category]').select_option('school')
+    for k,v in dict(title_es='¿Cómo encuentro noticias?',detail_es='Buscá por palabra clave en la lupa.',
+                    title_en='How do I find news?',detail_en='Use the magnifying glass to search.').items():
+        fill(k,v)
+    snap('faq-form')
+    save()
+    expect(g('.plan-item')).to_have_count(7)
+    g('.plan-review-link').click()
+    expect(g('.plan-review')).to_contain_text('How do I find news?')
+    g('.plan-confirm').click()
+    expect(g('.plan-review-link')).to_have_count(0)
+    g('.plan-edit').last.click()
+    fill('detail_en','A private draft')
+    save()
+    assert 'private draft' not in str(api('/get_school_planner',{},False)['faq'])
+    g('.plan-discard').click()
+    expect(g('.plan-review-link')).to_have_count(0)
+    g('.plan-edit').last.click()
+    expect(g('[name=detail_en]')).to_have_value('Use the magnifying glass to search.')
+    g('.plan-remove').click()
+    expect(g('.plan-item')).to_have_count(6)
+    publish()
+    g('#staff .exit').click()
+    page.reload()
+    if page.viewport_size['width']<1001: g('#menuBtn').click()
+    g('#nav [data-page=faq]').click()
+    expect(g('#faq details')).to_have_count(6)
+    expect(g('#faq details[open]')).to_contain_text('Mi curso')
+    snap('faq')
+    page.reload()
+    expect(g('#nav [data-page=faq]')).to_have_attribute('aria-current','page')
+    expect(g('#faq details')).to_have_count(6)
+    g('.faq-tabs button[data-topic=exams]').click()
+    expect(g('#faq details:visible')).to_have_count(2)
+    g('#faq summary:visible').last.click()
+    expect(g('#faq details[open]')).to_contain_text('aula')
+    snap('faq-exams')
+    g('.find-trigger').click()
+    page.fill('.find-field input','dispositivo')
+    g('.find-hit[data-section=faq]').first.click()
+    expect(g('#faq details[open] p')).to_contain_text('dispositivo')
+    expect(g('#faq details[open]')).to_be_visible()
+    assert '#faq-' in page.url,page.url
+    page.reload()
+    expect(g('#faq details[open]')).to_be_visible()
+    expect(g('#faq details[open] p')).to_contain_text('dispositivo')
+    g('#langBtn').click()
+    expect(g('#faq details[open] p')).to_contain_text('device')
+    expect(g('#faq h1')).to_have_text('Frequently asked questions')
+    snap('faq-en')
+    g('#faq details[open] summary').click()
+    expect(g('#faq details[open]')).to_have_count(0)
+    for width in (320,360,768,1001,1024,1121,1221,1280,1400,1440):
+        page.set_viewport_size(dict(width=width,height=820))
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('header .nav').scrollWidth<=document.querySelector('header .nav').clientWidth+1"),width
+    print('PASS FAQ admin draft, publish, edit, discard, remove, categories, direct link, search, ES/EN',page.context.browser.browser_type.name)
+
 def check_exams(page,snap,api,fill,save,publish):
     g=page.locator
     g('[data-plan=exams]').click()
@@ -86,7 +150,7 @@ def check_exams(page,snap,api,fill,save,publish):
             assert page.evaluate("document.querySelector('#nav').getBoundingClientRect().right <= document.querySelector('.nav-actions').getBoundingClientRect().left+1 && document.querySelector('.brand').offsetHeight<70"),width
     print('PASS exams, admin create/edit/import, public filters, archive, Mi curso, ES/EN',page.context.browser.browser_type.name)
 
-def check(browser,width,groups=False,exams=False):
+def check(browser,width,groups=False,exams=False,faq=False):
     db=Popen(['node',str(root/'tests/planner-rpc.cjs')],stdin=PIPE,stdout=PIPE,text=True)
     assert db.stdout.readline().strip()=='ready'
     def api(path,data,admin):
@@ -152,6 +216,10 @@ def check(browser,width,groups=False,exams=False):
     try:
         page.goto(url)
         login()
+        if faq:
+            check_faq(page,snap,api,fill,save,publish)
+            assert not errors,errors
+            return
         if exams:
             check_exams(page,snap,api,fill,save,publish)
             assert not errors,errors
@@ -653,7 +721,15 @@ with sync_playwright() as pw:
         installer.set_content((root/'portal/dist/exams-install.html').read_text())
         sql=(root/'supabase/migrations/20261223000100_exams.sql').read_text()
         assert installer.locator('#code').input_value()==sql
+        installer.set_content((root/'portal/dist/faq-install.html').read_text())
+        sql=(root/'supabase/migrations/20261226000100_faq.sql').read_text()
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
         installer.close()
+        check(b,w,faq=True)
+        if getenv('ONLY_FAQ'):
+            b.close()
+            continue
         check(b,w,exams=True)
         if getenv('ONLY_EXAMS'):
             b.close()

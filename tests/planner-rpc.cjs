@@ -11,6 +11,7 @@ const {createInterface}=require('node:readline');
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000100_planner.sql','utf8'));
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261222000100_contraturno.sql','utf8'));
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261223000100_exams.sql','utf8'));
+  await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261226000100_faq.sql','utf8'));
   await require('./notices.cjs')(db);
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000300_school_pages.sql','utf8'));
   const input=createInterface({input:process.stdin});

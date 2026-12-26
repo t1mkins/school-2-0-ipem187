@@ -1,9 +1,10 @@
+import {topics} from './faq.js';
 import {examGroup,examGroups,examShift,newId,duplicate,parseBatch,past} from './exams.js';
 import {today,dateLabel,eventOrder,lessonOrder} from './plan-public.js';
 
 export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,
   changed,backTo,dashboard,rpc,apply}) {
-  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable'),exams:tr('Exámenes','Exams'),avisos:tr('Avisos','Notices')});
+  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable'),exams:tr('Exámenes','Exams'),avisos:tr('Avisos','Notices'),faq:tr('Preguntas frecuentes','Frequently asked questions')});
   const current=(item,key)=>item[key+'_'+tr('es','en')];
   const subName=id=>tr('Grupo ','Group ')+id;
   const sameClass=(a,b)=>a.group===b.group && a.shift===b.shift;
@@ -37,9 +38,21 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const calendar=part==='calendar';
     const exams=part==='exams';
     const weekly=part==='schedule';
-    const order=!weekly?eventOrder:lessonOrder;
+    const faq=part==='faq';
+    const categories=topics(tr);
+    const keys=Object.keys(categories);
+    const order=faq?((a,b)=>keys.indexOf(a.category)-keys.indexOf(b.category)):weekly?lessonOrder:eventOrder;
     const reload=()=>dashboard(part);
-    const addText=exams?tr('Nueva mesa','New exam'):calendar?tr('Nuevo evento','New event'):tr('Agregar bloque','Add period');
+    const [addText,editText,publishText,emptyText]={
+      faq:[tr('Nueva pregunta','New question'),tr('Editar pregunta','Edit question'),
+        tr('Publicar preguntas','Publish questions'),tr('Todavía no hay preguntas.','No questions yet.')],
+      exams:[tr('Nueva mesa','New exam'),tr('Editar mesa','Edit exam'),
+        tr('Publicar mesas','Publish exams'),tr('No hay próximas mesas.','No upcoming exams.')],
+      calendar:[tr('Nuevo evento','New event'),tr('Editar evento','Edit event'),
+        tr('Publicar calendario','Publish calendar'),tr('Todavía no hay eventos.','No events yet.')],
+      schedule:[tr('Agregar bloque','Add period'),tr('Editar bloque','Edit period'),
+        tr('Publicar horarios','Publish timetable'),tr('No hay bloques para este día y turno.','No periods for this day and shift.')]
+    }[part];
     const back=()=>dashboard('home');
     const header=element('div','','list-heading');
     header.append(element('h2',names()[part]),tool('reload',tr('Actualizar','Refresh'),reload));
@@ -48,7 +61,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const rows=(state.draft??state.published??[]).slice().sort(order);
     const hasDraft=state.draft!==null;
     const panel=element('div','','plan-desk');
-    const publishText=exams?tr('Publicar mesas','Publish exams'):calendar?tr('Publicar calendario','Publish calendar'):tr('Publicar horarios','Publish timetable');
+
     const backLink=()=>tool('back',tr('Volver','Back'),()=>{if (canLeave()) return reload()},'back-link');
     async function update(action,items) {
       const result=await rpc({part,action,expected:state.revision,items});
@@ -64,6 +77,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         tr('Borrador guardado. Aún no está publicado.','Draft saved. Not yet published.');
     }
     function details(item) {
+      if (faq) return categories[item.category];
       if (exams) return [dateLabel(item.date,{dateStyle:'medium'}),item.time,
         examGroup(item.group),examShift(item.shift,tr)].join(' · ');
       const lines=calendar?[dateLabel(item.date,{dateStyle:'medium'}),item.time]:
@@ -75,7 +89,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       const line=element('div','','plan-item');
       const copy=element('div');
       copy.append(element('small',details(item)),element('h3',current(item,'title')));
-      const desc=calendar?current(item,'detail'):[item.room && label('thRoom')+' '+item.room,item.teacher].filter(Boolean).join(' · ');
+      const desc=calendar || faq?current(item,'detail'):[item.room && label('thRoom')+' '+item.room,item.teacher].filter(Boolean).join(' · ');
       if (desc) copy.append(element('p',desc));
       const edit=tool(example?'add':'edit',example?tr('Usar','Use'):tr('Editar','Edit'),()=>formFor(item,example),'plan-edit');
       edit.setAttribute('aria-label',edit.textContent+' · '+current(item,'title'));
@@ -130,16 +144,16 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const count=hasDraft?tr('Borrador compartido','Shared draft'):state.published?tr('Publicado','Published'):tr('Sin publicar','Unpublished');
     panel.append(header,element('p',count+' · '+rows.length+' '+tr('registros','records'),'plan-count'),commands);
     let archive=false;
-    const matches=item=>exams?past(item)===archive:calendar || Object.keys(filter).every(key=>filter[key]===item[key]);
+    const matches=item=>exams?past(item)===archive:!weekly || Object.keys(filter).every(key=>filter[key]===item[key]);
     const list=element('div','','plan-list');
     const samples=element('details','','plan-examples');
     function draw() {
       const visible=rows.filter(matches);
       if (archive) visible.reverse();
       list.replaceChildren(...visible.map(item=>record(item)));
-      if (!visible.length) list.append(element('p',exams?(archive?tr('No hay mesas anteriores.','No past exams.'):tr('No hay próximas mesas.','No upcoming exams.')):calendar?tr('Todavía no hay eventos.','No events yet.'):
-        tr('No hay bloques para este día y turno.','No periods for this day and shift.'),'empty-line'));
-      if (exams || state.published!==null) return;
+      if (!visible.length) list.append(element('p',archive?
+        tr('No hay mesas anteriores.','No past exams.'):emptyText,'empty-line'));
+      if (faq || exams || state.published!==null) return;
       samples.replaceChildren(element('summary',tr('Usar un ejemplo como base','Start with a sample')));
       samples.append(element('p',tr('Verificá cada dato. Solo se guardan los registros que elijas.',
         'Check all details. Only records you choose will be saved.')));
@@ -175,7 +189,11 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       panel.append(filters);
     }
     panel.append(list);
-    if (!exams && state.published===null) {
+    if (faq && state.published===null && hasDraft) {
+      panel.insertBefore(element('p',tr('Revisá los textos en ambos idiomas. Las preguntas se verán en el portal cuando las publiques.',
+        'Check both translations. Questions appear on the portal once published.'),'team-note'),list);
+    }
+    if (!faq && !exams && state.published===null) {
       panel.append(element('p',tr('La primera publicación reemplaza todos los ejemplos de esta sección.',
         'The first publication replaces all examples in this section.'),'team-note'),samples);
     }
@@ -222,7 +240,15 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (type==='text' || type==='textarea') f.maxLength=max;
         return inputs[key]=f;
       }
-      if (!weekly) {
+      if (faq) {
+        head.classList.add('faq-fields');
+        inputs.category=select(head,'category',tr('Categoría','Category'),Object.entries(categories),item.category??'schedule');
+        for (const locale of ['es','en']) {
+          const suffix=' · '+locale.toUpperCase();
+          input('title_'+locale,tr('Pregunta','Question')+suffix,'text',false,180).lang=locale;
+          input('detail_'+locale,tr('Respuesta','Answer')+suffix,'textarea',false,1500).lang=locale;
+        }
+      } else if (!weekly) {
         const date=input('date',tr('Fecha','Date'),'date');
         date.min='2000-01-01';
         date.max='2099-12-31';
@@ -246,7 +272,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         input('room',label('thRoom'),'text',true,40);
         input('teacher',label('thTeacher'),'text',true,80);
       }
-      for (const lang of ['es','en']) {
+      if (!faq) for (const lang of ['es','en']) {
         const suffix=lang==='es'?' · ES':' · EN';
         input('title_'+lang,(calendar?tr('Título','Title'):label('thSubject'))+suffix).lang=lang;
       }
@@ -325,6 +351,13 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (calendar && !!row.detail_es!==!!row.detail_en) return invalid(tr('Escribí la descripción en ambos idiomas o dejá las dos en blanco.',
           'Enter both translations of the description or leave both blank.'));
         let others=rows.filter(r=>r.id!==item.id);
+        if (faq) {
+          if (!row.detail_es || !row.detail_en) return invalid(tr('Completá las dos respuestas.','Complete both answers.'));
+          if (others.length>=100) return invalid(tr('Máximo de 100 preguntas.','Maximum of 100 questions.'));
+          if (others.some(r=>['title_es','title_en'].some(k=>r[k].trim().toLowerCase()===row[k].toLowerCase())))
+            return invalid(tr('Ya existe esa pregunta.','That question already exists.'));
+          if (edit) return update('save',rows.map(r=>r.id===item.id?row:r));
+        }
         if (exams && others.some(r=>duplicate(r,row))) return invalid(tr('La mesa está repetida.','Duplicate exam.'));
         if (weekly) {
           if (row.start>=row.end) return invalid(tr('La hora final debe ser posterior al inicio.','End time must be after start time.'));
@@ -346,7 +379,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (confirm(tr('¿Quitar este registro? El cambio se verá al publicar.','Remove this record? The change takes effect on publication.')))
           return update('save',rows.filter(r=>r.id!==item.id));
       },'plan-remove'));
-      screen(edit?(exams?tr('Editar mesa','Edit exam'):calendar?tr('Editar evento','Edit event'):tr('Editar bloque','Edit period')):addText,form);
+      screen(edit?editText:addText,form);
       if (example) changed(true);
       backTo(()=>{if (canLeave()) return reload()});
     }

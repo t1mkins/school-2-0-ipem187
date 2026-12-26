@@ -12,7 +12,7 @@ const js = await build({
   format:'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
 });
 const code = js.outputFiles[0].text;
-const css = await read('staff.css')+await read('exams.css')+await read('search.css')+(app?await read('pwa/app.css'):'');
+const css = await read('staff.css')+await read('exams.css')+await read('search.css')+await read('faq.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
 let template = await read('../demo/index.html');
 // Remove sample stories from both locations before loading the test feed.
@@ -27,7 +27,7 @@ template = template
   .replace('<a href="#news" data-page="news">',`<a href="#exams" data-page="exams">
    <svg class="icon" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 14l2 2 4-5"/></svg>
    <span data-i18n="navExams"><x-es class="es">Exámenes</x-es><x-en class="en" lang="en">Exams</x-en></span></a><a href="#news" data-page="news">`)
-  .replace('<section id="news"', '<section id="exams" class="page wrap"></section><section id="news"')
+  .replace('<section id="news"', '<section id="faq" class="page wrap"></section><section id="exams" class="page wrap"></section><section id="news"')
   .replace(/<p data-i18n="newsDesc">.*?<\/p>/, '<p id="feedNote"></p><button class="live open-staff news-entry" type="button"></button>')
   .replace('<div class="nav-actions">','<div class="nav-actions"><button type="button" class="live open-staff top-entry"></button>')
   .replace('</style>', () => css + '</style>')
@@ -76,3 +76,5 @@ await installPage('contraturno','20261222000100_contraturno.sql','Расписа
   'Обновление для существующего модуля расписания. Сначала нужен planner ready. Для PWA обнови все файлы сайта из ZIP.');
 await installPage('exams','20261223000100_exams.sql','Экзамены · 1.91',
   'Для портала с установленными planner и Contraturno. Добавляет отдельный черновик экзаменов. После выполнения обнови файлы PWA.');
+await installPage('faq','20261226000100_faq.sql','Часто задаваемые вопросы · 1.93',
+  'Для версии с установленным модулем экзаменов. Обнови все 8 файлов PWA из ZIP. Скрипт добавит шесть вопросов в закрытый черновик. Проверь и опубликуй их через панель администрации.');

@@ -1,3 +1,4 @@
+import {faqPage} from './faq.js';
 import {portalSearch} from './search.js';
 import {examBoard} from './exams.js';
 import {newsDesk,missingLanguages} from './news-desk.js';
@@ -19,7 +20,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.92 · PWA':'Panel 1.92';
+const panelVersion=__IPEM_APP__?'Panel 1.93 · PWA':'Panel 1.93';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -131,7 +132,13 @@ async function run(action) {
     dialog.scrollTop=pageArea.scrollTop=0;
     if (['about','contact'].includes(section) && role==='admin') return schoolInfo.showError(section,error.code);
     if (section==='avisos' && role==='admin') return board.showError(error.code);
-    const planning=['schedule','calendar','exams'].includes(section) && role==='admin';
+    const planning=['schedule','calendar','exams','faq'].includes(section) && role==='admin';
+    if (planning && section==='faq' && ['PGRST202','42883','22023'].includes(error.code) && !body.querySelector('.plan-form,.plan-review')) {
+      screen(planner.names().faq,tool('reload',tr('Actualizar','Refresh'),()=>dashboard('faq')));
+      feedback.textContent=tr('Instalá la actualización de preguntas frecuentes en Supabase.',
+        'Install the FAQ update in Supabase.');
+      return;
+    }
     if (planning && section==='exams' && ['PGRST202','42883','22023'].includes(error.code) && !body.querySelector('.plan-form,.plan-review')) {
       screen(planner.names().exams,tool('reload',tr('Actualizar','Refresh'),()=>dashboard('exams')));
       feedback.textContent=tr('Instalá exams.sql en Supabase y actualizá esta sección.',
@@ -659,6 +666,7 @@ const icons = {
   eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   schedule:'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
   avisos:'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-6',
+  faq:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.6 2.6Q12 12.5 12 14M12 17v.2',
   exams:'M5 3h14v18H5zM9 8h6M9 14l2 2 4-5',
   calendar:'M3 6h18v15H3zM7 3v6m10-6v6M3 11h18',
   back:'M20 12H4m6-6-6 6 6 6',
@@ -807,7 +815,7 @@ function navigation() {
   menu.setAttribute('role','navigation');
   menu.setAttribute('aria-label',roleName());
   for (const [key,name] of Object.entries(sectionNames())) {
-    if (['archive','team','calendar','schedule','exams','avisos','about','contact'].includes(key) && role!=='admin') continue;
+    if (['archive','team','calendar','schedule','exams','faq','avisos','about','contact'].includes(key) && role!=='admin') continue;
     const item=tool(key,name,()=>{
       if (!canLeave()) return;
       searchText='';
@@ -1265,11 +1273,11 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
   }
   if (role!==current) { role=current; renderAccess(); }
   const admin=role==='admin';
-  if (!admin && ['team','archive','calendar','schedule','exams','avisos','about','contact'].includes(next)) next='home';
+  if (!admin && ['team','archive','calendar','schedule','exams','faq','avisos','about','contact'].includes(next)) next='home';
   if (section!==next) searchText='';
   if (section!==next && !(section==='home' && next==='draft')) draftFilter='all';
   section=next;
-  if (['calendar','schedule','exams'].includes(section)) return planner.open(section);
+  if (['calendar','schedule','exams','faq'].includes(section)) return planner.open(section);
   if (['about','contact'].includes(section)) return schoolInfo.open(section);
   if (section==='avisos') return board.open(composeNotice);
   if (section==='team') return teamDirectory();
@@ -1293,6 +1301,7 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
 }
 
 // Keep the footer links and icons in sync with the bilingual main navigation.
+const faq=faqPage({element,icon,tr});
 const footerLinks=document.querySelector('.foot-links');
 footerLinks.replaceChildren(...Array.from(document.querySelectorAll('#nav a:not([href="#home"])'),link=>{
   const copy=link.cloneNode(true);
@@ -1319,7 +1328,7 @@ const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
 let finder;
 const refreshSearch=()=>finder?.refresh();
 const exams=examBoard({element,icon,tr,course});
-const publicPlanner=publicPlan({refreshSearch,course,exams,element,icon,tr,supabase,app});
+const publicPlanner=publicPlan({faq,refreshSearch,course,exams,element,icon,tr,supabase,app});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
@@ -1332,7 +1341,7 @@ const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,fee
 course.listen(()=>{board.render();exams.follow()});
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
-finder=portalSearch({element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,
+finder=portalSearch({faq,element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,
   news:()=>articles,feedStatus:()=>feedMessage});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);
 renderFeed();

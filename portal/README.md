@@ -4,6 +4,14 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.93 · Frequently asked questions
+
+Apply [the FAQ migration](../supabase/migrations/20261226000100_faq.sql) **after** exams. It adds one row to the private planner, preserves the previous validator under a versioned name and delegates other sections to it. The existing read RPC returns published rows only. The existing write RPC enforces the administrator role and revision checks. The six initial ES/EN questions are inserted once as a private draft. Rerunning the FAQ migration does not reset edits or restore discarded drafts. Do not rerun earlier planner migrations over this one.
+
+Use the admin home shortcut to edit questions. Both translations are required. Choose timetable, exams, portal or school. Only nonempty categories are displayed. Limit 100 entries, 180 characters per question and 1,500 per answer. Answers are plain text. Publication replaces the whole FAQ. The public route is `#faq`. Search opens `#faq-<id>` and expands that answer. Search and offline use only published data from the existing planner response. No new endpoint, file storage or browser key is required.
+
+Build both variants below. The generated `portal/dist/faq-install.html` copies the migration for mobile users and stays outside the public package. Run `node tests/planner.cjs` for local PostgreSQL checks, `ONLY_FAQ=1 python3 tests/planner.py` for the browser workflow, and `python3 tests/pwa.py` for offline checks. Omit ONLY_FAQ to include the other planner sections. The local PostgreSQL and browser fixtures use synthetic accounts and never change a live project.
+
 ## 1.92 · Portal search
 
 Build the connected portal or PWA as below. No database migration or new configuration is needed on 1.91. The magnifying glass and the `/` shortcut open the same dialog. Both languages are indexed together. Use a class code like `5B`, a subject, or words from the body of an article. Enter opens the first match. Escape closes the dialog. Click a section with more than three matches to see the rest.

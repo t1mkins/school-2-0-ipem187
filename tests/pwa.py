@@ -46,6 +46,7 @@ window.fetch=async (input,init)=>{
     if (title==='error') return Response.json({code:'error'},{status:400});
     if (title==='empty') return Response.json({schedule:[],calendar:[]});
     return Response.json({draft:'private-draft',
+      faq:[{id:'f',category:'portal',title_es:'¿Sin conexión?',title_en:'Offline?',detail_es:'Copia guardada',detail_en:'Saved copy',secret:'private-faq'}],
       exams:[{id:'e',group:'1A',shift:'*',date:'2098-03-09',time:'10:00',title_es:'Inglés',title_en:'English',room:'15',teacher:'',note:'private-exam'}],schedule:Array.from({length:5},(_,day)=>({
       id:'lesson'+day,group:'1A',shift:'M',start:'08:00',end:'09:00',day:String(day),kind:'lesson',
       title_es:title,title_en:'Geography',teacher:'',room:'12',extra:'private-extra'
@@ -128,7 +129,11 @@ def test(engine,width,url):
     expect(page.locator('.top-entry')).to_be_hidden()
     snap('offline')
     page.click('.find-trigger')
-    expect(page.locator('.find-group')).to_have_count(3)
+    expect(page.locator('.find-group')).to_have_count(4)
+    page.fill('.find-field input','guardada')
+    page.click('.find-hit[data-section=faq]')
+    expect(page.locator('#faq details[open] p')).to_contain_text('Copia guardada')
+    page.click('.find-trigger')
     expect(page.locator('.find-note')).to_contain_text('Sin conexión')
     page.fill('.find-field input','geografia')
     expect(page.locator('.find-hit')).to_have_count(3)

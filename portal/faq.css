@@ -1,0 +1,57 @@
+#nav .faq-short,.foot-links .faq-short{display:none}
+@media(min-width:1001px){
+ #nav .faq-long{display:none}
+ #nav .faq-short{display:inline}
+ #nav .faq-link .icon{display:none}
+}
+@media(min-width:1001px) and (max-width:1120px){
+ .nav #nav{gap:8px}
+ .nav #nav a{font-size:13px}
+ .nav .brand span{max-width:14ch}
+}
+@media(min-width:1221px) and (max-width:1399px){
+ .nav #nav{gap:10px}
+ .nav #nav a{font-size:13px}
+}
+.faq-content{max-width:750px;margin:auto;padding-bottom:36px}
+.faq-content h1{margin:0 0 22px;font-size:clamp(32px,8vw,46px);letter-spacing:-.03em}
+.faq-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:26px}
+.faq-tabs button{padding:0 14px;min-height:44px;font-size:15px;font-weight:500;color:var(--wine);border:1px solid var(--line);border-radius:10px}
+.faq-tabs button:hover{background:var(--butter)}
+.faq-tabs button[aria-pressed=true]{background:var(--wine);color:var(--paper)}
+.faq-content section+section{margin-top:24px}
+.faq-content h2{display:flex;align-items:center;gap:9px;font-size:28px;line-height:1;margin:0;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.faq-content h2 .icon{background:var(--butter);width:32px;height:32px;padding:6px;border-radius:7px}
+.faq-content details{border-bottom:1px solid var(--line);overflow-wrap:anywhere;scroll-margin-top:100px}
+.faq-content summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:550;min-height:58px;cursor:pointer;padding:12px 4px;color:var(--wine)}
+.faq-content summary::-webkit-details-marker{display:none}
+.faq-content summary:after{content:'+';font-size:24px;font-weight:400;line-height:1}
+.faq-content summary:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+.faq-content details[open]{margin:12px 0 6px;border-radius:12px;background:#fff6cf;border:1px solid #eed99a;box-shadow:3px 3px var(--sun);padding:0 16px 16px}
+.faq-content details[open] summary{padding:12px 0 6px;min-height:46px}
+.faq-content details[open] summary:after{content:'−'}
+.faq-content p{white-space:pre-wrap;line-height:1.55}
+.faq-empty{margin-bottom:14px}
+@media(prefers-reduced-motion:no-preference){
+ .faq-content details[open] p,.faq-content section:not([hidden]){animation:update-in var(--panel) var(--ease)}
+}
+#staff .rail-menu .tool[data-section=faq]{white-space:normal;text-align:left;line-height:1.25}
+#staff .faq-fields{grid-template-columns:1fr}
+#staff .faq-fields textarea{min-height:94px}
+#staff .plan-item{overflow-wrap:anywhere}
+#staff .plan-links [data-plan=faq]{grid-column:1/-1;justify-content:center}
+#staff .notebook+.plan-links [data-plan=faq]{grid-column:1/-1;flex-direction:row}
+@media(max-width:850px){
+ #staff .rail-menu [data-section=faq]{display:none}
+ #staff .rail-menu:has([data-section=faq][aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
+}
+@media(max-width:600px){
+ .faq-content h1{margin-bottom:18px}
+ .faq-content h2{font-size:25px}
+ .faq-content p{font-size:15px}
+ .faq-tabs{gap:5px;margin-bottom:22px}
+ .faq-tabs button{font-size:14px;padding:0 11px}
+}
+@media(max-width:380px){.faq-tabs button{font-size:13px;padding:0 9px}}
+@media(max-width:340px){.faq-tabs button{font-size:12px;padding:0 6px}}
+.missing-faq #faq>:not(.app-required){display:none!important}

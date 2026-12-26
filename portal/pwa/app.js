@@ -1,6 +1,7 @@
 // Select only the public planner fields. Never persist an RPC response, user,
 // auth header, private draft, photo or document in the offline store.
 const fields={
+  faq:['id','category','title_es','title_en','detail_es','detail_en'],
   schedule:['id','group','subgroup','shift','day','start','end','kind','title_es','title_en','room','teacher'],
   exams:['id','date','time','group','shift','title_es','title_en','room','teacher'],
   calendar:['id','date','time','title_es','title_en','detail_es','detail_en']
@@ -39,13 +40,13 @@ export function createApp({projectUrl,element,icon,tr}) {
   const date=t=>new Date(t).toLocaleString(tr('es-AR','en-GB'),{
     timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
   function stamp() {
-    if (!snapshot?.exams && snapshot?.schedule && snapshot.calendar && date(snapshot.schedule.saved)===date(snapshot.calendar.saved)) {
+    if (!snapshot?.faq && !snapshot?.exams && snapshot?.schedule && snapshot.calendar && date(snapshot.schedule.saved)===date(snapshot.calendar.saved)) {
       return tr('Horarios y calendario','Timetable and calendar')+' · '+date(snapshot.schedule.saved);
     }
     const parts=[];
-    for (const part of ['schedule','calendar','exams']) {
+    for (const part of ['schedule','calendar','exams','faq']) {
       const entry=snapshot?.[part];
-      if (entry) parts.push((part==='exams'?tr('Exámenes','Exams'):part==='schedule'?tr('Horarios','Timetable'):tr('Calendario','Calendar'))+' · '+date(entry.saved));
+      if (entry) parts.push((part==='faq'?'FAQ':part==='exams'?tr('Exámenes','Exams'):part==='schedule'?tr('Horarios','Timetable'):tr('Calendario','Calendar'))+' · '+date(entry.saved));
     }
     return parts.join('  /  ');
   }
@@ -56,7 +57,7 @@ export function createApp({projectUrl,element,icon,tr}) {
     }
     document.body.classList.toggle('app-offline',!navigator.onLine);
     document.body.classList.toggle('app-stale',offline);
-    for (const part of ['schedule','calendar','exams']) {
+    for (const part of ['schedule','calendar','exams','faq']) {
       document.body.classList.toggle('missing-'+part,offline && !snapshot?.[part]);
     }
     tray.hidden=!offline;
@@ -65,9 +66,9 @@ export function createApp({projectUrl,element,icon,tr}) {
       note.replaceChildren(element('strong',navigator.onLine?
         tr('No se pudo actualizar','Could not refresh'):tr('Sin conexión','Offline')),
         element('small',text?tr('Última copia en hora de Córdoba','Last saved in Córdoba time')+' · '+text:
-          tr('No hay horarios, calendario ni exámenes guardados en este dispositivo.','No timetable, calendar or exams saved on this device.')));
+          tr('No hay horarios, calendario, exámenes ni preguntas guardados en este dispositivo.','No timetable, calendar, exams or FAQ saved on this device.')));
       retry.replaceChildren(icon('reload'),tr('Reintentar','Retry'));
-      for (const part of ['news','announcements','contact','about','schedule','calendar','exams']) {
+      for (const part of ['news','announcements','contact','about','schedule','calendar','exams','faq']) {
         const page=byId(part);
         let message=page.querySelector('.app-required');
         if (!message) {
@@ -198,7 +199,7 @@ export function createApp({projectUrl,element,icon,tr}) {
       snapshot=copy;
       offline=true;
       render();
-      return {exams:copy?.exams?.rows??false,schedule:copy?.schedule?.rows??null,calendar:copy?.calendar?.rows??null};
+      return {faq:copy?.faq?.rows??false,exams:copy?.exams?.rows??false,schedule:copy?.schedule?.rows??null,calendar:copy?.calendar?.rows??null};
     },
     connect(refresh) {
       retry.onclick=refresh;

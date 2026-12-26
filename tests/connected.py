@@ -188,7 +188,7 @@ def check(browser, origin, width):
     page.goto(origin+'index.html#news')
     expect(get('#news .feed')).to_contain_text('Todavía')
     expect(get('footer .open-staff')).to_have_count(0)
-    expect(get('.foot-links a')).to_have_count(6)
+    expect(get('.foot-links a')).to_have_count(8)
     expect(get('#news .open-staff')).to_contain_text('Iniciar sesión')
     for locale in ('es','en'):
         for size in (320,360,390,768,1001,1181,1221,1280,1440):
@@ -198,7 +198,7 @@ def check(browser, origin, width):
         if width==360:
             page.click('#menuBtn')
             expect(get('#nav')).to_be_visible()
-        expect(get('#nav a')).to_have_count(7)
+        expect(get('#nav a')).to_have_count(9)
         expect(get('#nav .open-staff')).to_have_count(0)
         expect(get('.top-entry .icon')).to_be_visible()
         get('.top-entry').click()

@@ -2,6 +2,14 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.93 · Preguntas frecuentes
+
+La rama `school2-faq` parte de la 1.92. El portal conectado muestra preguntas por categoría, en español e inglés. Podés abrir una respuesta desde la lupa, compartir su enlace desde la búsqueda y consultar la última copia pública sin conexión en la PWA. Desde **Administración → Inicio → Preguntas frecuentes** se edita y publica la sección completa. Solo la administración tiene acceso al borrador.
+
+La [migración de FAQ](supabase/migrations/20261226000100_faq.sql) requiere el módulo de exámenes. Incluye seis preguntas sobre el uso del portal **en borrador**. Revisalas antes de publicar. No se incluyen requisitos de inscripción ni normas escolares sin confirmar. La demo estática no cambia.
+
+[Обновление с 1.92](portal/UPDATE.ru.md) · [Compilación y pruebas](portal/README.md) · [PWA para Vercel](portal/README.md#optional-pwa-for-vercel)
+
 ## 1.92 · Búsqueda en el portal
 
 La rama `school2-search` continúa la versión 1.91. En la [versión conectada](portal/README.md), tocá la lupa o presioná `/` para buscar en horarios, exámenes, noticias, avisos y calendario. Probá con una materia publicada, por ejemplo `matematica`. La búsqueda acepta los nombres en español e inglés y usa los datos públicos ya cargados. No requiere cambios en Supabase. La demo estática sigue intacta.

@@ -67,7 +67,7 @@ def check(engine,width):
     page.fill('[name=secret]','test password')
     page.click('#staff [type=submit]')
     expect(get('.draft-stack .jump')).to_have_count(2)
-    expect(get('#staff [data-section=team],#staff .create-notice,#staff .remove')).to_have_count(0)
+    expect(get('#staff [data-section=team],#staff [data-section=faq],#staff .create-notice,#staff .remove')).to_have_count(0)
     snap('home')
     for size in (320,390,768,1024,1101):
         page.set_viewport_size({'width':size,'height':780})

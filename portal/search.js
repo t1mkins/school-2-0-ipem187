@@ -1,3 +1,4 @@
+import {topics} from './faq.js';
 import {schoolClock, eventId} from './plan-public.js';
 import {examGroup, examShift} from './exams.js';
 
@@ -27,7 +28,7 @@ function showLesson(row) {
 
 // Only the public views supply data. Build an in-memory index for this dialog
 // session and discard it on close. No requests, persistence or HTML parsing.
-export function portalSearch({element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,news,feedStatus}) {
+export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,news,feedStatus}) {
   const modal=element('dialog','','portal-search');
   const top=element('div','','find-top');
   const heading=element('h2');
@@ -69,7 +70,7 @@ export function portalSearch({element,icon,tr,course,publicPlanner,exams,board,r
   let groups=[],category='',limit=20;
   const names=()=>({
     schedule:tr('Horarios','Timetable'),exams:tr('Exámenes','Exams'),news:tr('Noticias','News'),
-    avisos:tr('Avisos','Notices'),calendar:tr('Calendario','Calendar')
+    avisos:tr('Avisos','Notices'),calendar:tr('Calendario','Calendar'),faq:tr('Preguntas frecuentes','Frequently asked questions')
   });
   function translate() {
     heading.textContent=tr('Buscar en el portal','Search the portal');
@@ -94,7 +95,7 @@ export function portalSearch({element,icon,tr,course,publicPlanner,exams,board,r
       loading?tr('Cargando secciones…','Loading sections…'):'';
     note.hidden=!note.textContent;
     groups=Object.entries(names()).map(([key,name])=>({key,name,rows:[]}));
-    const [lessons,tests,stories,notices,events]=groups;
+    const [lessons,tests,stories,notices,events,questions]=groups;
     const add=(group,row,meta,extra=[],order='',personal=false)=>{
       const c=row.content || row;
       const title=c[tr('title_es','title_en')] || c.title_es || c.title_en;
@@ -127,6 +128,8 @@ export function portalSearch({element,icon,tr,course,publicPlanner,exams,board,r
         add(notices,r,join([audienceLabel,date(c.starts)]),[audience]);
       }
     }
+    const categories=topics(tr);
+    for (const r of faq.published) add(questions,r,categories[r.category]);
     for (const r of publicPlanner.events) {
       const past=r.date<now.date;
       add(events,r,join([date(r.date),r.time]),[],past?'1'+(99999999-Number(r.date.replaceAll('-',''))):'0'+r.date+r.time);
@@ -141,10 +144,12 @@ export function portalSearch({element,icon,tr,course,publicPlanner,exams,board,r
       return;
     }
     if (key==='avisos') board.reveal(row.content);
-    const hash='#'+(key==='calendar'?eventId(row):key==='avisos'?'notice-'+row.id:key);
+    const targetId={faq:'faq-'+row.id,calendar:eventId(row),avisos:'notice-'+row.id};
+    const hash='#'+(targetId[key] || key);
     if (location.hash!==hash) {
       try {history.pushState(null,'',hash)} catch {location.hash=hash}
     }
+    if (key==='faq') faq.reveal(row);
     if (key==='calendar') publicPlanner.revealEvent(row);
     displayPage();
     const target=key==='schedule'?showLesson(row):key==='exams'?exams.reveal(row):byId(hash.slice(1));
