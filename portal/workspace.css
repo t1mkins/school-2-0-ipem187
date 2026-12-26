@@ -1,0 +1,77 @@
+/* Staff workspace. The public planner and sign-in dialog keep their own layout. */
+#staff .panel-find{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-left:auto;border:1px solid var(--line);border-radius:10px;color:var(--wine)}
+#staff .panel-find[hidden]{display:none}
+#staff.wide .exit{margin:0;min-height:44px}
+#staff .rail-menu [data-section=account]{margin-top:0}
+#staff .rail-menu .tool[aria-current]{color:var(--wine)}
+#staff .admin-book{background:linear-gradient(115deg,#fff9d9,#fff1b9);padding-bottom:14px}
+#staff .admin-book .flight{height:130px;width:30%;top:20px;right:4%}
+#staff .admin-book h2{max-width:68%;margin:20px 0 36px}
+#staff .admin-book .totals{border-radius:0;border-top:1px solid #7813332b;background:none;padding:16px 0 4px}
+#staff .admin-book .total{min-width:0;gap:8px}
+#staff .quick-title,#staff .review-label{font-size:clamp(26px,2.2vw,34px)}
+#staff .review-label{margin-top:28px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.panel-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 28px}
+#staff .panel-quick button,.panel-row{display:flex;align-items:center;gap:12px;color:var(--wine);font-weight:500;text-align:left;transition:background .2s}
+#staff .panel-quick button{min-height:68px;border:1px solid #e9d9ae;background:#fffdf7;border-radius:12px;padding:12px;font-size:17px}
+.panel-symbol,.panel-count{display:grid;place-items:center;flex:none;color:var(--wine);background:var(--butter);border-radius:12px;width:44px;height:44px}
+.panel-count{border-radius:50%;font-size:13px;height:28px;width:auto;min-width:28px;padding-inline:5px}
+#staff .panel-symbol .icon{width:22px;height:22px}
+.panel-quick .panel-symbol,.hub-row .panel-symbol{background:#fff0b0}
+#staff .panel-quick button>.icon,.panel-row>.icon{margin-left:auto;width:18px;height:18px;flex:none}
+#staff .panel-quick button:hover,#staff .panel-find:hover,#staff .panel-row:hover,.news-tab:hover{background:#fff7d5}
+#staff .panel-columns{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:26px}
+.panel-row{padding:14px 2px;min-height:72px}
+.panel-row>span:nth-child(2){flex:1;min-width:0}
+#staff .panel-row .jump-title{font-weight:550}
+#staff .panel-row .jump-text{font-weight:400;line-height:1.4}
+.panel-hub{max-width:880px;margin-inline:auto}
+#staff .panel-hub>.list-heading h2{font-size:clamp(34px,3.5vw,44px)}
+.panel-hub>.team-note{margin:12px 0}
+.panel-hub .hub-row{padding:18px 2px;border-top:0;border-bottom:1px solid var(--line);gap:16px}
+.panel-hub .hub-row .jump-title{font-size:18px}
+.hub-row :is(.jump-title,.jump-text){white-space:normal}
+.news-tabs{display:flex;gap:8px;margin:10px 0 18px}
+.news-tab{border:1px solid var(--line);border-radius:10px;flex:1;min-width:0;min-height:44px;color:var(--wine);font-weight:500}
+.news-tab[aria-current]{background:var(--sun);border-color:var(--sun)}
+@media(max-width:1120px){
+ #staff .admin-book .total{flex-direction:column;gap:2px;font-size:14px}
+ #staff .panel-quick button{padding:9px;gap:7px;font-size:15px}
+ .panel-quick .panel-symbol{width:34px;height:34px}
+}
+@media(max-width:940px){
+ .panel-quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #staff .panel-columns{grid-template-columns:minmax(0,1fr);gap:20px}
+}
+@media(max-width:850px){
+ #staff .rail-menu :is([data-section=academic],[data-section=content]){flex-grow:1.32}
+ #staff .rail-menu [data-section=account]{margin-top:0}
+}
+@media(max-width:640px){
+ #staff.wide .staff-head{gap:6px}
+ #staff.wide #staffTitle{font-size:clamp(18px,5.2vw,22px)}
+ #staff.wide .exit{font-size:13px;padding-inline:7px;gap:4px}
+ #staff .admin-book{padding:20px 11px 10px 31px}
+ #staff .admin-book .flight{top:44px;right:4%;width:36%;height:86px}
+ #staff .admin-book h2{font-size:clamp(28px,8vw,37px);line-height:1.04;max-width:60%;margin:16px 0 20px;min-height:2em;display:flex;align-items:center}
+ #staff .admin-book .totals{padding:12px 0 0}
+ #staff .admin-book .total{font-size:clamp(10px,3vw,13px);min-height:48px}
+ #staff .admin-book .total b{font-size:30px}
+ #staff .panel-quick button{padding:7px;gap:6px;min-height:56px}
+ .panel-quick .panel-symbol{width:32px;height:32px;border-radius:8px}
+ #staff .panel-quick .panel-symbol .icon{width:19px;height:19px}
+ .panel-quick{margin:12px 0 22px}
+ .panel-hub .hub-row{gap:12px;padding:16px 1px}
+ .panel-hub .hub-row .jump-title{font-size:16px}
+ .panel-row .jump-title{font-size:15px}
+ .news-tabs{gap:5px;font-size:14px}
+}
+@media(max-width:370px){
+ #staff.wide .staff-head .crest{height:30px;width:30px}
+ #staff.wide .exit .icon{display:none}
+ #staff .panel-quick button{gap:4px;font-size:14px}
+ #staff .rail-menu .tool{font-size:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #staff :is(.panel-hub,.panel-quick){animation:update-in var(--panel) var(--ease)}
+}

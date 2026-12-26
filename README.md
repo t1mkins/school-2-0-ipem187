@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.94.1 · Panel del personal
+
+La rama `school2-panel-194` integra el diseño en el portal conectado de la versión 1.93. La administración tiene cinco secciones. En **Contenido** se editan noticias, avisos, preguntas frecuentes, la presentación y el contacto de la escuela. En **Académico → Horarios** podés editar bloques, revisar el borrador y publicar el horario completo. El calendario y las mesas de examen están en el mismo menú. La lupa busca en ambas lenguas. El personal de redacción mantiene sus cuatro pestañas y solo puede trabajar con noticias.
+
+No hay migraciones nuevas desde 1.93. La demo estática sigue separada del portal conectado. [Guía de actualización](portal/UPDATE.ru.md) · [Compilación y pruebas](portal/README.md)
+
 ## 1.93 · Preguntas frecuentes
 
 La rama `school2-faq` parte de la 1.92. El portal conectado muestra preguntas por categoría, en español e inglés. Podés abrir una respuesta desde la lupa, compartir su enlace desde la búsqueda y consultar la última copia pública sin conexión en la PWA. Desde **Administración → Inicio → Preguntas frecuentes** se edita y publica la sección completa. Solo la administración tiene acceso al borrador.

@@ -4,6 +4,14 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.94.1 · Integrated staff workspace
+
+Build the connected client with `node portal/build.mjs` and the PWA with `node portal/build.mjs --pwa` from the repository root after installing the dependencies below. The offline demo has no staff login. The admin menu now groups school pages, FAQs, notices and news under **Content**, and the timetable, calendar, exams and agenda under **Academic**. The latter uses the original editor, with shared revisions and whole-section publication. The draft centre counts each shared section once, including an empty list awaiting publication. The existing editor role keeps Home, News, Drafts and Account. The role is checked on navigation and the database still enforces permissions.
+
+`staff-workspace.js` and `workspace.css` implement the dashboard, menus and staff search. On opening the admin dashboard, seven existing section reads run in parallel with the news queries. The snapshot can be reused for 30 seconds within the open panel. Opening a section editor, closing the panel or changing roles clears it. A failed section is identified in the draft summary. The account directory is queried only inside Team. The search filters loaded records locally, including both translations, and never indexes attachment contents. No new migration follows 1.93.
+
+After building both variants, run `npm --prefix tests test` for database permissions and `python3 tests/planner.py`, `python3 tests/connected.py`, `python3 tests/news-desk.py`, `python3 tests/session.py`, `python3 tests/account-security.py` and `python3 tests/pwa.py` for the browser flows. The fixtures use local PGlite or simulated services. Tested at 360 and 1280 px with ES/EN in Chromium and Firefox. Production configuration and delivery of real email are outside these tests.
+
 ## 1.93 · Frequently asked questions
 
 Apply [the FAQ migration](../supabase/migrations/20261226000100_faq.sql) **after** exams. It adds one row to the private planner, preserves the previous validator under a versioned name and delegates other sections to it. The existing read RPC returns published rows only. The existing write RPC enforces the administrator role and revision checks. The six initial ES/EN questions are inserted once as a private draft. Rerunning the FAQ migration does not reset edits or restore discarded drafts. Do not rerun earlier planner migrations over this one.

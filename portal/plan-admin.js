@@ -22,19 +22,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     host.append(wrap);
     return node;
   }
-  function shortcuts(selected) {
-    const group=element('div','','plan-links');
-    for (const [key,name] of Object.entries(names())) {
-      const link=tool(key,name,()=>dashboard(key));
-      link.dataset.plan=key;
-      if (key===selected) link.setAttribute('aria-current','page');
-      if (!selected) link.append(icon('arrow'));
-      group.append(link);
-    }
-    return group;
-  }
-
-  async function open(part) {
+  async function open(part,intent) {
     const calendar=part==='calendar';
     const exams=part==='exams';
     const weekly=part==='schedule';
@@ -53,10 +41,11 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       schedule:[tr('Agregar bloque','Add period'),tr('Editar bloque','Edit period'),
         tr('Publicar horarios','Publish timetable'),tr('No hay bloques para este día y turno.','No periods for this day and shift.')]
     }[part];
-    const back=()=>dashboard('home');
+    const back=()=>dashboard(faq?'content':'academic');
+    const parent=()=>tool('back',faq?tr('Contenido','Content'):tr('Académico','Academic'),back,'back-link');
     const header=element('div','','list-heading');
     header.append(element('h2',names()[part]),tool('reload',tr('Actualizar','Refresh'),reload));
-    screen('',shortcuts(part),header,element('p',tr('Cargando…','Loading…')));
+    screen('',parent(),header,element('p',tr('Cargando…','Loading…')));
     const state=await rpc({part,action:'read'});
     const rows=(state.draft??state.published??[]).slice().sort(order);
     const hasDraft=state.draft!==null;
@@ -198,8 +187,17 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         'The first publication replaces all examples in this section.'),'team-note'),samples);
     }
     draw();
-    screen('',shortcuts(part),panel);
+    screen('',parent(),panel);
     backTo(back);
+    if (intent===true) formFor();
+    if (intent?.id) {
+      const target=rows.find(row=>row.id===intent.id);
+      if (target) {
+        if (weekly) for (const key of Object.keys(filter)) filter[key]=target[key];
+        formFor(target);
+      }
+      else feedback.textContent=tr('El registro cambió. Revisá la lista.','The record changed. Check the list.');
+    }
 
     function bulk() {
       const form=element('form','','plan-form exam-bulk');
@@ -384,5 +382,5 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       backTo(()=>{if (canLeave()) return reload()});
     }
   }
-  return {open,shortcuts,names};
+  return {open,names};
 }

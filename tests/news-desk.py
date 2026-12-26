@@ -69,6 +69,11 @@ def check(engine,width):
     expect(get('.draft-stack .jump')).to_have_count(2)
     expect(get('#staff [data-section=team],#staff [data-section=faq],#staff .create-notice,#staff .remove')).to_have_count(0)
     snap('home')
+    page.click('.panel-find')
+    expect(get('.rail-menu [data-section=academic],.rail-menu [data-section=content]')).to_have_count(0)
+    page.fill('.panel-hub input','Encuentro')
+    expect(get('.panel-results .jump')).to_have_count(1)
+    page.click('[data-section=home]')
     for size in (320,390,768,1024,1101):
         page.set_viewport_size({'width':size,'height':780})
         assert page.evaluate("document.querySelector('.staff-scroll').scrollWidth<=document.querySelector('.staff-scroll').clientWidth+1")

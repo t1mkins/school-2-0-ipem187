@@ -262,7 +262,12 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
       screen('',form);
       backTo(back);
     }
-    if (compose) return edit();
+    if (compose===true) return edit();
+    if (compose?.id) {
+      const target=state.items.find(row=>row.id===compose.id);
+      if (target) return edit(target);
+      feedback.textContent=tr('El aviso cambió. Revisá la lista.','The notice changed. Check the list.');
+    }
     const controls=element('div','','notice-controls');
     controls.append(tool('add',newLabel,()=>edit(),'btn primary'));
     const filter=select(controls,'status',tr('Estado','Status'),Object.entries(statuses),'all');

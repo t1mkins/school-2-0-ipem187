@@ -1,3 +1,4 @@
+import {staffWorkspace} from './staff-workspace.js';
 import {faqPage} from './faq.js';
 import {portalSearch} from './search.js';
 import {examBoard} from './exams.js';
@@ -20,7 +21,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.93 · PWA':'Panel 1.93';
+const panelVersion=__IPEM_APP__?'Panel 1.94.1 · PWA':'Panel 1.94.1';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -33,7 +34,9 @@ const crest=element('span','','crest');
 crest.setAttribute('aria-hidden','true');
 const brand=element('div');
 brand.append(element('small','IPEM 187'),title);
-head.append(crest,brand,close);
+const panelSearch=button('',()=>{if (canLeave()) return dashboard('find')},'panel-find');
+panelSearch.hidden=true;
+head.append(crest,brand,panelSearch,close);
 const rail=element('div','','staff-rail');
 const paper=element('div','','staff-paper');
 const pageArea=element('div','','staff-scroll');
@@ -105,7 +108,12 @@ function screen(heading,...children) {
   close.textContent=role ? tr('Ver sitio','View site') : '×';
   if (role) close.append(icon('external'));
   close.setAttribute('aria-label',role ? close.textContent : tr('Cerrar','Close'));
-  if (role) navigation();
+  panelSearch.hidden=!role;
+  if (role) {
+    panelSearch.setAttribute('aria-label',tr('Buscar en el panel','Search the panel'));
+    panelSearch.replaceChildren(icon('search'));
+    navigation();
+  }
   else rail.replaceChildren();
   feedback.textContent='';
   body.replaceChildren(...children);
@@ -192,6 +200,7 @@ async function run(action) {
       : tr('No se completó la operación. Revisá los datos y la conexión.','Action failed. Check your details and connection.');
   } finally {
     busy=false;
+    rail.querySelectorAll("button").forEach(node=>node.disabled=false);
     disabled.forEach(node=>node.disabled=false);
   }
 }
@@ -207,6 +216,7 @@ dialog.addEventListener('keydown',e=>{
   }
 });
 dialog.onclose=()=>{
+  workspace.reset();
   goBack=null;
   dirty=false;
   searchText='';
@@ -289,6 +299,7 @@ async function refresh() {
   renderFeed();
 }
 function clearAccount() {
+  workspace.reset();
   draftFilter='all';
   lastSavedDraft=null;
   media.clearPhotos();
@@ -645,6 +656,8 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  content:'M4 4h13v16H4zM8 8h5M8 12h5M20 7v12',
+  academic:'M2 9l10-5 10 5-10 5L2 9zm4 2v6q6 5 12 0v-6m4-2v8',
   install:'M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6',
   about:'M2 21h20M4 21V9l8-6 8 6v12M10 21v-6h4v6M7 11h1m8 0h1M12 3V1',
   contact:'M5 3h15v18H5zM3 7h4M3 12h4M3 17h4M15 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-6 8a4 4 0 0 1 8 0',
@@ -803,6 +816,7 @@ function recordItem(row) {
 }
 
 const sectionNames=()=>({
+  content:tr('Contenido','Content'), academic:tr('Académico','Academic'),
   home:tr('Inicio','Home'), news:tr('Noticias','News'), draft:tr('Borradores','Drafts'),
   archive:tr('Archivo','Archive'), ...planner.names(), ...schoolInfo.names(), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
 });
@@ -814,15 +828,21 @@ function navigation() {
   const menu=element('div','','rail-menu');
   menu.setAttribute('role','navigation');
   menu.setAttribute('aria-label',roleName());
-  for (const [key,name] of Object.entries(sectionNames())) {
-    if (['archive','team','calendar','schedule','exams','faq','avisos','about','contact'].includes(key) && role!=='admin') continue;
+  const admin=role==='admin';
+  const tabs=admin?['home','content','academic','team','account']:['home','news','draft','account'];
+  const current=admin && ['calendar','schedule','exams','agenda'].includes(section)?'academic':
+    admin && ['news','draft','archive','avisos','faq','about','contact','pending'].includes(section)?'content':section;
+  for (const key of tabs) {
+    const name=sectionNames()[key];
     const item=tool(key,name,()=>{
       if (!canLeave()) return;
       searchText='';
       return dashboard(key);
     });
+    // screen() may rebuild the rail while the previous request is still pending.
+    item.disabled=busy;
     item.dataset.section=key;
-    if (key===section) item.setAttribute('aria-current','page');
+    if (key===current) item.setAttribute('aria-current','page');
     menu.append(item);
   }
   rail.replaceChildren(school,menu,element('small',tr('Prototipo no oficial','Unofficial prototype'),'rail-note'));
@@ -1145,7 +1165,7 @@ function preview(content,back,language=es()?'es':'en',attachments=null) {
 }
 
 const newStory=()=>tool('add',tr('Nueva noticia','New story'),()=>edit(),'btn primary');
-function overview(groups) {
+function overview(groups,snapshot) {
   const now=new Date();
   const zone={timeZone:'America/Argentina/Cordoba'};
   const hour=Number(now.toLocaleTimeString('en-GB',{...zone,hour:'2-digit',hourCycle:'h23'}));
@@ -1157,53 +1177,34 @@ function overview(groups) {
   for (let i=0;i<5;i++) rings.append(element('i'));
   const today=element('div','','today');
   today.append(icon('calendar'),date[0].toUpperCase()+date.slice(1));
-  const totals=element('div','','totals');
-  if (role==='admin') for (const [key,group] of Object.entries(groups)) {
-    const entry=button('',()=>dashboard(key),'total');
-    entry.dataset.list=key;
-    entry.append(element('b',String(group.rows.length)),element('span',group.name));
-    totals.append(entry);
-  }
   const drawing=document.querySelector('#paper-flight').content.cloneNode(true);
+  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',greeting));
+  if (role==='admin') return workspace.home(groups,notebook,snapshot);
   const actions=element('div','','publish-actions');
   actions.append(newStory());
-  if (role==='admin') actions.append(tool('avisos',tr('Nuevo aviso','New notice'),
-    ()=>dashboard('avisos',null,true),'btn create-notice'));
-  notebook.append(rings,element('span','','bookmark'),drawing,today,element('h2',greeting),actions);
-  const summary=element('div','','news-summary');
-  summary.append(element('h2',tr('Noticias','News')),totals);
-  const columns=element('div','','overview-lists');
-  if (role==='editor') {
-    columns.classList.add('editor-home');
-    columns.append(desk.queue(groups.draft.rows,draftFilter,key=>{draftFilter=key}));
+  notebook.append(actions);
+  const columns=element('div','','overview-lists editor-home');
+  columns.append(desk.queue(groups.draft.rows,draftFilter,key=>{draftFilter=key}));
+  const news=groups.news;
+  const block=element('section');
+  const heading=element('div','','list-heading');
+  const more=button(tr('Ver todo','View all')+' ('+news.rows.length+')',()=>dashboard('news'));
+  more.append(icon('arrow'));
+  more.setAttribute('aria-label',more.textContent+' · '+news.name);
+  heading.append(element('h2',tr('Últimas noticias','Latest news')),more);
+  block.append(heading);
+  for (const row of news.rows.slice(0,3)) {
+    const link=button('',()=>preview(row.content,()=>dashboard('home')),'jump');
+    const copy=element('span');
+    copy.append(element('span',titleFor(row),'jump-title'),
+      element('span',String(localized(row,'body')||'').slice(0,160),'jump-text'));
+    link.append(recordStamp(row),copy,icon('arrow'));
+    block.append(link);
   }
-  for (const key of role==='editor'?['news']:['news','draft']) {
-    const group=groups[key];
-    const block=element('section');
-    const heading=element('div','','list-heading');
-    const total=role==='editor'?' ('+group.rows.length+')':'';
-    const more=button(tr('Ver todo','View all')+total,()=>dashboard(key));
-    more.append(icon('arrow'));
-    more.setAttribute('aria-label',more.textContent+' · '+group.name);
-    heading.append(element('h2',key==='news'?tr('Últimas noticias','Latest news'):group.name),more);
-    block.append(heading);
-    for (const row of group.rows.slice(0,3)) {
-      const open=()=>key==='draft'?edit(row):preview(row.content,()=>dashboard('home'));
-      const link=button('',open,'jump');
-      const label=element('span',titleFor(row),'jump-title');
-      const copy=element('span');
-      copy.append(label);
-      const hint=key==='draft' ? row.parent ? tr('Continuar revisión','Continue revision') :
-        tr('Continuar escribiendo','Continue writing') : localized(row,'body');
-      if (hint) copy.append(element('span',String(hint).slice(0,160),'jump-text'));
-      link.append(recordStamp(row),copy,icon(key==='draft'?'edit':'arrow'));
-      block.append(link);
-    }
-    if (!group.rows.length) block.append(element('p',group.empty,'empty-line'));
-    columns.append(block);
-  }
+  if (!news.rows.length) block.append(element('p',news.empty,'empty-line'));
+  columns.append(block);
   const note=element('small',tr('Prototipo no oficial','Unofficial prototype'),'mobile-note');
-  return role==='admin'?[notebook,planner.shortcuts(),schoolInfo.shortcuts(),summary,columns,note]:[notebook,columns,note];
+  return [notebook,columns,note];
 }
 
 function listing(group) {
@@ -1244,9 +1245,15 @@ function listing(group) {
   }
   input.oninput=draw;
   list.append(heading);
-  if (role==='admin' && ['news','archive'].includes(section)) {
-    const target=section==='news'?'archive':'news';
-    list.append(tool(target,sectionNames()[target],()=>dashboard(target),'archive-shortcut'));
+  if (role==='admin') {
+    const tabs=element('div','','news-tabs');
+    for (const key of ['news','draft','archive']) {
+      const tab=button(key==='news'?tr('Publicadas','Published'):sectionNames()[key],()=>dashboard(key),'news-tab');
+      tab.dataset.news=key;
+      if (key===section) tab.setAttribute('aria-current','page');
+      tabs.append(tab);
+    }
+    list.append(tabs);
   }
   if (group.rows.length) {
     list.append(search);
@@ -1257,7 +1264,7 @@ function listing(group) {
   return list;
 }
 
-async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
+async function dashboard(next='home',verifiedRole=null,intent=false) {
   // Remove the previous view while rechecking permissions on navigation.
   const list=element('div',tr('Cargando…','Loading…'),'workspace');
   body.replaceChildren(list);
@@ -1271,22 +1278,27 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
     feedback.textContent=tr('Ya no tenés acceso al panel.','You no longer have panel access.');
     return;
   }
-  if (role!==current) { role=current; renderAccess(); }
+  if (role!==current) { workspace.reset(); role=current; renderAccess(); }
+  if (['calendar','schedule','exams','faq','about','contact','avisos'].includes(next)) workspace.reset();
   const admin=role==='admin';
-  if (!admin && ['team','archive','calendar','schedule','exams','faq','avisos','about','contact'].includes(next)) next='home';
+  if (!admin && !['home','news','draft','account','find'].includes(next)) next='home';
   if (section!==next) searchText='';
   if (section!==next && !(section==='home' && next==='draft')) draftFilter='all';
   section=next;
-  if (['calendar','schedule','exams','faq'].includes(section)) return planner.open(section);
+  if (['calendar','schedule','exams','faq'].includes(section)) return planner.open(section,intent);
   if (['about','contact'].includes(section)) return schoolInfo.open(section);
-  if (section==='avisos') return board.open(composeNotice);
+  if (section==='avisos') return board.open(intent);
   if (section==='team') return teamDirectory();
   if (section==='account') return account();
+  if (['academic','content'].includes(section)) return screen('',workspace.hub(section));
+  if (section==='agenda') return screen('',workspace.agenda());
   screen('',list);
-  const [drafts,all]=await Promise.all([
+  const [drafts,all,snapshot]=await Promise.all([
     result(supabase.from('submissions').select('id,content,publication_id').eq('kind','news').eq('state','draft')),
-    result(admin?published():published().is('archived_at',null))
+    result(admin?published():published().is('archived_at',null)),
+    admin && ['home','pending','find'].includes(section)?workspace.load():null
   ]).catch(retry);
+  if (!list.isConnected || current!==role) return;
   const recent=drafts.findIndex(row=>row.id===lastSavedDraft);
   if (recent>0) drafts.unshift(...drafts.splice(recent,1));
   const parents=new Map(all.map(row=>[row.id,row]));
@@ -1296,7 +1308,8 @@ async function dashboard(next='home',verifiedRole=null,composeNotice=false) {
     draft:{name:tr('Borradores','Drafts'),rows:drafts,empty:tr('No hay borradores.','No drafts.')},
     archive:{name:tr('Archivo','Archive'),rows:all.filter(r=>r.archived_at),empty:tr('El archivo está vacío.','The archive is empty.')}
   };
-  if (section==='home') list.replaceChildren(...overview(groups));
+  if (section==='home') list.replaceChildren(...overview(groups,snapshot));
+  else if (['pending','find'].includes(section)) list.replaceChildren(workspace.directory(section,groups,snapshot));
   else list.replaceChildren(listing(groups[section]));
 }
 
@@ -1341,6 +1354,8 @@ const schoolInfo=schoolPages({element,icon,tool,tr,screen,field,submit,media,fee
 course.listen(()=>{board.render();exams.follow()});
 const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
+const workspace=staffWorkspace({element,button,icon,tr,dashboard,sectionNames,titleFor,localized,dateFor,
+  edit,preview,publicPlanner,exams,board,faq,read:(fn,args)=>result(supabase.rpc(fn,args))});
 finder=portalSearch({faq,element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,
   news:()=>articles,feedStatus:()=>feedMessage});
 document.querySelector('#langBtn').addEventListener('click',renderFeed);

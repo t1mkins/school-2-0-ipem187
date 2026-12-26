@@ -57,6 +57,9 @@ def check(browser, origin, width):
     def respond(url, method, data, authorization):
         path = urlparse(url).path
         response = []
+        if path.endswith(('/manage_school_plan','/manage_school_page','/manage_school_notice')):
+            assert admin and not revoked and data['action']=='read'
+            return dict(items=[],draft=None,published=None)
         if path.endswith('/get_school_pages'): return dict(about=None,contact=None)
         if path.endswith('/get_school_notices'): return dict(items=[],seconds=3600)
         if path.endswith('/get_school_planner'):
@@ -369,19 +372,19 @@ def check(browser, origin, width):
         page.set_viewport_size({'width':size,'height':740})
         fits()
     page.set_viewport_size({'width':width,'height':820})
-    get('.jump').first.click()
+    get('[data-block=news] .jump').first.click()
     expect(get('.proof')).to_contain_text('Bienvenidos')
     snap('preview')
     get('.back-link').click()
-    get('.jump').last.click()
+    get('[data-block=draft] .jump').last.click()
     expect(get('[name=title_es]')).to_have_value('Reunión de familias')
     fits()
     snap('editor')
     tab('account').click()
     get('.account-options button').click()
-    expect(tab('draft')).to_have_text('Drafts')
+    expect(tab('content')).to_have_text('Content')
     tab('home').click()
-    expect(get('.notebook')).to_contain_text('New story')
+    expect(get('[data-create=news]')).to_have_text('Story')
     fits()
     snap('home-en')
     tab('team').click()
@@ -493,7 +496,8 @@ def check(browser, origin, width):
         get('.role-sheet').get_by_text('Volver a Equipo').click()
         expect(get('.team-row')).to_have_count(5)
     assert len(invitations)==6
-    tab('news').click()
+    tab('content').click()
+    get('[data-dest=news]').click()
     expect(get('.record')).to_have_count(2)
     snap('list')
     fits()
@@ -520,14 +524,14 @@ def check(browser, origin, width):
         assert not removed
     delete_error=None
     get('.confirm-delete').get_by_text('Cancelar').click()
-    tab('draft').click()
+    get('[data-news=draft]').click()
     expect(get('.record')).to_have_count(1)
     expect(get('.record')).to_contain_text('Reunión de familias')
     get('.record .remove').click()
     get('.confirm-delete .primary').click()
     expect(get('#staff .feedback')).to_have_text('Borrador eliminado.')
     assert removed==['draft']
-    get('[data-section=news]').click()
+    get('[data-news=news]').click()
     get('.record .remove').first.click()
     get('.confirm-delete .primary').click()
     expect(get('#staff .feedback')).to_have_text('Noticia eliminada.')
@@ -535,7 +539,7 @@ def check(browser, origin, width):
     expect(get('#news .feed')).not_to_contain_text('Bienvenidos')
     expect(get('#home .feed')).to_contain_text('Feria de ciencias')
     get('#staff').get_by_text('Retirar').click()
-    expect(tab('archive')).to_have_attribute('aria-current','page')
+    expect(get('[data-news=archive]')).to_have_attribute('aria-current','page')
     get('.record .remove').click()
     get('.confirm-delete .primary').click()
     expect(get('#staff .feedback')).to_have_text('Noticia eliminada.')
@@ -543,7 +547,7 @@ def check(browser, origin, width):
     expect(get('.record')).to_have_count(0)
     fits()
     # A real browser compresses the images and submits FormData to the mock bucket.
-    tab('news').click()
+    get('[data-news=news]').click()
     get('.desk').get_by_text('Nueva noticia').click()
     page.fill('[name=title_es]','Taller de arte')
     page.fill('[name=body_es]','Ejemplo de galería y documento adjunto.')

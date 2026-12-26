@@ -12,7 +12,7 @@ const js = await build({
   format:'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
 });
 const code = js.outputFiles[0].text;
-const css = await read('staff.css')+await read('exams.css')+await read('search.css')+await read('faq.css')+(app?await read('pwa/app.css'):'');
+const css = await read('staff.css')+await read('exams.css')+await read('search.css')+await read('faq.css')+await read('workspace.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
 let template = await read('../demo/index.html');
 // Remove sample stories from both locations before loading the test feed.

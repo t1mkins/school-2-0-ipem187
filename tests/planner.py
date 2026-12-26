@@ -15,6 +15,7 @@ url='http://127.0.0.1:8787/'
 
 def check_faq(page,snap,api,fill,save,publish):
     g=page.locator
+    g('[data-section=content]').click()
     g('[data-plan=faq]').click()
     expect(g('.plan-item')).to_have_count(6)
     assert api('/get_school_planner',{},False)['faq'] is None
@@ -79,7 +80,13 @@ def check_faq(page,snap,api,fill,save,publish):
 
 def check_exams(page,snap,api,fill,save,publish):
     g=page.locator
+    g('[data-section=academic]').click()
     g('[data-plan=exams]').click()
+    expect(g('.plan-new')).to_be_visible()
+    g('[data-section=home]').click()
+    g('[data-create=exams]').click()
+    expect(g('.plan-form')).to_be_visible()
+    g('.plan-form .back-link').click()
     g('.plan-new').click()
     for key,value in dict(date='2093-02-20',time='08:30',title_es='Matemática',title_en='Mathematics',room='12',teacher='Docente de ejemplo').items():
         fill(key,value)
@@ -212,7 +219,8 @@ def check(browser,width,groups=False,exams=False,faq=False):
         page.fill('[name=email]','admin@example.org')
         page.fill('[name=secret]','Temporary mock')
         page.click('#staff [type=submit]')
-        expect(get('[data-plan=calendar]')).to_be_visible()
+        expect(get('[data-section=academic]')).to_be_enabled()
+        expect(get('.admin-book')).to_be_visible()
     try:
         page.goto(url)
         login()
@@ -229,11 +237,18 @@ def check(browser,width,groups=False,exams=False,faq=False):
             assert not errors,errors
             return
         snap('admin')
+        get('[data-create=news]').click()
+        expect(get('.story-form')).to_be_visible()
+        get('[data-section=home]').click()
         check_pages(page,snap,api)
         check_notices(page,snap,api)
         get('[data-section=home]').click()
+        get('[data-section=academic]').click()
+        snap('academic')
         get('[data-plan=calendar]').click()
-        get('.plan-new').click()
+        expect(get('.plan-new')).to_be_visible()
+        get('[data-section=home]').click()
+        get('[data-create=calendar]').click()
         fill('date','2092-02-29')
         fill('time','10:30')
         fill('title_es','Feria de ciencias')
@@ -243,7 +258,18 @@ def check(browser,width,groups=False,exams=False,faq=False):
         snap('event')
         save()
         assert api('/get_school_planner',{},False)['calendar'] is None
-        get('.plan-list .plan-edit').click()
+        get('[data-section=academic]').click()
+        get('[data-dest=pending]').click()
+        expect(get('.panel-results')).to_contain_text('Calendario')
+        snap('pending')
+        get('.panel-results .jump').filter(has_text='Calendario').click()
+        expect(get('.plan-list .plan-edit')).to_be_visible()
+        get('.panel-find').click()
+        page.fill('.panel-hub input','xyzunknown')
+        expect(get('.panel-results')).to_contain_text('Sin coincidencias')
+        page.fill('.panel-hub input','SCIENCE fair')
+        get('.panel-results .jump').click()
+        expect(get('.plan-form [name=time]')).to_have_value('10:30')
         fill('time','09:15')
         save()
         get('.plan-new').click()
@@ -255,6 +281,12 @@ def check(browser,width,groups=False,exams=False,faq=False):
         snap('calendar-admin')
         publish()
         expect(get('#agenda')).to_contain_text('Feria de ciencias')
+        get('[data-section=academic]').click()
+        get('.panel-hub .list-heading button').click()
+        expect(get('.panel-hub .jump')).to_have_count(2)
+        get('.panel-hub .jump').first.click()
+        expect(get('.plan-form [name=title_es]')).to_have_value('Feria de ciencias')
+        get('[data-section=academic]').click()
         get('[data-plan=schedule]').click()
         get('.plan-examples summary').click()
         get('.plan-examples .plan-edit').first.click()
@@ -264,7 +296,11 @@ def check(browser,width,groups=False,exams=False,faq=False):
         fill('room','12')
         save()
         expect(get('#previewLessons')).not_to_contain_text('<img')
-        get('.plan-list .plan-edit').click()
+        get('.panel-find').click()
+        page.fill('.panel-hub input','NATúrales ciencias')
+        get('.panel-results .jump').click()
+        expect(get('.plan-form [name=room]')).to_have_value('12')
+        snap('edit-lesson')
         fill('room','22')
         save()
         get('.plan-new').click()
@@ -291,6 +327,7 @@ def check(browser,width,groups=False,exams=False,faq=False):
         publish()
         expect(get('#previewLessons')).to_contain_text('Aula 22')
         get('.plan-list .plan-edit').last.click()
+        snap('edit-math')
         get('.plan-remove').click()
         expect(get('.plan-list .plan-item')).to_have_count(2)
         assert len(api('/get_school_planner',{},False)['schedule'])==3
@@ -333,6 +370,7 @@ def check(browser,width,groups=False,exams=False,faq=False):
         expect(get('#scheduleEmpty')).to_be_hidden()
         expect(get('.top-entry')).to_have_attribute('aria-label','Open my panel · Administration')
         get('.top-entry').click()
+        get('[data-section=academic]').click()
         get('[data-plan=schedule]').click()
         expect(get('.plan-list .plan-item')).to_have_count(3)
         expect(get('.plan-new')).to_contain_text('Add period')
@@ -350,6 +388,7 @@ def check(browser,width,groups=False,exams=False,faq=False):
 
 def check_groups(page, snap, api, fill, save, publish):
     get=page.locator
+    page.click('[data-section=academic]')
     page.click('[data-plan=schedule]')
     page.click('.plan-new')
     def select(key,value):
@@ -482,6 +521,8 @@ def check_pages(page,snap,api):
     def publish():
         get('.school-form [type=submit]').click()
         expect(get('#staff .staff-paper>.feedback')).to_have_text('Página publicada.')
+    get('[data-section=content]').click()
+    snap('content')
     get('[data-school=about]').click()
     expect(get('.school-form input[type=file]')).to_have_count(1)
     fill('title_es','Aprender en comunidad')
@@ -553,6 +594,7 @@ def check_pages(page,snap,api):
     expect(get('#contact .school-page')).to_contain_text('Office hours')
     page.click('#langBtn')
     get('.top-entry').click()
+    get('[data-section=content]').click()
     get('[data-school=about]').click()
     expect(get('.school-form [name=title_es]')).to_have_value('Cambio privado')
     get('.school-discard').click()
@@ -567,7 +609,7 @@ def check_pages(page,snap,api):
 
 def check_notices(page,snap,api):
     get=page.locator
-    expect(get('[data-section=avisos]')).to_be_visible()
+    expect(get('.create-notice')).to_be_visible()
     get('.create-notice').click()
     form=get('.notice-form')
     form.locator('[name=priority]').select_option('urgent')
@@ -592,7 +634,10 @@ def check_notices(page,snap,api):
     form.get_by_text('Guardar borrador').click()
     expect(get('.notice-list')).to_contain_text('Borrador')
     assert api('/get_school_notices',{},False)['items']==[]
-    get('.notice-list .actions button').first.click()
+    get('[data-section=home]').click()
+    get('[data-list=pending]').click()
+    get('.panel-results .jump').filter(has_text='Cambio de aula').click()
+    expect(form.locator('[name=title_en]')).to_have_value('Room change')
     form.locator('[type=submit]').click()
     expect(get('.notice-lead')).to_contain_text('Cambio de aula')
     expect(get('.notice-list')).to_contain_text('Vigente')
@@ -626,7 +671,8 @@ def check_notices(page,snap,api):
     page.reload()
     expect(get('.notice-card')).to_be_visible()
     page.click('.top-entry')
-    get('[data-section=avisos]').click()
+    get('[data-section=content]').click()
+    get('[data-plan=avisos]').click()
     get('.notice-withdraw').click()
     expect(get('.notice-lead')).to_have_count(0)
     get('.notice-list .actions button').first.click()
@@ -653,6 +699,7 @@ def check_notices(page,snap,api):
     expect(get('.notice-card')).to_be_visible()
     page.click('#langBtn')
     page.click('.top-entry')
+    get('[data-section=content]').click()
     get('[data-plan=avisos]').click()
     get('.notice-delete').click()
     expect(get('.notice-list')).to_contain_text('No hay avisos')
