@@ -12,7 +12,7 @@ const js = await build({
   format:'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
 });
 const code = js.outputFiles[0].text;
-const css = await read('staff.css')+(app?await read('pwa/app.css'):'');
+const css = await read('staff.css')+await read('exams.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
 let template = await read('../demo/index.html');
 // Remove sample stories from both locations before loading the test feed.
@@ -22,6 +22,12 @@ if (template.split('class="cards feed"').length !== 3 || template.includes('id="
   throw new Error('Check demo news markup before building');
 }
 template = template
+  .replace('"navCalendar": "Calendario"', '"navExams": "Exámenes", "navCalendar": "Calendario"')
+  .replace('"navCalendar": "Calendar"', '"navExams": "Exams", "navCalendar": "Calendar"')
+  .replace('<a href="#news" data-page="news">',`<a href="#exams" data-page="exams">
+   <svg class="icon" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 14l2 2 4-5"/></svg>
+   <span data-i18n="navExams"><x-es class="es">Exámenes</x-es><x-en class="en" lang="en">Exams</x-en></span></a><a href="#news" data-page="news">`)
+  .replace('<section id="news"', '<section id="exams" class="page wrap"></section><section id="news"')
   .replace(/<p data-i18n="newsDesc">.*?<\/p>/, '<p id="feedNote"></p><button class="live open-staff news-entry" type="button"></button>')
   .replace('<div class="nav-actions">','<div class="nav-actions"><button type="button" class="live open-staff top-entry"></button>')
   .replace('</style>', () => css + '</style>')
@@ -68,3 +74,5 @@ await installPage('escuela','20261220000300_school_pages.sql','О школе и 
   'Скрипт добавляет два раздела с черновиками для администрации. Требуется установленный модуль фотографий для новостей.','school pages ready');
 await installPage('contraturno','20261222000100_contraturno.sql','Расписание · 1.9.0',
   'Обновление для существующего модуля расписания. Сначала нужен planner ready. Для PWA обнови все файлы сайта из ZIP.');
+await installPage('exams','20261223000100_exams.sql','Экзамены · 1.91',
+  'Для портала с установленными planner и Contraturno. Добавляет отдельный черновик экзаменов. После выполнения обнови файлы PWA.');

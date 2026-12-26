@@ -24,7 +24,7 @@ body:has(.app-help[open]){overflow:hidden}
 body:not(.app-stale) .app-required,
 .app-offline :is(.open-staff,.notice-banner,.course-notices),
 .app-offline :is(#about,#contact,#news,#announcements)>:not(.app-required),
-.missing-schedule #schedule>:not(.app-required),.missing-calendar #calendar>:not(.app-required),
+.missing-exams #exams>:not(.app-required),.missing-schedule #schedule>:not(.app-required),.missing-calendar #calendar>:not(.app-required),
 .missing-schedule #home .planner,.missing-calendar #home .content:has(#agenda),
 .app-offline #home .content:has(.feed){display:none!important}
 .app-stale .app-required{margin-block:32px}

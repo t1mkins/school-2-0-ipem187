@@ -4,6 +4,14 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.91 · Exam dates
+
+After installing the planner and Contraturno, apply [the exams migration](../supabase/migrations/20261223000100_exams.sql) in the same project. Do not reinstall the old planner over it. Both builds include `#exams`. The school supplies all dates. Only an administrator can edit or publish the shared exams draft. Publishing replaces the whole exam list, including past dates. A stale revision must be reloaded. There is a limit of 2,000 entries including the archive.
+
+For bulk entry paste 6–8 tab- or semicolon-separated columns without headers. Use date (YYYY-MM-DD), time (HH:MM in Córdoba), year with optional division (1–6, A/B), shift (M/T/*), subject in Spanish, subject in English, optional room and optional teachers. The archive starts the day after each exam in Córdoba. Mi curso includes exams for the whole year and both shifts when applicable. Only the last successfully fetched public exam list is available offline in the PWA.
+
+After building both variants, run `node tests/planner.cjs`, `python3 tests/planner.py`, `python3 tests/pwa.py`, `python3 tests/my-course.py` and `python3 tests/session.py` with the test dependencies and Playwright browsers installed. These use local fixtures, including synthetic exam dates, and do not publish to Supabase.
+
 ## Standard build
 
 Run from the repository root with Node.js 22.18 or later.

@@ -12,7 +12,7 @@ export const eventOrder=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
 export const lessonOrder=(a,b)=>(a.group+a.shift+a.day+a.start).localeCompare(b.group+b.shift+b.day+b.start);
 export const eventId=item=>'event-'+item.id;
 
-export function publicPlan({course,element,icon,tr,supabase,app}) {
+export function publicPlan({course,exams,element,icon,tr,supabase,app}) {
   let month='';
   let calendar=null;
   let hasSchedule=false;
@@ -189,6 +189,7 @@ export function publicPlan({course,element,icon,tr,supabase,app}) {
   function apply(data,fromDisk=false) {
     generation++;
     if (app && !fromDisk) app.save(data);
+    if ('exams' in data) exams.apply(data.exams);
     if (Array.isArray(data.calendar)) {
       calendar=data.calendar.slice().sort(eventOrder);
       month='';
@@ -220,11 +221,12 @@ export function publicPlan({course,element,icon,tr,supabase,app}) {
     const {data,error}=app && !navigator.onLine?{error:{status:0}}:await supabase.rpc('get_school_planner');
     if (token!==generation) return;
     if (!error && data) {
-      apply(data);
+      apply({exams:false,...data});
       if (!hasSchedule) course.update('sample');
     }
     else if (['PGRST202','42883'].includes(error?.code)) {
-      app?.save({schedule:null,calendar:null});
+      app?.save({schedule:null,calendar:null,exams:null});
+      exams.apply(false);
       course.update('sample');
     }
     else if (app) {
@@ -234,6 +236,7 @@ export function publicPlan({course,element,icon,tr,supabase,app}) {
       if (!hasSchedule) course.update('error');
     }
     else {
+      exams.apply(false);
       course.update('error');
       for (const id of ['calendar','schedule']) {
         const warning=element('p','','team-note plan-unavailable');

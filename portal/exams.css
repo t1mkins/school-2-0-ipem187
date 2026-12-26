@@ -1,0 +1,62 @@
+/* A dated entry on the school planner, linked from the home page. */
+.exam-jump{display:flex;align-items:center;gap:14px;color:var(--wine);padding:16px 20px;background:var(--butter);border-radius:12px;margin-top:18px}
+.exam-jump div{flex:1;overflow-wrap:anywhere}
+.exam-jump span{margin-inline-start:22px;color:var(--secondary)}
+.exam-jump:hover strong{text-decoration:underline;text-underline-offset:4px}
+.exam-board{max-width:880px;margin:auto}
+.exam-tabs{display:flex;gap:4px;background:var(--butter);border-radius:12px;padding:5px;margin-bottom:20px;width:fit-content}
+.exam-tabs .btn{min-height:42px;padding:8px 22px}
+.exam-tabs .btn[aria-pressed=true]{background:var(--wine);color:var(--paper)}
+.exam-filters{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:16px}
+.exam-filters label{min-width:0;font-size:15px;font-weight:500;color:var(--wine)}
+.exam-filters :is(input,select){display:block;background:#fffef9;font:inherit;font-size:16px;color:var(--ink);border:1px solid #d7be89;border-radius:8px;margin-top:6px;padding:10px 12px;width:100%;min-width:0;height:48px}
+.exam-heading{display:flex;justify-content:space-between;align-items:center;margin:30px 0 12px;gap:8px}
+.exam-heading h2{font-size:28px}
+.exam-list article{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:24px;padding:24px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.exam-list .exam-next{background:var(--butter);border-radius:14px;box-shadow:0 4px var(--sun);margin-bottom:6px}
+.exam-list h3{font:500 32px/1.15 var(--display);margin:6px 0;color:var(--wine)}
+.exam-list small{font-size:16px;color:var(--wine);font-weight:600}
+.exam-room{font-size:15px;color:var(--secondary);margin-top:3px}
+.exam-stamp{display:grid;text-align:center;color:var(--wine);background:var(--butter);padding:12px 4px;border-radius:12px;text-transform:uppercase;font-size:15px;font-weight:600}
+.exam-next .exam-stamp{background:var(--sun)}
+.exam-stamp b{font:500 42px/1 var(--display)}
+.exam-empty{text-align:center;padding:42px 16px;border-block:1px solid var(--line)}
+.exam-empty .icon{width:34px;height:34px;color:var(--wine);margin-bottom:8px}
+#staff .exam-bulk textarea{min-height:164px}
+#staff .plan-item{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.exam-list article{animation:update-in var(--panel) var(--ease)}}
+@media(min-width:1001px) and (max-width:1220px){
+ #nav{gap:12px}
+ #nav a{font-size:14px}
+ #nav a .icon{display:none}
+ .top-entry{width:44px;padding:0}
+ .top-entry span{display:none}
+}
+@media(max-width:1000px){#nav.open{max-height:calc(100dvh - 116px);overflow-y:auto}}
+@media(max-width:620px){
+ .exam-jump span{display:block;margin:3px 0 0;font-size:14px}
+ .exam-jump{margin-top:12px;padding:13px 12px;gap:10px}
+ .exam-tabs{width:100%}
+ .exam-tabs .btn{flex:1;padding-inline:8px}
+ .exam-filters{grid-template-columns:1fr 1fr;gap:12px}
+ .exam-filters label:first-child{grid-column:1/-1}
+ .exam-filters :is(input,select){padding-inline:8px}
+ .exam-heading{margin-top:18px}
+ .exam-heading h2{font-size:21px}
+ .exam-heading button{font-size:13px;flex-shrink:0}
+ .exam-list article{padding:18px 12px;grid-template-columns:50px minmax(0,1fr);gap:12px;align-items:start}
+ .exam-list h3{font-size:25px}
+ .exam-list small,.exam-list p{font-size:14px}
+ .exam-stamp b{font-size:32px}
+ .exam-stamp{font-size:13px}
+}
+@media(max-width:600px){
+ #staff .plan-fields:has(input[name=time]) label:has(select[name=shift]){grid-column:1/-1}
+}
+@media(min-width:1221px){
+ #nav{gap:15px}
+ #nav a{font-size:14px;gap:5px}
+ #nav .icon{width:17px;height:17px}
+ .top-entry{width:44px;padding:0}
+ .top-entry span{display:none}
+}

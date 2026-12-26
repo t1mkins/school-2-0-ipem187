@@ -137,7 +137,7 @@ body:has(#staff[open]){overflow:hidden}
 #staff .news-summary h2{margin-bottom:12px;font-size:clamp(26px,2.2vw,34px)}
 .totals{display:flex;background:var(--butter);border-radius:12px;padding-block:12px}
 #staff .archive-shortcut{display:none}
-#staff .notebook+.plan-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:0}
+#staff .notebook+.plan-links{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:0}
 #staff .notebook+.plan-links .tool{grid-column:auto;justify-content:center;background:var(--paper);border-color:var(--line)}
 #staff .notebook+.plan-links .tool:hover{background:var(--butter)}
 #staff .notebook+.plan-links .icon:last-child{display:none}
@@ -547,9 +547,9 @@ body:has(.story-reader[open]){overflow:hidden}
  .plan-form,.plan-desk,.plan-review,.month-controls~.calendar-grid{animation:update-in var(--panel) var(--ease)}
 }
 @media(max-width:850px){
- #staff .rail-menu :is([data-section=calendar],[data-section=schedule],[data-section=about],[data-section=contact],[data-section=archive]){display:none}
+ #staff .rail-menu :is([data-section=calendar],[data-section=exams],[data-section=schedule],[data-section=about],[data-section=contact],[data-section=archive]){display:none}
  #staff .rail-menu:has([data-section=archive][aria-current]) [data-section=news],
- #staff .rail-menu:has(:is([data-section=calendar],[data-section=schedule],[data-section=about],[data-section=contact])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
+ #staff .rail-menu:has(:is([data-section=calendar],[data-section=exams],[data-section=schedule],[data-section=about],[data-section=contact])[aria-current]) [data-section=home]{background:var(--butter);box-shadow:inset 0 3px var(--sun)}
 }
 @media(max-width:600px){
  #staff .plan-links{margin-bottom:22px;gap:8px}
@@ -596,10 +596,10 @@ body:has(.story-reader[open]){overflow:hidden}
 
 /* Notices share the planner shortcuts and the news gallery. */
 @media(min-width:601px){
- #staff .plan-links{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #staff .plan-links{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-width:600px){
- #staff .plan-links [data-plan=avisos]{grid-column:1/-1}
+ #staff .notebook+.plan-links{grid-template-columns:1fr 1fr}
  #staff .notice-form .plan-fields{grid-template-columns:1fr}
 }
 #staff .notice-form .plan-fields{margin-bottom:8px}

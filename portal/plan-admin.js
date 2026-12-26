@@ -1,8 +1,9 @@
+import {examGroup,examGroups,examShift,newId,duplicate,parseBatch,past} from './exams.js';
 import {today,dateLabel,eventOrder,lessonOrder} from './plan-public.js';
 
 export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,
   changed,backTo,dashboard,rpc,apply}) {
-  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable'),avisos:tr('Avisos','Notices')});
+  const names=()=>({calendar:tr('Calendario','Calendar'),schedule:tr('Horarios','Timetable'),exams:tr('Exámenes','Exams'),avisos:tr('Avisos','Notices')});
   const current=(item,key)=>item[key+'_'+tr('es','en')];
   const subName=id=>tr('Grupo ','Group ')+id;
   const sameClass=(a,b)=>a.group===b.group && a.shift===b.shift;
@@ -34,9 +35,11 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
 
   async function open(part) {
     const calendar=part==='calendar';
-    const order=calendar?eventOrder:lessonOrder;
+    const exams=part==='exams';
+    const weekly=part==='schedule';
+    const order=!weekly?eventOrder:lessonOrder;
     const reload=()=>dashboard(part);
-    const addText=calendar?tr('Nuevo evento','New event'):tr('Agregar bloque','Add period');
+    const addText=exams?tr('Nueva mesa','New exam'):calendar?tr('Nuevo evento','New event'):tr('Agregar bloque','Add period');
     const back=()=>dashboard('home');
     const header=element('div','','list-heading');
     header.append(element('h2',names()[part]),tool('reload',tr('Actualizar','Refresh'),reload));
@@ -45,12 +48,12 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const rows=(state.draft??state.published??[]).slice().sort(order);
     const hasDraft=state.draft!==null;
     const panel=element('div','','plan-desk');
-    const publishText=calendar?tr('Publicar calendario','Publish calendar'):tr('Publicar horarios','Publish timetable');
+    const publishText=exams?tr('Publicar mesas','Publish exams'):calendar?tr('Publicar calendario','Publish calendar'):tr('Publicar horarios','Publish timetable');
     const backLink=()=>tool('back',tr('Volver','Back'),()=>{if (canLeave()) return reload()},'back-link');
     async function update(action,items) {
       const result=await rpc({part,action,expected:state.revision,items});
       if (action==='publish') apply({[part]:result.published});
-      if (action==='save' && !calendar && items.length) {
+      if (action==='save' && weekly && items.length) {
         const last=items[items.length-1];
         if (items.length>=rows.length) for (const key of Object.keys(filter)) filter[key]=last[key];
       }
@@ -61,6 +64,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         tr('Borrador guardado. Aún no está publicado.','Draft saved. Not yet published.');
     }
     function details(item) {
+      if (exams) return [dateLabel(item.date,{dateStyle:'medium'}),item.time,
+        examGroup(item.group),examShift(item.shift,tr)].join(' · ');
       const lines=calendar?[dateLabel(item.date,{dateStyle:'medium'}),item.time]:
         [groupLabel(item.group),label('turn'+item.shift),label('days')[item.day],item.start+'–'+item.end];
       if (item.kind==='contraturno') lines.push(label('contraturno')+' · '+subName(item.subgroup));
@@ -115,6 +120,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     const commands=element('div','','plan-commands');
     commands.append(tool('add',addText,()=>formFor(),'btn primary plan-new'));
+    if (exams) commands.append(tool('add',tr('Cargar varias','Add multiple'),bulk,'btn secondary exam-batch'));
     if (hasDraft) {
       commands.append(tool('eye',tr('Revisar y publicar','Review and publish'),review,'btn secondary plan-review-link'),
         button(tr('Descartar borrador','Discard draft'),()=>{
@@ -123,15 +129,17 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     const count=hasDraft?tr('Borrador compartido','Shared draft'):state.published?tr('Publicado','Published'):tr('Sin publicar','Unpublished');
     panel.append(header,element('p',count+' · '+rows.length+' '+tr('registros','records'),'plan-count'),commands);
-    const matches=item=>calendar || Object.keys(filter).every(key=>filter[key]===item[key]);
+    let archive=false;
+    const matches=item=>exams?past(item)===archive:calendar || Object.keys(filter).every(key=>filter[key]===item[key]);
     const list=element('div','','plan-list');
     const samples=element('details','','plan-examples');
     function draw() {
       const visible=rows.filter(matches);
+      if (archive) visible.reverse();
       list.replaceChildren(...visible.map(item=>record(item)));
-      if (!visible.length) list.append(element('p',calendar?tr('Todavía no hay eventos.','No events yet.'):
+      if (!visible.length) list.append(element('p',exams?(archive?tr('No hay mesas anteriores.','No past exams.'):tr('No hay próximas mesas.','No upcoming exams.')):calendar?tr('Todavía no hay eventos.','No events yet.'):
         tr('No hay bloques para este día y turno.','No periods for this day and shift.'),'empty-line'));
-      if (state.published!==null) return;
+      if (exams || state.published!==null) return;
       samples.replaceChildren(element('summary',tr('Usar un ejemplo como base','Start with a sample')));
       samples.append(element('p',tr('Verificá cada dato. Solo se guardan los registros que elijas.',
         'Check all details. Only records you choose will be saved.')));
@@ -145,7 +153,20 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       }));
       for (const example of examples) samples.append(record(example,true));
     }
-    if (!calendar) {
+    if (exams) {
+      const tabs=element('div','','exam-tabs');
+      for (const [flag,title] of [[false,tr('Próximas','Upcoming')],[true,tr('Archivo','Archive')]]) {
+        const tab=button(title,()=>{
+          archive=flag;
+          for (const b of tabs.children) b.setAttribute('aria-pressed',String(b===tab));
+          draw();
+        },'btn');
+        tab.setAttribute('aria-pressed',String(!flag));
+        tabs.append(tab);
+      }
+      panel.append(tabs);
+    }
+    if (weekly) {
       const filters=element('div','','plan-filters');
       for (const [key,caption,options] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],['day',label('thDay'),days()]]) {
         const pick=select(filters,key,caption,options,filter[key]);
@@ -154,13 +175,40 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       panel.append(filters);
     }
     panel.append(list);
-    if (state.published===null) {
+    if (!exams && state.published===null) {
       panel.append(element('p',tr('La primera publicación reemplaza todos los ejemplos de esta sección.',
         'The first publication replaces all examples in this section.'),'team-note'),samples);
     }
     draw();
     screen('',shortcuts(part),panel);
     backTo(back);
+
+    function bulk() {
+      const form=element('form','','plan-form exam-bulk');
+      form.append(backLink(),element('p',tr(
+        'Pegá filas de una planilla, sin encabezado. Separá las columnas con tabulaciones o punto y coma.',
+        'Paste spreadsheet rows without a header. Use tabs or semicolons between columns.')),
+        element('p',tr('Fecha; Hora; Curso; Turno; Materia ES; Materia EN; Aula; Docentes',
+          'Date; Time; Class; Shift; Subject ES; Subject EN; Room; Teachers'),'team-note'),
+        element('p',tr('Curso 1–6 con división A o B opcional. M mañana, T tarde, * ambos. Aula y docentes opcionales.',
+          'Years 1–6 with optional A or B. M morning, T afternoon, * both. Room and teachers optional.')));
+      const lines=field(form,'batch',tr('Filas','Rows'),'textarea');
+      lines.placeholder='2027-03-12;08:30;2B;M;Historia;History;12;'+tr('Docente','Teacher');
+      lines.maxLength=250000;
+      const note=element('p','','team-note');
+      note.setAttribute('role','alert');
+      note.hidden=true;
+      form.append(note);
+      form.oninput=()=>{changed(true);note.hidden=true};
+      submit(form,tr('Agregar al borrador','Add to draft'),()=>{
+        let batch;
+        try {batch=parseBatch(lines.value,rows,tr)}
+        catch (error) {note.textContent=error.message;note.hidden=false;return}
+        return update('save',[...rows,...batch]);
+      },button(tr('Cancelar','Cancel'),()=>{if (canLeave()) return reload()}));
+      screen(tr('Cargar varias mesas','Add multiple exams'),form);
+      backTo(()=>{if (canLeave()) return reload()});
+    }
 
     function formFor(item={},example=false) {
       const form=element('form','','plan-form');
@@ -174,12 +222,18 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (type==='text' || type==='textarea') f.maxLength=max;
         return inputs[key]=f;
       }
-      if (calendar) {
+      if (!weekly) {
         const date=input('date',tr('Fecha','Date'),'date');
         date.min='2000-01-01';
         date.max='2099-12-31';
         if (!date.value) date.value=today();
-        input('time',tr('Hora de Córdoba (opcional)','Córdoba time (optional)'),'time',true);
+        if (exams) {
+          input('time',tr('Hora de Córdoba','Córdoba time'),'time');
+          inputs.group=select(head,'group',label('group'),examGroups(),item.group??'1');
+          inputs.shift=select(head,'shift',label('shift'),['*','M','T'].map(k=>[k,examShift(k,tr)]),item.shift??'*');
+          input('room',tr('Aula (opcional)','Room (optional)'),'text',true,40);
+          input('teacher',tr('Docentes (opcional)','Teachers (optional)'),'text',true,160);
+        } else input('time',tr('Hora de Córdoba (opcional)','Córdoba time (optional)'),'time',true);
       } else {
         for (const [key,name,choices] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],
           ['day',label('thDay'),days()],['kind',tr('Tipo','Type'),[['lesson',tr('Clase','Lesson')],['break',label('break')],
@@ -199,7 +253,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       if (calendar) {
         for (const lang of ['es','en']) input('detail_'+lang,tr('Descripción','Description')+' · '+lang.toUpperCase(),
           'textarea',true,1600).lang=lang;
-      } else {
+      } else if (weekly) {
         const {group,shift,kind,subgroup,title_es,title_en}=inputs;
         const guidance=element('p','','period-hint');
         subgroup.parentNode.after(guidance);
@@ -263,7 +317,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       }
       submit(form,tr('Guardar borrador','Save draft'),()=>{
         const row=Object.fromEntries(Object.entries(inputs).map(([key,node])=>[key,node.value.trim()]));
-        row.id=item.id || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+        row.id=item.id || newId();
         if (row.kind!=='contraturno') delete row.subgroup;
         if (row.kind==='pe') Object.assign(row,{title_es:'Educación Física',title_en:'Physical Education'});
         if (row.kind==='break') Object.assign(row,{title_es:'Recreo',title_en:'Break',teacher:'',room:''});
@@ -271,7 +325,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (calendar && !!row.detail_es!==!!row.detail_en) return invalid(tr('Escribí la descripción en ambos idiomas o dejá las dos en blanco.',
           'Enter both translations of the description or leave both blank.'));
         let others=rows.filter(r=>r.id!==item.id);
-        if (!calendar) {
+        if (exams && others.some(r=>duplicate(r,row))) return invalid(tr('La mesa está repetida.','Duplicate exam.'));
+        if (weekly) {
           if (row.start>=row.end) return invalid(tr('La hora final debe ser posterior al inicio.','End time must be after start time.'));
           const split=row.kind==='contraturno';
           const parallel=r=>split && r.kind==='contraturno' && r.subgroup!==row.subgroup;
@@ -291,7 +346,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (confirm(tr('¿Quitar este registro? El cambio se verá al publicar.','Remove this record? The change takes effect on publication.')))
           return update('save',rows.filter(r=>r.id!==item.id));
       },'plan-remove'));
-      screen(edit?(calendar?tr('Editar evento','Edit event'):tr('Editar bloque','Edit period')):addText,form);
+      screen(edit?(exams?tr('Editar mesa','Edit exam'):calendar?tr('Editar evento','Edit event'):tr('Editar bloque','Edit period')):addText,form);
       if (example) changed(true);
       backTo(()=>{if (canLeave()) return reload()});
     }

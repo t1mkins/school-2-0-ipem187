@@ -13,7 +13,80 @@ template=search("const template = '([^']+)'",(root/'portal/dist/setup.html').rea
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='http://127.0.0.1:8787/'
 
-def check(browser,width,groups=False):
+def check_exams(page,snap,api,fill,save,publish):
+    g=page.locator
+    g('[data-plan=exams]').click()
+    g('.plan-new').click()
+    for key,value in dict(date='2093-02-20',time='08:30',title_es='Matemática',title_en='Mathematics',room='12',teacher='Docente de ejemplo').items():
+        fill(key,value)
+    g('.plan-form [name=group]').select_option('2B')
+    g('.plan-form [name=shift]').select_option('T')
+    snap('exam-form')
+    save()
+    g('.exam-batch').click()
+    batch=g('[name=batch]')
+    batch.fill('2093-02-30;08:00;2;*;Historia;History')
+    g('.exam-bulk [type=submit]').click()
+    expect(g('.exam-bulk [role=alert]')).to_contain_text('Fila 1')
+    batch.fill('2093-02-21;09:00;2;*;Historia;History;7\n2093-02-21\t11:15\t3B\tT\tArte\tArt\n2021-02-24;15:00;2B;T;Inglés;English')
+    save()
+    assert api('/get_school_planner',{},False)['exams'] is None
+    g('.plan-review-link').click()
+    expect(g('.plan-review .plan-item')).to_have_count(4)
+    snap('exam-review')
+    g('.plan-confirm').click()
+    expect(g('.plan-new')).to_be_visible()
+    g('.plan-edit').first.click()
+    fill('room','42')
+    save()
+    assert api('/get_school_planner',{},False)['exams'][0]['room']=='12'
+    publish()
+    expect(g('.plan-item').first).to_contain_text('42')
+    snap('exam-admin')
+    g('.plan-desk .exam-tabs button').last.click()
+    expect(g('.plan-item')).to_have_count(1)
+    g('#staff .exit').click()
+    page.reload()
+    if page.viewport_size['width']<1001: g('#menuBtn').click()
+    g('#nav [data-page=exams]').click()
+    expect(g('.exam-next')).to_contain_text('Matemática')
+    expect(g('.exam-next')).to_contain_text('42')
+    expect(g('.exam-list article')).to_have_count(3)
+    snap('exams')
+    g('[name=subject]').fill('matematica')
+    expect(g('.exam-list article')).to_have_count(1)
+    g('.exam-filters [name=date]').fill('2093-02-21')
+    expect(g('.exam-empty')).to_be_visible()
+    g('#langBtn').click()
+    expect(g('#nav a[href="#exams"] x-en')).to_have_text('Exams')
+    expect(g('.exam-empty')).to_contain_text('No exams')
+    g('.exam-empty button').click()
+    g('.exam-filters select').select_option('2A')
+    expect(g('.exam-list article')).to_have_count(1)
+    expect(g('.exam-next')).to_contain_text('History')
+    g('.exam-heading button').click()
+    g('#exams .exam-tabs button').last.click()
+    expect(g('.exam-list article')).to_have_count(1)
+    snap('exam-archive')
+    g('#langBtn').click()
+    page.evaluate("location.hash='home'")
+    g('.course-choose').click()
+    for k,v in [('year','2'),('division','B'),('shift','T')]:
+        g('.course-picker [name='+k+'][value="'+v+'"]').check()
+    g('.course-picker .primary').click()
+    expect(g('.exam-jump')).to_contain_text('Matemática')
+    g('.exam-jump').click()
+    expect(g('.exam-filters select')).to_have_value('mine')
+    expect(g('.exam-list article')).to_have_count(2)
+    expect(g('.exam-list')).not_to_contain_text('Arte')
+    for width in (360,768,1001,1024,1221,1280,1440):
+        page.set_viewport_size(dict(width=width,height=820))
+        snap('exam-width-'+str(width))
+        if width>1000:
+            assert page.evaluate("document.querySelector('#nav').getBoundingClientRect().right <= document.querySelector('.nav-actions').getBoundingClientRect().left+1 && document.querySelector('.brand').offsetHeight<70"),width
+    print('PASS exams, admin create/edit/import, public filters, archive, Mi curso, ES/EN',page.context.browser.browser_type.name)
+
+def check(browser,width,groups=False,exams=False):
     db=Popen(['node',str(root/'tests/planner-rpc.cjs')],stdin=PIPE,stdout=PIPE,text=True)
     assert db.stdout.readline().strip()=='ready'
     def api(path,data,admin):
@@ -79,6 +152,10 @@ def check(browser,width,groups=False):
     try:
         page.goto(url)
         login()
+        if exams:
+            check_exams(page,snap,api,fill,save,publish)
+            assert not errors,errors
+            return
         if groups:
             check_groups(page,snap,api,fill,save,publish)
             assert not errors,errors
@@ -573,7 +650,14 @@ with sync_playwright() as pw:
         sql=(root/'supabase/migrations/20261222000100_contraturno.sql').read_text()
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/exams-install.html').read_text())
+        sql=(root/'supabase/migrations/20261223000100_exams.sql').read_text()
+        assert installer.locator('#code').input_value()==sql
         installer.close()
+        check(b,w,exams=True)
+        if getenv('ONLY_EXAMS'):
+            b.close()
+            continue
         check(b,w,groups=True)
         if not getenv('ONLY_GROUPS'):
             check_rollover(b,w)

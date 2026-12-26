@@ -88,6 +88,34 @@ const setup=require('../scripts/setup-sql.cjs');
   await act('schedule','publish',7);
   await login(0);
   assert.deepEqual(await live(),{calendar:[event],schedule:pair});
+  await db.exec('reset role');
+  const examSQL=readFileSync(__dirname+'/../supabase/migrations/20261223000100_exams.sql','utf8');
+  await db.exec(examSQL);
+  const exam={id:'a'.repeat(32),title_es:'Física',title_en:'Physics',date:'2028-02-29',time:'10:15',
+    group:'2B',shift:'*',room:'10',teacher:'A'};
+  await login(2);
+  for (const change of [{group:'0'},{shift:'X'},{date:'2028-02-31'},{time:'25:00'},{title_en:' '},
+    {teacher:null},{student:'unexpected'},{title_es:'x'.repeat(121)}])
+    await assert.rejects(act('exams','save',0,[{...exam,...change}]),{code:change.date?'22008':'22023'});
+  await assert.rejects(act('exams','save',0,[exam,{...exam,id:'c'.repeat(32)}]),{code:'22023'});
+  await act('exams','save',0,[exam]);
+  for (const actor of [0,1,4,5,6]) {
+    await login(actor);
+    assert.deepEqual(await live(),{calendar:[event],schedule:pair,exams:null});
+    await denied('select * from school_private.planner');
+    for (const action of ['read','save','publish','discard']) await assert.rejects(act('exams',action,1,[exam]),{code:'42501'});
+  }
+  await login(2);
+  await assert.rejects(act('exams','publish',0),{code:'P0001'});
+  await act('exams','publish',1);
+  await act('exams','save',2,[]);
+  assert.deepEqual((await live()).exams,[exam]);
+  await act('exams','discard',3);
+  await db.exec('reset role');
+  await db.exec(examSQL);
+  await login(0);
+  assert.deepEqual(await live(),{calendar:[event],schedule:pair,exams:[exam]});
+  console.log('PASS exams, role permissions, visibility, conflict, validation and reinstall');
   await db.close();
   console.log('PASS paired Contraturno, PE, same times, contained overlaps, legacy snapshots, admin role and drafts');
   console.log('PASS planner access, approval, stale writes, validation, overlap, discard and reinstall');

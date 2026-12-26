@@ -2,6 +2,16 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.91 · Mesas de examen
+
+La rama `school2-exams` continúa el trabajo de Contraturno (1.90). La [versión conectada](portal/README.md) incorpora la sección `#exams` en español e inglés. En **Administración → Inicio → Exámenes** podés cargar las mesas de a una o pegar varias filas, revisar el borrador y publicar. La demo estática no cambia. No hay fechas de examen de ejemplo en el sitio conectado.
+
+[Actualización en ruso](portal/UPDATE.ru.md) · [Migración de Supabase](supabase/migrations/20261223000100_exams.sql) · [Compilar la PWA](portal/README.md#optional-pwa-for-vercel)
+
+Se probaron los permisos en una base local y los flujos de edición, publicación, filtros, archivo, Mi curso y consulta sin conexión en Chromium y Firefox. El despliegue automático de esta rama está desactivado en `vercel.json`.
+
+## Versiones anteriores
+
 [1.9.0 · Contraturno y Educación Física · Обновление расписания](portal/UPDATE.ru.md) · [Migración de Supabase](supabase/migrations/20261222000100_contraturno.sql)
 
 La rama de desarrollo `school2-contraturno` parte de la aplicación 1.7.3. El despliegue automático de Vercel está desactivado para esta rama. La demo estática conserva los ejemplos. Para editar y publicar ambos grupos, usá la [versión conectada](portal/README.md).

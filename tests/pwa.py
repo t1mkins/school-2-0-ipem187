@@ -45,7 +45,8 @@ window.fetch=async (input,init)=>{
     const title=localStorage.mockTitle||'Geografía';
     if (title==='error') return Response.json({code:'error'},{status:400});
     if (title==='empty') return Response.json({schedule:[],calendar:[]});
-    return Response.json({draft:'private-draft',schedule:Array.from({length:5},(_,day)=>({
+    return Response.json({draft:'private-draft',
+      exams:[{id:'e',group:'1A',shift:'*',date:'2098-03-09',time:'10:00',title_es:'Inglés',title_en:'English',room:'15',teacher:'',note:'private-exam'}],schedule:Array.from({length:5},(_,day)=>({
       id:'lesson'+day,group:'1A',shift:'M',start:'08:00',end:'09:00',day:String(day),kind:'lesson',
       title_es:title,title_en:'Geography',teacher:'',room:'12',extra:'private-extra'
     })).concat([
@@ -135,6 +136,8 @@ def test(engine,width,url):
     page.click('#langBtn')
     expect(page.locator('.app-status')).to_contain_text('Offline')
     expect(page.locator('#scheduleCards')).to_contain_text('Geography')
+    page.evaluate("location.hash='exams'")
+    expect(page.locator('.exam-next')).to_contain_text('English')
     page.evaluate("location.hash='calendar'")
     expect(page.locator('#eventList')).to_contain_text('Fair')
     page.evaluate("location.hash='news'")
