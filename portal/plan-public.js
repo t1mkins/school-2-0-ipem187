@@ -222,9 +222,19 @@ export function publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,
   }
   captions();
   byId('langBtn').addEventListener('click',captions);
+  async function requestPlanner() {
+    const request=supabase.rpc('get_school_planner');
+    // A connected device may be on an unresponsive network. Use the same
+    // public-only snapshot and retry path as an offline start in that case.
+    if(!app || typeof AbortController==='undefined')return request;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {return await request.abortSignal(controller.signal)}
+    finally {clearTimeout(timer)}
+  }
   async function load() {
     const token=++generation;
-    const {data,error}=app && !navigator.onLine?{error:{status:0}}:await supabase.rpc('get_school_planner');
+    const {data,error}=app && !navigator.onLine?{error:{status:0}}:await requestPlanner();
     if (token!==generation) return;
     if (!error && data) {
       apply({faq:false,exams:false,...data});

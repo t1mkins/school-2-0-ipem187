@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.98.1 · Inicio del portal
+
+El portal conectado muestra la libreta de carga desde el primer cuadro hasta que se resuelven la agenda y la visibilidad. Respeta el idioma guardado y la preferencia de movimiento reducido. La PWA usa la última copia pública disponible si la consulta demora más de diez segundos. El aviso indica si hay datos guardados y permite reintentar. No requiere SQL adicional sobre 1.97.2.
+
+[Pruebas de inicio](portal/README.md) · [Actualización](portal/UPDATE.ru.md)
+
 ## 1.97.2 · Guardar la configuración
 
 Para instalaciones de 1.97.1, ejecutá [la corrección SQL](supabase/migrations/20261228000200_settings_safeupdate.sql) una vez en Supabase. El resultado es `settings fixed`. El portal instalado ya puede guardar y publicar sin desactivar la protección `safeupdate`. El nuevo cliente también distingue el bloqueo de la base de datos de una desconexión.

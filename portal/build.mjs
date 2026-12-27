@@ -17,7 +17,21 @@ const js = await build({
 const code = js.outputFiles[0].text;
 const css = await read('staff.css')+await read('exams.css')+await read('search.css')+await read('faq.css')+await read('workspace.css')+await read('home.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
-let template = demo;
+const launch=(await read('launch.html')).replace('<!-- flight -->',()=>flight);
+const launchStyle=await read('launch.css');
+// Mark the document before its first paint, even with a streaming HTML response.
+// Without scripting the existing bilingual static preview remains available.
+const start=`<script>
+document.documentElement.dataset.starting='';
+try { if(localStorage.getItem('school2.lang')==='en')document.documentElement.lang='en' } catch {}
+</script>`;
+let template = demo.replace('<meta charset="UTF-8">',tag=>tag+start)
+  .replace('<body>',()=>'<body>'+launch+`<script>
+window.setTimeout(function(){
+ const reload=document.querySelector('#launch button');
+ if(reload){reload.hidden=false;reload.onclick=()=>location.reload()}
+},10000);
+</script>`);
 // Remove sample stories from both locations before loading the test feed.
 template = template.replace(/<div class="cards">\s*<article (?:id="story-1" )?class="news-card">[\s\S]*?<\/article>\s*<\/div>/g,
   '<div class="cards feed" aria-live="polite"></div>');
@@ -33,7 +47,7 @@ template = template
   .replace('<section id="news"', '<section id="faq" class="page wrap"></section><section id="exams" class="page wrap"></section><section id="news"')
   .replace(/<p data-i18n="newsDesc">.*?<\/p>/, '<p id="feedNote"></p><button class="live open-staff news-entry" type="button"></button>')
   .replace('<div class="nav-actions">','<div class="nav-actions"><button type="button" class="live open-staff top-entry"></button>')
-  .replace('</style>', () => css + '</style>')
+  .replace('</style>', () => css + launchStyle + '</style>')
   .replace('</head>', '<meta name="referrer" content="no-referrer"></head>')
   .replace('</body>', () => '<template id="paper-flight">'+flight+'</template><dialog id="staff" aria-labelledby="staffTitle"></dialog><script>'+code+'</script></body>');
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {

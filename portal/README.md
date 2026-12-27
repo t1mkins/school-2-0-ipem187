@@ -4,6 +4,12 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.98.1 · First paint
+
+Build with `node portal/build.mjs` and `node portal/build.mjs --pwa` from the repository root. The connected build inserts the launch markup and CSS before the static preview. A head script enables the loading layer before the first render. Without JavaScript the original static preview remains available. The latest planner request controls the handoff and uses the existing public snapshot on timeout in the PWA. The layer has no minimum display time. The offline cache policy and database schema are unchanged.
+
+Run `python tests/launch.py` with Playwright, system Chromium and Playwright Firefox. The test holds the planner response, checks every pending frame for exposed navigation and sample lessons, then tests direct links, maintenance, timeout and retry. Widths include 320, 360, 390 and 1280 px. Use `python tests/pwa.py` for offline starts, reconnect and cache isolation. The existing session, course, connected and planner tests cover saved language, staff access, filtering and visibility changes. This release targets the transition. The second HTML transfer on PWA installation is still pending.
+
 ## 1.97.2 · Settings writes
 
 The API role loads safeupdate. Use the [one-function migration](../supabase/migrations/20261228000200_settings_safeupdate.sql) for existing 1.97.1 databases. Fresh installs include the predicate. The build produces `portal/dist/settings-fix-install.html` for manual upgrades. Keep this file outside the deployment. Run `node tests/settings.cjs` and `ONLY_SETTINGS=1 python tests/planner.py` after building to check the legacy migration, the explicit predicate and error handling in both browsers.

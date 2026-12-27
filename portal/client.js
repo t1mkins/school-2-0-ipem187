@@ -25,7 +25,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.97.2 · PWA':'Panel 1.97.2';
+const panelVersion=__IPEM_APP__?'Panel 1.98.1 · PWA':'Panel 1.98.1';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -1424,8 +1424,31 @@ if (recovery) {
   dialog.showModal();
   run(()=>security.receive(recovery));
 } else if (device.remembered && (!app || navigator.onLine)) resume().catch(()=>{});
+function finishLaunch(){
+  const root=document.documentElement;
+  if(!root.hasAttribute('data-starting'))return;
+  const layer=byId('launch');
+  root.removeAttribute('data-starting');
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){
+    layer.remove();
+    return;
+  }
+  layer.inert=true;
+  layer.classList.add('leaving');
+  layer.addEventListener('transitionend',e=>{if(e.target===layer)layer.remove()});
+  setTimeout(()=>layer.remove(),300);
+}
+let latestLoad=0;
 function loadPublic() {
-  publicPlanner.load().finally(()=>{site.apply();renderAccess();reader.sync();refreshSearch()});
+  const run=++latestLoad;
+  publicPlanner.load().finally(()=>{
+    if(run!==latestLoad)return;
+    site.apply();
+    renderAccess();
+    reader.sync();
+    refreshSearch();
+    finishLaunch();
+  });
   if (app && !navigator.onLine) return;
   schoolInfo.load();
   board.load();
