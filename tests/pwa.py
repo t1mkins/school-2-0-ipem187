@@ -46,6 +46,8 @@ window.fetch=async (input,init)=>{
     if (title==='error') return Response.json({code:'error'},{status:400});
     if (title==='empty') return Response.json({schedule:[],calendar:[]});
     return Response.json({draft:'private-draft',
+      settings:{mode:'prototype',short:'IPEM 187',city:'Córdoba',name:'Escuela',sections:{about:false},
+        history:'private-history',message_es:'private-message',draft:'private-settings'},
       faq:[{id:'f',category:'portal',title_es:'¿Sin conexión?',title_en:'Offline?',detail_es:'Copia guardada',detail_en:'Saved copy',secret:'private-faq'}],
       exams:[{id:'e',group:'1A',shift:'*',date:'2098-03-09',time:'10:00',title_es:'Inglés',title_en:'English',room:'15',teacher:'',note:'private-exam'}],schedule:Array.from({length:5},(_,day)=>({
       id:'lesson'+day,group:'1A',shift:'M',start:'08:00',end:'09:00',day:String(day),kind:'lesson',
@@ -127,6 +129,12 @@ def test(engine,width,url):
     expect(page.locator('.app-status')).to_contain_text('Córdoba')
     expect(page.locator('#scheduleCards')).to_contain_text('Geografía')
     expect(page.locator('.top-entry')).to_be_hidden()
+    expect(page.locator('#nav [data-page=about]')).to_have_attribute('data-off','')
+    page.evaluate("location.hash='about'")
+    expect(page.locator('#home')).to_be_visible()
+    expect(page.locator('#about')).to_be_hidden()
+    page.evaluate("location.hash='schedule'")
+    expect(page.locator('#schedule')).to_be_visible()
     snap('offline')
     page.click('.find-trigger')
     expect(page.locator('.find-group')).to_have_count(4)

@@ -222,7 +222,109 @@ def check_profile(page,snap,api):
     snap('byline')
     print('PASS profile, validation, private photo, preferences, repeat login, greeting, removal, history',page.context.browser.browser_type.name)
 
-def check(browser,width,groups=False,exams=False,faq=False,profiles=False):
+def check_settings(page,snap,api):
+    get=page.locator
+    host=get('.settings-host')
+    def btn(key):return host.locator('[data-act="'+key+'"]:not(.outgoing *)').first
+    def click(key):btn(key).click()
+    def field(key):return host.locator('main [data-field='+key+']')
+    def enter():
+        get('[data-section=account]').click()
+        get('.settings-link').click()
+        expect(host).to_be_visible()
+    def confirm():
+        click('publish')
+        expect(btn('confirm')).to_be_visible()
+        click('confirm')
+        expect(btn('publish')).to_be_disabled()
+        expect(host.locator('main h1')).to_have_text('Configuración')
+    def back():
+        click('account')
+        expect(host).to_have_count(0)
+    def leave():
+        back()
+        get('#staff .exit').click()
+        expect(get('#staff')).to_be_hidden()
+    enter()
+    snap('settings')
+    click('identity')
+    field('short').fill('IPEM 187 · Test')
+    field('email').fill('test@example.org')
+    field('address').fill('Ejemplo 123')
+    snap('settings-identity')
+    click('home')
+    click('sections')
+    host.locator('main input[data-section=faq]').click()
+    host.locator('main input[data-section=news]').click()
+    snap('settings-sections')
+    click('save')
+    expect(host.locator('#state')).to_have_text('Borrador guardado')
+    assert 'Test' not in dumps(api('/get_school_planner',{},False))
+    assert not page.evaluate("JSON.stringify(localStorage).includes('Ejemplo 123')")
+    click('home')
+    back()
+    get('.settings-link').click()
+    expect(host.locator('.book-copy h2')).to_have_text('IPEM 187 · Test')
+    click('preview')
+    expect(host.locator('.results .row')).to_have_count(6)
+    click('live')
+    expect(host.locator('.results .row')).to_have_count(8)
+    click('work')
+    expect(host.locator('.results .row')).to_have_count(6)
+    page.keyboard.press('Escape')
+    expect(host.locator('dialog')).to_be_hidden()
+    confirm()
+    leave()
+    expect(get('.nav .brand strong')).to_have_text('IPEM 187 · Test')
+    expect(get('#home .feed')).not_to_be_visible()
+    get('.find-trigger').click()
+    expect(get('.find-group[data-section=news],.find-group[data-section=faq]')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(get('#nav [data-page=news]')).to_be_hidden()
+    expect(get('.foot-links [href="#faq"]')).to_be_hidden()
+    page.goto(url+'#news')
+    expect(get('#home')).to_be_visible()
+    expect(get('#news')).to_be_hidden()
+    page.goto(url+'#contact')
+    expect(get('.school-contact')).to_contain_text('test@example.org')
+    get('.top-entry').click()
+    enter()
+    click('mode')
+    host.locator('[value=maintenance]').check()
+    field('message_es').fill('Estamos actualizando el sitio. Volvé en un rato.')
+    page.evaluate("document.querySelector('.settings-host>div').shadowRoot.querySelector('.settings-body').scrollTop=0")
+    snap('settings-mode')
+    click('preview')
+    snap('settings-preview')
+    click('close')
+    confirm()
+    leave()
+    expect(get('.maintenance')).to_be_visible()
+    expect(get('#home')).to_be_hidden()
+    get('#langBtn').click()
+    expect(get('.maintenance')).to_contain_text('updating')
+    get('#langBtn').click()
+    get('.maintenance .open-staff').click()
+    enter()
+    click('history')
+    click('restore-0')
+    click('confirm')
+    expect(btn('publish')).to_be_enabled()
+    assert api('/get_school_planner',{},False)['settings']['mode']=='maintenance'
+    click('mode')
+    host.locator('[value=public]').check()
+    confirm()
+    click('lang')
+    expect(host.locator('main h1')).to_have_text('Settings')
+    snap('settings-en')
+    leave()
+    expect(get('.maintenance')).to_be_hidden()
+    expect(get('#home')).to_be_visible()
+    expect(get('[data-i18n=topline]')).not_to_contain_text('prototype')
+    expect(get('#about .panel')).to_be_hidden()
+    print('PASS settings, admin, review, database, visibility, maintenance, history, public, ES/EN',page.viewport_size)
+
+def check(browser,width,groups=False,exams=False,faq=False,profiles=False,settings=False):
     db=Popen(['node',str(root/'tests/planner-rpc.cjs')],stdin=PIPE,stdout=PIPE,text=True)
     assert db.stdout.readline().strip()=='ready'
     def api(path,data,admin):
@@ -234,13 +336,13 @@ def check(browser,width,groups=False,exams=False,faq=False,profiles=False):
             return [dict(id='demo',byline='Ana Ríos',published_at='2026-03-10T14:00:00Z',version=1,
                          content=dict(title_es='Feria escolar',body_es='Ejemplo',title_en='School fair',body_en='Example'))]
         if path.endswith(('/publications','/submissions')): return []
-        assert path.endswith(('/my_school_profile','/school_activity','/get_school_planner','/manage_school_plan','/upload','/get_school_pages','/manage_school_page','/get_school_notices','/manage_school_notice')),path
+        assert path.endswith(('/manage_school_settings','/my_school_profile','/school_activity','/get_school_planner','/manage_school_plan','/upload','/get_school_pages','/manage_school_page','/get_school_notices','/manage_school_notice')),path
         db.stdin.write(dumps(dict(path=path,data=data,admin=admin))+'\n')
         db.stdin.flush()
         return loads(db.stdout.readline())
 
     errors=[]
-    page=browser.new_page(viewport={'width':width,'height':820},reduced_motion='reduce')
+    page=browser.new_page(viewport={'width':width,'height':820},reduced_motion='no-preference' if settings and width==360 else 'reduce')
     page.set_default_timeout(15000)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
@@ -292,6 +394,10 @@ def check(browser,width,groups=False,exams=False,faq=False,profiles=False):
     try:
         page.goto(url)
         login()
+        if settings:
+            check_settings(page,snap,api)
+            assert not errors,errors
+            return
         if profiles:
             check_profile(page,snap,api)
             assert not errors,errors
@@ -848,7 +954,15 @@ with sync_playwright() as pw:
         sql=(root/'supabase/migrations/20261227000100_profiles.sql').read_text()
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/settings-install.html').read_text())
+        sql=(root/'supabase/migrations/20261228000100_settings.sql').read_text()
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
         installer.close()
+        check(b,w,settings=True)
+        if getenv('ONLY_SETTINGS'):
+            b.close()
+            continue
         check(b,w,profiles=True)
         if getenv('ONLY_PROFILES'):
             b.close()

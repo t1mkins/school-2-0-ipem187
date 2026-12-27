@@ -12,7 +12,7 @@ export const eventOrder=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
 export const lessonOrder=(a,b)=>(a.group+a.shift+a.day+a.start).localeCompare(b.group+b.shift+b.day+b.start);
 export const eventId=item=>'event-'+item.id;
 
-export function publicPlan({faq,refreshSearch,course,exams,element,icon,tr,supabase,app}) {
+export function publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,supabase,app}) {
   let month='';
   let calendar=null;
   let hasSchedule=false, status='loading';
@@ -191,6 +191,7 @@ export function publicPlan({faq,refreshSearch,course,exams,element,icon,tr,supab
   function apply(data,fromDisk=false) {
     generation++;
     status=fromDisk?'cached':'ready';
+    if (data.settings) site.apply(data.settings);
     if (app && !fromDisk) app.save(data);
     if ('faq' in data) faq.apply(data.faq);
     if ('exams' in data) exams.apply(data.exams);

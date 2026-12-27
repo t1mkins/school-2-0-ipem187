@@ -1,3 +1,5 @@
+import {publicSite,siteName} from './site.js';
+import {schoolSettings} from './settings.js';
 import {homePage} from './home.js';
 import {staffProfiles} from './profiles.js';
 import {staffWorkspace} from './staff-workspace.js';
@@ -23,7 +25,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.96 · PWA':'Panel 1.96';
+const panelVersion=__IPEM_APP__?'Panel 1.97.1 · PWA':'Panel 1.97.1';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -218,6 +220,7 @@ dialog.addEventListener('keydown',e=>{
   }
 });
 dialog.onclose=()=>{
+  center.clear();
   profiles.clear();
   workspace.reset();
   goBack=null;
@@ -232,7 +235,7 @@ dialog.onclose=()=>{
 
 function renderAccess() {
   const action=role?tr('Abrir mi panel','Open my panel'):tr('Iniciar sesión','Sign in');
-  const detail=role?roleName():tr('Personal de IPEM 187','IPEM 187 staff');
+  const detail=role?roleName():tr('Personal de '+siteName(),siteName()+' staff');
   for (const entry of document.querySelectorAll('.open-staff')) {
     entry.setAttribute('aria-label',action+' · '+detail);
     entry.setAttribute('aria-haspopup','dialog');
@@ -308,6 +311,7 @@ async function refresh() {
   renderFeed();
 }
 function clearAccount() {
+  center.clear();
   profiles.clear();
   workspace.reset();
   draftFilter='all';
@@ -674,6 +678,16 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  world:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2a16 16 0 0 1 0 20 16 16 0 0 1 0-20',
+  x:'M5 5l14 14M5 19 19 5',
+  next:'M9 5l7 7-7 7',
+  mode:'M12 2v10M6 5a9 9 0 1 0 12 0',
+  save:'M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8',
+  web:'M3 4h18v16H3zM3 9h18M9 9v11M6 6.5h.1M9 6.5h.1',
+  send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3',
+  history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+  gear:'M10 3h4l1 2 2 1 2-.5 2 3.5-1.5 2v2l1.5 2-2 3.5-2-.5-2 1-1 2h-4l-1-2-2-1-2 .5-2-3.5 1.5-2v-2L3 9l2-3.5L7 6l2-1zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+
   down:'M6 9l6 6 6-6',
   content:'M4 4h13v16H4zM8 8h5M8 12h5M20 7v12',
   academic:'M2 9l10-5 10 5-10 5L2 9zm4 2v6q6 5 12 0v-6m4-2v8',
@@ -835,14 +849,14 @@ function recordItem(row) {
 }
 
 const sectionNames=()=>({
-  content:tr('Contenido','Content'), academic:tr('Académico','Academic'),
+  settings:tr('Configuración','Settings'), content:tr('Contenido','Content'), academic:tr('Académico','Academic'),
   home:tr('Inicio','Home'), news:tr('Noticias','News'), draft:tr('Borradores','Drafts'),
   archive:tr('Archivo','Archive'), ...planner.names(), ...schoolInfo.names(), team:tr('Equipo','Team'), account:tr('Cuenta','Account')
 });
 function navigation() {
   const school=element('div','','rail-school');
   const name=element('div');
-  name.append(element('b','IPEM 187'),element('span','José Américo Malanca'));
+  name.append(element('b',siteName()),element('span',document.querySelector('header .brand div>span').textContent));
   school.append(element('span','','crest'),name);
   const menu=element('div','','rail-menu');
   menu.setAttribute('role','navigation');
@@ -1151,7 +1165,13 @@ function account() {
     account();
   },'btn secondary');
   settings.append(element('p',tr('Idioma del portal','Portal language')),change);
-  screen(sectionNames().account,profile,sessionSetting(),security.settings(identity,role==='admin'),settings,
+  const links=[];
+  if(role==='admin'){
+    const link=tool('gear',sectionNames().settings,center.open,'settings-link');
+    link.append(icon('next'));
+    links.push(link);
+  }
+  screen(sectionNames().account,profile,...links,sessionSetting(),security.settings(identity,role==='admin'),settings,
     tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'),element('small',panelVersion,'panel-version'));
 }
 
@@ -1354,11 +1374,32 @@ const security=accountSecurity({projectUrl,client,main:supabase,device,tr,elemen
   field,submit,feedback,signIn,account,endSession,backTo:fn=>{goBack=fn}});
 homePage({element,icon,tr});
 const course=myCourse({element,icon,tr,projectUrl});
+document.body.classList.add('site-pending');
+const site=publicSite({element,tr});
+const center=schoolSettings({element,icons,tr,account,feedback,canLeave,
+  rpc:args=>result(supabase.rpc('manage_school_settings',args)),
+  active:()=>role==='admin'&&dialog.open&&section==='account',changed:v=>{dirty=v},
+  summary:key=>{
+    const sources={news:articles,calendar:publicPlanner.events,schedule:publicPlanner.lessons,
+      faq:faq.published,exams:exams.published,avisos:board.active};
+    return (sources[key]||[]).slice(0,3).map(row=>{
+      const text=(row.content||row)['title_'+tr('es','en')];
+      const when=key==='schedule'?groupLabel(row.group)+' · '+label('days')[row.day]:row.date;
+      return [when,row.time,text].filter(Boolean).join(' · ');
+    });
+  },
+  denied:sessionEnded,published:live=>{
+    site.apply(live);
+    workspace.reset();
+    renderFeed();
+    loadPublic();
+  }
+});
 const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
 let finder;
 const refreshSearch=()=>finder?.refresh();
 const exams=examBoard({element,icon,tr,course});
-const publicPlanner=publicPlan({faq,refreshSearch,course,exams,element,icon,tr,supabase,app});
+const publicPlanner=publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,supabase,app});
 const planner=planAdmin({element,icon,tr,button,tool,screen,field,submit,feedback,canLeave,dashboard,
   changed:value=>{dirty=value},backTo:fn=>{goBack=fn},
   rpc:args=>result(supabase.rpc('manage_school_plan',args)),apply:publicPlanner.apply});
@@ -1384,7 +1425,7 @@ if (recovery) {
   run(()=>security.receive(recovery));
 } else if (device.remembered && (!app || navigator.onLine)) resume().catch(()=>{});
 function loadPublic() {
-  publicPlanner.load();
+  publicPlanner.load().finally(()=>{site.apply();renderAccess();reader.sync();refreshSearch()});
   if (app && !navigator.onLine) return;
   schoolInfo.load();
   board.load();

@@ -1,3 +1,4 @@
+import {siteName} from '../site.js';
 // Select only the public planner fields. Never persist an RPC response, user,
 // auth header, private draft, photo or document in the offline store.
 const fields={
@@ -86,7 +87,7 @@ export function createApp({projectUrl,element,icon,tr}) {
   function describe() {
     const head=element('div','','course-head');
     const brand=element('div','','app-brand');
-    const heading=element('h2','IPEM 187');
+    const heading=element('h2',siteName());
     heading.id='app-title';
     brand.append(element('span','','crest'),heading);
     const close=element('button','×');
@@ -177,7 +178,16 @@ export function createApp({projectUrl,element,icon,tr}) {
   }
   function save(data) {
     const next={...snapshot};
+    if(data.settings?.sections){
+      const config=data.settings;
+      const keys=['short','name','number','city','mode','profile_es','profile_en','logo'];
+      if(config.mode==='maintenance')keys.push('message_es','message_en');
+      next.settings=Object.fromEntries(keys.map(k=>[k,String(config[k]??'')]));
+      next.settings.sections=Object.fromEntries(['news','avisos','contact','about',...Object.keys(fields)]
+        .map(k=>[k,config.sections[k]!==false]));
+    }
     for (const part of Object.keys(fields)) {
+      if(next.settings?.mode==='maintenance'||next.settings?.sections[part]===false){next[part]=null;continue}
       if (!Object.hasOwn(data,part)) continue;
       const rows=project(part,data[part]);
       next[part]=rows?{saved:Date.now(),rows}:null;
@@ -199,7 +209,7 @@ export function createApp({projectUrl,element,icon,tr}) {
       snapshot=copy;
       offline=true;
       render();
-      return {faq:copy?.faq?.rows??false,exams:copy?.exams?.rows??false,schedule:copy?.schedule?.rows??null,calendar:copy?.calendar?.rows??null};
+      return {settings:copy?.settings,faq:copy?.faq?.rows??false,exams:copy?.exams?.rows??false,schedule:copy?.schedule?.rows??null,calendar:copy?.calendar?.rows??null};
     },
     connect(refresh) {
       retry.onclick=refresh;

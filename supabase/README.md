@@ -2,6 +2,14 @@
 
 La demo pública sigue funcionando sin conexión. La [versión conectada](../portal/README.md) se genera por separado. Las migraciones no crean usuarios ni envían invitaciones.
 
+## Configuración · 1.97.1
+
+Después de las migraciones hasta perfiles, ejecutá [settings.sql](migrations/20261228000100_settings.sql). El resultado esperado es `settings ready`. El modo inicial es Prototipo. Repetir la migración preserva el historial. Si reinstalás funciones antiguas de páginas, agenda o avisos, volvé a aplicar esta migración al final.
+
+Solo la administración puede ejecutar las operaciones de `manage_school_settings` con una revisión válida. La tabla privada usa RLS y carece de permisos directos para clientes. Los cambios se registran en Actividad. Las publicaciones sincronizan los campos compartidos con Contacto en la misma transacción y conservan los otros campos. Si hay un borrador de Contacto pendiente o se modificó esa página, resolvé primero el conflicto.
+
+La respuesta pública de `get_school_planner` incluye `settings` y las secciones publicadas visibles. Las páginas, los avisos y las políticas de noticias también respetan el modo del portal. Los módulos de administración siguen disponibles para el personal autorizado durante el mantenimiento.
+
 ## Actualización de un proyecto con noticias y acceso ya configurados
 
 Si ya funciona Equipo, seguí los pasos de [invitaciones](#invitaciones-desde-el-portal) sin volver a ejecutar SQL. Si tenés la eliminación de noticias pero falta Equipo, ejecutá [la actualización de roles](migrations/20261218000400_staff_roles.sql) en SQL Editor y verificá el resultado `staff roles ready`. No asigna roles ni manda invitaciones. Si aún falta la eliminación, aplicá primero [la migración anterior](migrations/20261218000300_delete_news.sql). Generá un nuevo index.html con el setup.html actualizado. Podés importar la configuración desde tu archivo anterior y entrar con la misma cuenta.

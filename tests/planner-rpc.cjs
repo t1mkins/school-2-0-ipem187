@@ -15,6 +15,7 @@ const {createInterface}=require('node:readline');
   await require('./notices.cjs')(db);
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261220000300_school_pages.sql','utf8'));
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261227000100_profiles.sql','utf8'));
+  await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261228000100_settings.sql','utf8'));
   const input=createInterface({input:process.stdin});
   console.log('ready');
   for await(const line of input) {
@@ -27,7 +28,9 @@ const {createInterface}=require('node:readline');
         console.log('{}');
         continue;
       }
-      const rows=path.endsWith('/my_school_profile')
+      const rows=path.endsWith('/manage_school_settings')
+        ? await query('select public.manage_school_settings($1,$2,$3,$4) as plan',[data.action,data.expected??null,data.contact_expected??null,JSON.stringify(data.doc)??null])
+        : path.endsWith('/my_school_profile')
         ? await query('select public.my_school_profile($1,$2) as plan',[JSON.stringify(data.doc)??null,data.expected??null])
         : path.endsWith('/school_activity')
         ? await query('select public.school_activity() as plan')

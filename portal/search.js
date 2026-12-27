@@ -1,3 +1,4 @@
+import {visible,waiting} from './site.js';
 import {topics} from './faq.js';
 import {schoolClock, eventId} from './plan-public.js';
 import {examGroup, examShift} from './exams.js';
@@ -134,10 +135,13 @@ export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,boa
       const past=r.date<now.date;
       add(events,r,join([date(r.date),r.time]),[],past?'1'+(99999999-Number(r.date.replaceAll('-',''))):'0'+r.date+r.time);
     }
+    groups=groups.filter(group=>visible(group.key));
+    if(category&&!visible(category))category='';
     for (const group of [lessons,tests,events]) group.rows.sort((a,b)=>
       Number(b.personal)-Number(a.personal) || a.order.localeCompare(b.order));
   }
   function go(key,row) {
+    if(!visible(key))return;
     modal.close();
     if (key==='news') {
       reader.linkFor(row,false).click();
@@ -275,7 +279,7 @@ export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,boa
   }
   window.visualViewport?.addEventListener('resize',fit);
   function open() {
-    if (document.querySelector('dialog[open]')) return;
+    if(waiting()||trigger.closest('.site-maintenance')||document.querySelector('dialog[open]'))return;
     toggleMenu(false);
     translate();
     category='';

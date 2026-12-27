@@ -1,0 +1,88 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const fixture=require('./editorial.cjs');
+const setup=require('../scripts/setup-sql.cjs');
+(async()=>{
+  const {db,query,login,uid,denied}=await fixture();
+  const migrate=file=>db.exec(readFileSync(__dirname+'/../supabase/migrations/'+file+'.sql','utf8'));
+  const install=()=>migrate('20261228000100_settings');
+  await db.exec(setup());
+  await db.exec("insert into school_private.staff values ('"+uid(2)+"','admin'),('"+uid(1)+"','editor')");
+  for(const file of ['20261220000100_planner','20261222000100_contraturno','20261223000100_exams','20261226000100_faq'])await migrate(file);
+  await require('./notices.cjs')(db);
+  await migrate('20261220000300_school_pages');
+  await migrate('20261227000100_profiles');
+  const contact={phone:'+54 351 1234567',phone2:'1234567',address:'Example 123',email:'',facebook:'',instagram:'',youtube:'',hours_es:'Lunes',hours_en:'Monday'};
+  await query("update school_private.school_pages set published=$1 where page_name='contact'",[JSON.stringify(contact)]);
+  await db.exec(`update school_private.planner set published='[{"title_es":"Example"}]' where section='schedule';
+    insert into public.publications(kind,content) values ('news','{"title_es":"Hola","title_en":"Hello","body_es":"Texto","body_en":"Text"}'),
+      ('schedule','{"day":"Mon"}');
+    insert into school_private.notices(published) values ('{"starts":"2020-01-01","ends":"","title_es":"test"}');`);
+  await install();
+  const one=async(sql,args)=>(await query('select '+sql+' as x',args))[0].x;
+  const plan=()=>one('public.get_school_planner()');
+  const manage=(action='read',prior={},doc=null)=>one('public.manage_school_settings($1,$2,$3,$4)',
+    [action,prior.revision??null,prior.contactRevision??null,doc&&JSON.stringify(doc)]);
+  for(const actor of [0,1,4,6]){
+    await login(actor);
+    await denied('select * from school_private.site_settings');
+    await denied("select public.manage_school_settings('read')");
+    await denied("select public.manage_school_settings('publish',0,0,'{}')");
+    assert.equal((await plan()).settings.mode,'prototype');
+    assert.equal((await query('select * from public.publications')).length,2);
+  }
+  await login(2);
+  const initial=await manage();
+  assert.equal(initial.live.phone,contact.phone);
+  for(const patch of [{mode:'offline'},{logo:'not an image'},{name:null},{sections:{...initial.live.sections,news:'false'}},{extra:true},{sections:{}}]){
+    await assert.rejects(manage('save',initial,{...initial.live,...patch}),{code:'22023'});
+  }
+  const draft={...initial.live,mode:'maintenance',short:'Private',email:'demo@example.org'};
+  const saved=await manage('save',initial,draft);
+  await assert.rejects(manage('publish',initial,draft),{code:'P0001'});
+  await login(0);
+  assert.ok(!JSON.stringify(await plan()).includes('Private'));
+  assert.equal((await one('public.get_school_pages()')).contact.email,'');
+  assert.equal((await one('public.get_school_notices()')).items.length,1);
+  await login(2);
+  const live=await manage('publish',saved,draft);
+  assert.equal(live.history.length,1);
+  await login(0);
+  assert.equal((await plan()).settings.mode,'maintenance');
+  assert.deepEqual((await plan()).schedule,[]);
+  assert.equal((await one('public.get_school_pages()')).contact,null);
+  assert.equal((await one('public.get_school_notices()')).items.length,0);
+  assert.equal((await query('select * from public.publications')).length,0);
+  await login(2);
+  assert.equal((await query('select * from public.publications')).length,2);
+  let now=await manage('publish',live,{...draft,mode:'public',sections:{...draft.sections,news:false}});
+  await login(0);
+  assert.deepEqual((await one('public.get_school_pages()')).contact,{...contact,email:draft.email});
+  assert.equal((await query('select * from public.publications'))[0].kind,'schedule');
+  assert.equal((await plan()).settings.message_es,undefined);
+  assert.deepEqual((await plan()).calendar,[]);
+  await login(2);
+  const editPage=(doc,revision,action)=>one("public.manage_school_page('contact',$1,$2,$3)",[action,revision,JSON.stringify(doc)]);
+  const modified={...contact,email:'changed@example.org'};
+  await editPage(modified,now.contactRevision,'save');
+  await assert.rejects(manage('save',now,draft),{code:'P0001'});
+  now=await manage();
+  await assert.rejects(manage('publish',now,initial.live),{code:'P1971'});
+  await editPage(modified,now.contactRevision,'publish');
+  now=await manage();
+  assert.equal(now.live.email,modified.email);
+  for(let i=0;i<6;i++)now=await manage('publish',now,{...now.live,short:'Test '+i});
+  assert.equal(now.history.length,5);
+  const activity=await one('public.school_activity()');
+  assert.equal(activity[0].area,'settings');
+  await db.exec('reset role');
+  await install();
+  await login(2);
+  assert.deepEqual(await manage(),now);
+  await db.exec('reset role');
+  await query('delete from school_private.staff where user_id=$1',[uid(2)]);
+  await login(2);
+  await denied("select public.manage_school_settings('read')");
+  console.log('PASS isolated SQL: roles, drafts, conflicts, visibility, contact sync, history, migration replay and revoked role');
+  await db.close();
+})().catch(e=>{console.error(e.message,e.code,e.position,e.where,e.stack?.split('\n').slice(0,4));process.exitCode=1});

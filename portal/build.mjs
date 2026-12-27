@@ -6,15 +6,18 @@ import {dirname, join} from 'node:path';
 const root = dirname(fileURLToPath(import.meta.url));
 const read = file => readFile(join(root,file),'utf8');
 const app=process.argv.includes('--pwa');
+const demo=await read('../demo/index.html');
+const paper=demo.slice(demo.indexOf('.planner{position:relative'),demo.indexOf('.planner-head{padding:'));
 const js = await build({
-  define:{__IPEM_APP__:String(app)},
+  loader:{'.svg':'text','.css':'text'},
+  define:{__SETTINGS_PAPER__:JSON.stringify(paper),__IPEM_APP__:String(app)},
   entryPoints:[join(root,'client.js')], bundle:true, platform:'browser',
   format:'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
 });
 const code = js.outputFiles[0].text;
 const css = await read('staff.css')+await read('exams.css')+await read('search.css')+await read('faq.css')+await read('workspace.css')+await read('home.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
-let template = await read('../demo/index.html');
+let template = demo;
 // Remove sample stories from both locations before loading the test feed.
 template = template.replace(/<div class="cards">\s*<article (?:id="story-1" )?class="news-card">[\s\S]*?<\/article>\s*<\/div>/g,
   '<div class="cards feed" aria-live="polite"></div>');
@@ -80,3 +83,6 @@ await installPage('faq','20261226000100_faq.sql','Часто задаваемы�
   'Для версии с установленным модулем экзаменов. Обнови все 8 файлов PWA из ZIP. Скрипт добавит шесть вопросов в закрытый черновик. Проверь и опубликуй их через панель администрации.');
 await installPage('profiles','20261227000100_profiles.sql','Профили сотрудников · 1.95',
   'Для версии 1.94.1 с расписанием, объявлениями и страницами школы. Сначала выполни этот SQL в Supabase. Затем обнови все восемь файлов PWA.');
+
+await installPage('settings','20261228000100_settings.sql','Центр управления · 1.97.1',
+  'Для действующей версии 1.96 с профилями и FAQ. Выполни SQL один раз в проекте школы и проверь результат settings ready. Затем обнови восемь файлов PWA.');

@@ -2,9 +2,15 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.97.1 · Centro de administración integrado
+
+La rama `school2-settings-1971` incorpora **Cuenta → Configuración** al portal conectado. La administración puede editar la identidad y el contacto, activar u ocultar ocho secciones y elegir Prototipo, Mantenimiento o Público. La vista previa separa borrador y publicación. Las cinco versiones anteriores se recuperan como borradores.
+
+Desde 1.96, aplicá la [migración de configuración](supabase/migrations/20261228000100_settings.sql) antes de actualizar los ocho archivos de la PWA. [Guía de actualización](portal/UPDATE.ru.md) · [Pruebas y compilación](portal/README.md)
+
 ## 1.97.1 · Maqueta del centro de administración
 
-[Configuración de la escuela](prototypes/settings-1971/README.md) permite probar identidad, visibilidad, mantenimiento y recuperación de versiones en una demo local bilingüe. La versión conectada sigue en 1.96. Al cambiar la interfaz, verificá la animación de ida y de vuelta y el modo de movimiento reducido.
+[Configuración de la escuela](prototypes/settings-1971/README.md) permite probar identidad, visibilidad, mantenimiento y recuperación de versiones en una demo local bilingüe. La maqueta funciona sin Supabase. Al cambiar la interfaz, verificá la animación de ida y de vuelta y el modo de movimiento reducido.
 
 ## 1.96 · El día de hoy
 

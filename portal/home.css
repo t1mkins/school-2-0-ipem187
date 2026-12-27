@@ -143,3 +143,22 @@
  #home .planner-head label{min-width:90px}
  #home .planner-head select{font-size:13px}
 }
+
+/* Visibility comes from the published school settings only. */
+[data-off],.site-maintenance :is(#menuBtn,#nav,.find-trigger,.mobile-dock,#home,.page,footer),
+.site-pending :is(#home,.page,footer,.mobile-dock,.find-trigger,#nav,#menuBtn),
+.site-public :is(#home .notice,#about .panel,#contact .panel,#feedNote),
+.no-timetable :is(.planner,.course-edit,.course-choose),.no-contact{display:none!important}
+.site-public #contact:not(:has(.school-contact,.app-required:not([hidden]))) .no-contact{display:block!important}
+#home .no-timetable .hero-grid{grid-template-columns:minmax(0,1fr);max-width:650px}
+#home .no-timetable h1{margin-bottom:0}
+#home .home-columns:has([data-off]){grid-template-columns:minmax(0,1fr)}
+#home .home-columns:not(:has(section:not([data-off]))){display:none}
+.maintenance{max-width:620px;padding-block:clamp(40px,10vh,110px);text-align:center;overflow-wrap:anywhere}
+.maintenance .flight{position:static;width:min(55%,200px);height:auto}
+.maintenance h1{font-size:clamp(36px,6vw,58px);margin-top:24px}
+.maintenance p{margin:18px auto 28px;white-space:pre-line}
+.maintenance .open-staff{max-width:100%}
+.school-orientation{margin-bottom:22px;color:var(--wine);font-weight:500}
+.nav .brand div,.foot-brand,.staff-head>div{min-width:0;overflow-wrap:anywhere}
+.nav .brand :is(strong,span){overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}

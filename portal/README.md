@@ -4,6 +4,16 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.97.1 · Connected school settings
+
+Build both variants as described below. Run `supabase/migrations/20261228000100_settings.sql` after the 1.96 prerequisites. Only the administrator sees **Cuenta → Configuración**. The staff panel explains when the RPC is missing. Keep the generated `portal/dist/settings-install.html` outside the site.
+
+The shared UI in `prototypes/settings-1971` mounts inside the staff panel through `settings.js`. In connected mode it reads and writes revisions through Supabase. The standalone demo remains local. The preview summarizes available sections and up to three published items per category. It does not simulate the full public router. The portal uses `site.js` for navigation, the public identity, maintenance and section visibility. A custom crest changes the page and favicon. Installed PWA launch icons remain static.
+
+From the repository root, run `npm --prefix tests test` and `ONLY_SETTINGS=1 python tests/planner.py` for SQL and the settings workflow with local PostgreSQL fixtures. Use `python tests/pwa.py` to check the public cache and disabled links after offline restart. The full planner suite also checks installer copy accuracy. Test rapid transitions and both directions in the [standalone preview](../prototypes/settings-1971/README.md).
+
+Clients receive changes on reload or reconnection. Previously downloaded content on disconnected devices cannot be revoked remotely. PWA snapshots store only selected public fields. Reconnection replaces hidden planner entries with empty slots. A hidden section retains its records in the database.
+
 ## 1.96 · School day on the public home page
 
 Build from the repository root with `node portal/build.mjs` and `node portal/build.mjs --pwa` after installing the existing dependencies. Use the matching setup page in `portal/dist` to generate the connected HTML. For PWA testing, put it in the generated PWA folder as `index.html`, run `python -m http.server 8000 --directory portal/dist/pwa` and open `http://localhost:8000/`. Keep the setup pages out of the web root. No new migrations after 1.95.

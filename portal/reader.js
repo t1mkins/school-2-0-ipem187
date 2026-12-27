@@ -1,3 +1,4 @@
+import {visible,waiting,siteName} from './site.js';
 // Reuse the public feed. A URL can only select a row already visible to guests.
 export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,stories,status,retry}) {
   const reader=element('dialog','','story-reader');
@@ -50,7 +51,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
     const bar=element('div','','reader-bar');
     const back=control(backText,leave,'text-link reader-back');
     back.prepend(icon('back'));
-    const brand=element('strong','IPEM 187');
+    const brand=element('strong',siteName());
     const crest=element('span','','crest');
     crest.setAttribute('aria-hidden','true');
     brand.prepend(crest);
@@ -81,7 +82,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
     const end=control(fromHome?tr('Volver al inicio','Back to home'):tr('Volver a noticias','Back to news'),leave,'text-link');
     end.prepend(icon('back'));
     page.append(end);
-    document.title=heading.textContent+' · IPEM 187';
+    document.title=heading.textContent+' · '+siteName();
     const switching=reader.contains(document.activeElement) && document.activeElement.classList.contains('lang');
     reader.replaceChildren(bar,page);
     if (!reader.open) reader.showModal();
@@ -90,7 +91,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
   }
 
   function sync() {
-    if (location.hash.startsWith('#story-')) {
+    if (!waiting() && visible('news') && location.hash.startsWith('#story-')) {
       route=location.hash;
       origin=history.state?.storyOrigin;
       render();
@@ -98,7 +99,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
       photo?.close();
       reader.close();
       reader.replaceChildren();
-      document.title=siteTitle;
+      document.title=siteName()==='IPEM 187'?siteTitle:'School 2.0 | '+siteName();
       // The planner router focuses the section on hashchange. Restore the exact card.
       if (origin && location.hash===origin.hash) {
         const links=document.getElementById(origin.page).querySelectorAll('.feed .read');
