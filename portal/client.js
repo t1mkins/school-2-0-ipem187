@@ -1,3 +1,4 @@
+import {homePage} from './home.js';
 import {staffProfiles} from './profiles.js';
 import {staffWorkspace} from './staff-workspace.js';
 import {faqPage} from './faq.js';
@@ -22,7 +23,7 @@ const device=staffSession(projectUrl);
 const client=auth=>createClient(projectUrl,'IPEM_PUBLIC_KEY',{auth});
 const supabase=client(device.auth);
 const media=newsMedia({supabase,element,icon,tr:(a,b)=>tr(a,b),run,changed:()=>{dirty=true}});
-const panelVersion=__IPEM_APP__?'Panel 1.95 · PWA':'Panel 1.95';
+const panelVersion=__IPEM_APP__?'Panel 1.96 · PWA':'Panel 1.96';
 const dialog = document.querySelector('#staff');
 const title = element('h2');
 title.id='staffTitle';
@@ -673,6 +674,7 @@ function edit(draft=null,original=null) {
 }
 
 const icons = {
+  down:'M6 9l6 6 6-6',
   content:'M4 4h13v16H4zM8 8h5M8 12h5M20 7v12',
   academic:'M2 9l10-5 10 5-10 5L2 9zm4 2v6q6 5 12 0v-6m4-2v8',
   install:'M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6',
@@ -1350,6 +1352,7 @@ document.querySelectorAll('.open-staff').forEach(btn=>btn.onclick=()=>run(async(
 }));
 const security=accountSecurity({projectUrl,client,main:supabase,device,tr,element,icon,tool,button,screen,
   field,submit,feedback,signIn,account,endSession,backTo:fn=>{goBack=fn}});
+homePage({element,icon,tr});
 const course=myCourse({element,icon,tr,projectUrl});
 const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
 let finder;

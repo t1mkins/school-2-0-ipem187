@@ -248,3 +248,8 @@ summary{cursor:pointer;color:var(--wine);font-weight:500;padding:8px 0}
  .spread,.change,.inside{animation:arrive .3s var(--ease)}
  dialog[open]{animation:sheet .32s var(--ease)}
 }
+
+/* Even space around the language switch, including the menu divider. */
+.language{align-self:center;height:44px;line-height:1;padding-block:0}
+.inside:has(>[data-act="lang"]){padding-top:16px}
+.inside>[data-act="lang"]{width:100%;margin-bottom:16px;min-height:48px;line-height:1.2}

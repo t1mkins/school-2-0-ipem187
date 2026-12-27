@@ -113,7 +113,7 @@ def test(engine,width,url):
     page.select_option('#quickClass','1A')
     page.click('.course-choose')
     page.click('.course-picker .primary')
-    page.click('.course-intro .primary')
+    page.click('.week-link')
     expect(page.locator('#scheduleCards')).to_contain_text('Geografía')
     await_cache="""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href);return c?await c.text():''}"""
     cache=page.evaluate(await_cache)
@@ -164,7 +164,7 @@ def test(engine,width,url):
     ctx.set_offline(False)
     expect(page.locator('.app-status')).to_be_hidden()
     expect(page.locator('.top-entry')).to_be_visible()
-    page.click('.course-intro .primary')
+    page.click('.week-link')
     expect(page.locator('#scheduleCards')).to_contain_text('Música')
     page.evaluate("localStorage.mockTitle='error'")
     page.reload()

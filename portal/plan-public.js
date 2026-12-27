@@ -146,7 +146,7 @@ export function publicPlan({faq,refreshSearch,course,exams,element,icon,tr,supab
     if (active) month=monthOf(active);
     if (!month) month=monthOf(upcoming[0] || calendar[calendar.length-1] || {date:today()});
     text('calendarDesc',tr('Eventos publicados · Hora de Córdoba','Published events · Córdoba time'));
-    text('upcoming',tr('Próximos eventos','Upcoming events'));
+    text('upcoming',tr('Próximas fechas','Upcoming dates'));
     const agenda=byId('agenda');
     agenda.replaceChildren();
     if (!upcoming.length) agenda.append(element('p',tr('No hay próximos eventos.','No upcoming events.')));

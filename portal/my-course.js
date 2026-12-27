@@ -19,20 +19,49 @@ export function myCourse({element,icon,tr,projectUrl}) {
   const manage=element('button');
   manage.type='button';
   manage.setAttribute('aria-haspopup','dialog');
-  const actions=hero.querySelector('.actions');
-  const events=byId('agenda').closest('section');
-  const news=byId('home').querySelector('.feed').closest('section');
-  const list=element('div','','course-list');
-  const header=element('div','','course-date');
-  const link=element('a','','text-link');
-  link.href='#schedule';
-  sheet.append(header,list,link);
-  const week=element('a','','btn primary');
+  const clock=element('span','','school-clock');
+  document.querySelector('.topline .identity').remove();
+  document.querySelector('.topline .wrap').append(clock);
+  const place=element('div','Córdoba, Argentina','course-place');
+  place.prepend(icon('pin'));
+  const dateHeading=element('h1');
+  intro.append(place,document.querySelector('#paper-flight').content.cloneNode(true),dateHeading,manage);
+  hero.querySelector('.hero-copy').replaceWith(intro);
+
+  const foot=element('div','','course-links');
+  const week=element('a','','week-link');
   week.href='#schedule';
   week.onclick=()=>useSchedule('all');
-  intro.append(summary,week);
-  book.before(intro);
+  const dayButton=element('button','','text-link');
+  dayButton.setAttribute('aria-haspopup','dialog');
+  foot.append(week,dayButton);
+  sheet.append(summary,foot);
   book.append(sheet);
+
+  const dailyPanel=element('dialog','','course-picker daily-panel');
+  dailyPanel.setAttribute('aria-labelledby','daily-title');
+  const heading=element('div','','course-head');
+  const panelTitle=element('h2');
+  panelTitle.id='daily-title';
+  const closeDay=element('button','×');
+  closeDay.onclick=()=>dailyPanel.close();
+  heading.append(panelTitle,closeDay);
+  const dailyContent=element('div','','daily-content');
+  const changeCourse=element('button','','change-course');
+  changeCourse.onclick=()=>{dailyPanel.close();open()};
+  const tabs=element('div','','daily-tabs');
+  const dateText=element('strong');
+  const list=element('div','','course-list');
+  const full=element('a','','text-link');
+  full.href='#schedule';
+  const weekly=element('a','','text-link');
+  weekly.href='#schedule';
+  weekly.onclick=()=>{dailyPanel.close();useSchedule('all')};
+  const dailyLinks=element('div','','course-links');
+  dailyLinks.append(weekly,full);
+  dailyContent.append(changeCourse,tabs,dateText,list,dailyLinks);
+  dailyPanel.append(heading,dailyContent);
+  document.body.append(dailyPanel);
   const modal=element('dialog','','course-picker');
   modal.setAttribute('aria-labelledby','course-title');
   document.body.append(modal);
@@ -149,55 +178,48 @@ export function myCourse({element,icon,tr,projectUrl}) {
   function render() {
     const active=!!saved;
     hero.classList.toggle('has-course',active);
-    if (active) news.before(events);
-    else news.after(events);
-    hero.querySelector('.hero-copy').hidden=active;
-    sheet.hidden=intro.hidden=!active;
+    sheet.hidden=!active;
     book.setAttribute('aria-labelledby',active?'course-day':'previewTitle');
-    manage.className=active?'course-edit text-link':'btn secondary course-choose';
-    if (active) {
-      const selected=selection();
-      manage.replaceChildren(name()+' · '+groupLabel(saved.group)+' · '+label('turn'+saved.shift)+
-        (selected?' · '+subject(selected):''),icon('edit'));
-      intro.prepend(manage);
-      week.replaceChildren(tr('Ver mi semana','View my week'),icon('arrow'));
-    } else {
-      manage.replaceChildren(icon('schedule'),name());
-      actions.append(manage);
-    }
-    clearTimeout(timer);
-    if (active) tick();
+    manage.className=active?'course-edit':'course-choose';
+    const selected=selection();
+    const caption=element('span',active?groupLabel(saved.group)+' · '+label('turn'+saved.shift):name());
+    if (selected) caption.append(' ',element('small',label('subgroup')+' '+selected.subgroup+' · '+subject(selected)));
+    manage.replaceChildren(icon('academic'),caption,icon('down'));
+    manage.setAttribute('aria-label',active?tr('Cambiar curso','Change class')+' · '+caption.textContent:name());
+    week.textContent=tr('Ver semana','View week');
+    tick();
   }
 
-  // Track the school's clock even if the device is in a different time zone.
+  const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  const start=row=>row.time.slice(0,5);
+  const end=row=>row.time.slice(-5);
+  const duration=n=>[(n>=60?Math.floor(n/60)+' h':''),n%60?n%60+' min':''].filter(Boolean).join(' ');
+  const capitalize=text=>text[0].toUpperCase()+text.slice(1);
+  let chosenDay;
   function tick() {
-    if (!saved) return;
+    clearTimeout(timer);
+    timer=setTimeout(tick,60050-Date.now()%60000);
     const {date,time}=schoolClock();
+    clock.replaceChildren(icon('clock'),'Córdoba · '+time);
+    const weekday=capitalize(dateLabel(date,{weekday:'long'}));
+    dateHeading.replaceChildren(weekday+' ',element('span',dateLabel(date,{day:'numeric',month:'long'})));
+    if (!saved) return;
     const day=(new Date(date+'T12:00Z').getUTCDay()+6)%7;
-    const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
     const ready=source==='published'||source==='sample';
     const selected=selection();
     const needsChoice=ready && !selected && classSubjects(saved.group,saved.shift).length===2;
     const rows=ready?schedule.filter(row=>row.group===saved.group && row.shift===saved.shift &&
       (!selected || row.kind!=='contraturno' || row.subgroup===selected.subgroup)):[];
     const daily=rows.filter(row=>row.day===day);
-    const start=row=>row.time.slice(0,5);
-    const end=row=>row.time.slice(-5);
     const now=!needsChoice && daily.find(row=>start(row)<=time && time<end(row));
     const next=daily.find(row=>row.subject && start(row)>time);
-    const lessons=daily.filter(row=>row.subject);
     const later=rows.find(row=>row.subject && row.day>day) || rows.find(row=>row.subject);
     const status=element('div','','course-status');
-    const title=element('h1');
+    const title=element('h2');
+    title.id='course-day';
     const detail=element('p');
     const following=element('div','','course-next');
-    header.replaceChildren();
-    const weekday=dateLabel(date,{weekday:'long'});
-    const heading=element('h2',weekday[0].toUpperCase()+weekday.slice(1));
-    heading.id='course-day';
-    header.append(heading,element('small',dateLabel(date,{day:'numeric',month:'long'})+' · '+time+' · Córdoba'));
-    if (source==='sample') header.prepend(element('b',tr('Horario de ejemplo','Sample timetable'),'course-sample'));
-    list.replaceChildren();
+    const progress=element('div','','period-progress');
     if (!ready) {
       title.textContent=source==='loading'?tr('Cargando horario…','Loading timetable…'):
         tr('Horario no disponible','Timetable unavailable');
@@ -205,33 +227,74 @@ export function myCourse({element,icon,tr,projectUrl}) {
     } else if (needsChoice) {
       status.textContent=label('contraturno');
       title.textContent=tr('Elegí tu grupo','Choose your group');
-      detail.textContent=tr('Estás viendo ambos grupos. Elegí tu materia para ver tu próxima clase.',
-        'Both groups are shown. Choose your subject to see your next lesson.');
+      detail.textContent=tr('Elegí tu materia para ver tu próxima clase.','Choose your subject to see your next lesson.');
       const choose=element('button',tr('Elegir materia','Choose subject'),'text-link');
-      choose.type='button';
       choose.onclick=open;
-      following.append(choose,icon('arrow'));
+      following.append(choose);
     } else if (now || next) {
       const row=now||next;
-      status.textContent=now?tr('Ahora','Now'):tr('Próxima clase','Next lesson');
+      const remaining=minutes(end(row))-minutes(time);
+      if (now) {
+        const state=now.subject?tr('En clase','In class'):tr('En recreo','On break');
+        status.append(state+' · '+tr(remaining===1?'Queda ':'Quedan ','')+duration(remaining)+tr('',' left'));
+        const fill=element('div');
+        fill.style.width=(100*(1-remaining/(minutes(end(row))-minutes(start(row)))))+'%';
+        progress.append(fill);
+      } else {
+        status.append(tr('Próxima clase · En ','Next lesson · In ')+duration(minutes(start(row))-minutes(time)));
+      }
       title.textContent=subject(row);
       detail.textContent=[row.time,row.subject?room(row):''].filter(Boolean).join(' · ');
-      if (next) {
-        const diff=minutes(start(next))-minutes(time);
-        const wait=(diff>=60?Math.floor(diff/60)+' h ':'')+(diff%60?diff%60+' min':'');
-        following.append(element('b',tr('En ','In ')+wait.trim()),
-          now?subject(next):tr('Empieza la clase','Class starts'));
+      const after=daily[daily.indexOf(row)+1];
+      if (after) {
+        const info=element('div');
+        info.append(element('small',tr('Después','Up next')+' · '+start(after)),element('strong',subject(after)));
+        following.append(info,element('span',duration(minutes(end(after))-minutes(start(after)))));
       } else following.append(tr('Último bloque de hoy','Last period today'));
     } else {
-      title.textContent=lessons.length?tr('Terminó la jornada','Classes are over'):
+      title.textContent=daily.some(row=>row.subject)?tr('Terminó la jornada','Classes are over'):
         tr('Sin clases para hoy','No lessons today');
       detail.textContent=later?tr('Según el horario semanal','According to the weekly timetable'):
         tr('No hay clases cargadas para este curso y turno.','No lessons listed for this class and shift.');
-      if (later) following.append(element('b',label('days')[later.day]+' · '+start(later)),subject(later));
+      if (later) following.append(element('strong',subject(later)),element('span',label('days')[later.day]+' · '+start(later)));
     }
-    if (source==='sample') status.prepend(tr('Ejemplo','Sample')+(status.textContent?' · ':''));
-    summary.replaceChildren(status,title,detail,following);
+    if (status.textContent) status.prepend(icon('clock'));
+    summary.replaceChildren(status,title,detail,progress,following);
+    if (source==='sample') summary.prepend(element('b',tr('Horario de ejemplo','Sample timetable'),'course-sample'));
     if (temporary) summary.append(element('small',tr('Disponible solo en esta pestaña.','Only saved in this tab.')));
+    dayButton.hidden=!ready||needsChoice;
+    dayButton.replaceChildren(day<5?tr('Horario de hoy','Today’s classes'):tr('Ver por día','View by day'),icon('arrow'));
+    dayButton.onclick=()=>{
+      chosenDay=day<5?day:0;
+      drawDay(rows,now,date,day);
+      dailyPanel.showModal();
+      dailyPanel.scrollTop=0;
+    };
+    if (dailyPanel.open) drawDay(rows,now,date,day);
+  }
+
+  function drawDay(rows,now,date,day) {
+    panelTitle.textContent=label('navSchedule');
+    closeDay.setAttribute('aria-label',tr('Cerrar','Close'));
+    changeCourse.replaceChildren(...manage.cloneNode(true).childNodes);
+    weekly.textContent=week.textContent;
+    full.replaceChildren(tr('Ver detalle','Full details'),icon('arrow'));
+    full.onclick=()=>{dailyPanel.close();useSchedule(String(chosenDay))};
+    const monday=Date.parse(date+'T12:00Z')+(day>=5?7-day:-day)*86400000;
+    for (let i=0;i<5;i++) {
+      const iso=new Date(monday+i*86400000).toISOString().slice(0,10);
+      const name=capitalize(dateLabel(iso,{weekday:'long',day:'numeric',month:'long'}));
+      const tab=tabs.children[i]||element('button');
+      tab.setAttribute('aria-pressed',String(chosenDay===i));
+      tab.setAttribute('aria-label',name);
+      tab.replaceChildren(label('days')[i].slice(0,3),element('b',String(Number(iso.slice(-2)))));
+      if (chosenDay===i) dateText.textContent=name;
+      tab.onclick=()=>{chosenDay=i;drawDay(rows,now,date,day)};
+      if (!tab.parentNode) tabs.append(tab);
+    }
+    list.replaceChildren();
+    if (source==='sample') list.append(element('b',tr('Horario de ejemplo','Sample timetable'),'course-sample'));
+    const daily=rows.filter(row=>row.day===chosenDay);
     for (const row of daily) {
       const line=element('div','','course-row');
       if (!row.subject) line.classList.add('course-break');
@@ -246,15 +309,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
       line.append(element('span',row.time,'course-time'),info);
       list.append(line);
     }
-    if (!daily.length) list.append(element('p',!ready?title.textContent:tr('No hay clases en el horario de hoy.','No lessons scheduled today.')));
-    // Keep the detail link focused across minute updates.
-    link.hidden=!lessons.length;
-    if (lessons.length) {
-      link.onclick=()=>useSchedule(String(day));
-      link.replaceChildren(tr('Ver detalle de hoy','View today’s details'),icon('arrow'));
-    }
-    clearTimeout(timer);
-    timer=setTimeout(tick,60050-Date.now()%60000);
+    if (!daily.length) list.append(element('p',tr('Sin clases para este día.','No lessons on this day.')));
   }
   byId('langBtn').addEventListener('click',render);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) tick()});

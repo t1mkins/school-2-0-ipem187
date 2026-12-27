@@ -4,6 +4,14 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.96 · School day on the public home page
+
+Build from the repository root with `node portal/build.mjs` and `node portal/build.mjs --pwa` after installing the existing dependencies. Use the matching setup page in `portal/dist` to generate the connected HTML. For PWA testing, put it in the generated PWA folder as `index.html`, run `python -m http.server 8000 --directory portal/dist/pwa` and open `http://localhost:8000/`. Keep the setup pages out of the web root. No new migrations after 1.95.
+
+- `home.js` and `home.css` arrange the existing public sections, header, mobile language switch and shortcuts. `my-course.js` uses the Córdoba clock and the same weekly rows as the full timetable, including breaks, PE and the saved contraturno group. Without a preference, the notebook keeps its quick class preview.
+- The date buttons project the weekly timetable onto Monday through Friday. Weekends open the coming Monday. Calendar events do not automatically cancel or replace lessons. The device clock must be correct.
+- Run `python tests/my-course.py`, `python tests/search.py`, `python tests/pwa.py`, `python tests/planner.py`, `python tests/connected.py` and `python tests/session.py` with Playwright, Chromium and Firefox. Fixtures in the test scripts simulate Supabase. Coverage includes language alignment, navigation, time changes, empty days, course persistence, published content, staff features and the offline cache. These checks do not change the deployed site.
+
 ## 1.95 · Staff profiles and publishing history
 
 Apply `20261227000100_profiles.sql` after the existing staff, timetable, notices and school page migrations. It is transactional and safe to rerun. The installer at `portal/dist/profiles-install.html` copies SQL for a project owner. Keep this page and the SQL file outside the web root. Build the two variants with `node portal/build.mjs` and `node portal/build.mjs --pwa`.

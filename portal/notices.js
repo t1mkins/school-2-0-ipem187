@@ -45,10 +45,10 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
   const samples=page.querySelector('.listing');
   const panel=element('div','','notice-board');
   const banner=element('div','','notice-banner wrap');
-  byId('home').prepend(banner);
+  document.querySelector('#home .hero').after(banner);
   const personal=element('section','','content wrap course-notices');
   personal.hidden=true;
-  document.querySelector('#home .notice').after(personal);
+  document.querySelector('#home .home-columns').before(personal);
   page.append(panel);
   let status='loading',items=[],group='',shift='',serial=0,timer,deadline=0;
   // Audience is a filter for public information, never an access restriction.

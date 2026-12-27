@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.96 · El día de hoy
+
+En la rama `school2-home-196`, **Inicio** muestra la fecha y la hora de Córdoba. Elegí **Mi curso** para ver cuánto falta para el próximo bloque o cuánto queda del actual. **Horario de hoy** abre los cinco días de clase y **Ver semana** lleva a la grilla completa. El acceso rápido al idioma queda centrado en la cabecera y en el menú móvil.
+
+Actualización del portal conectado desde 1.95, sin cambios en Supabase. [Compilación y pruebas](portal/README.md) · [Guía de actualización](portal/UPDATE.ru.md). La maqueta independiente en `prototypes/home-196` usa datos ficticios y un reloj simulado.
+
 ## 1.95 · Perfiles del personal
 
 La rama `school2-profiles-195` parte de la versión 1.94.1. En **Cuenta → Editar perfil** cada integrante del personal puede completar nombre, apellido y cargo, elegir su foto, el idioma y la pantalla de inicio. Firmar las próximas noticias es opcional. Solo se muestra el nombre y apellido al público cuando se activa esa opción. La administración puede consultar **Cuenta → Actividad**.
