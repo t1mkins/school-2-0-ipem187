@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.98.2 · Instalación sin descargar dos veces el inicio
+
+La PWA busca la página ya descargada en la caché HTTP y verifica que corresponda a la compilación antes de guardarla para uso sin conexión. Si falta la copia o cambió la versión, vuelve a buscar la página pública sin credenciales. En pruebas locales con Brotli, la primera visita a la raíz transfirió un 29,7 % menos de archivos estáticos en Chromium y un 28,8 % menos en Firefox. Los resultados dependen del navegador y del servidor. No hay cambios en Supabase.
+
+[Pruebas de instalación](portal/README.md) · [Actualización](portal/UPDATE.ru.md)
+
 ## 1.98.1 · Inicio del portal
 
 El portal conectado muestra la libreta de carga desde el primer cuadro hasta que se resuelven la agenda y la visibilidad. Respeta el idioma guardado y la preferencia de movimiento reducido. La PWA usa la última copia pública disponible si la consulta demora más de diez segundos. El aviso indica si hay datos guardados y permite reintentar. No requiere SQL adicional sobre 1.97.2.

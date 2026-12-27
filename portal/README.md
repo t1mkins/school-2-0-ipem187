@@ -4,6 +4,19 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.98.2 · Reusing the first navigation
+
+During installation the service worker checks the HTTP cache for the scope root and `index.html` using `only-if-cached` in same-origin mode. The public shell must match the build's SHA-256 after normalizing the two public settings filled by the setup page. This identifies the template, not the configured project. Serve each project from its own origin and deploy the eight matching files together. Redirects, private responses and mismatched builds are rejected. Hosts that inject markup can prevent offline installation.
+
+A miss triggers a clean network fetch without cookies or query parameters. A first visit with a query string can therefore still download two HTML bodies. Online navigations stay network-first. The planner snapshot and role permissions are unchanged.
+
+Run `node portal/build.mjs --pwa` then `python tests/pwa-install.py` and `python tests/pwa.py`. To exercise upgrades, pass both archives in order, for example `python tests/pwa-install.py /path/to/IPEM187-PWA-1.98.2.zip /path/to/IPEM187-PWA-1.98.1.zip`. The local test counts HTTP response bodies at the server, including service-worker requests. It uses Brotli quality 5 and simulated API responses. The baseline excludes headers and Supabase traffic.
+
+| First visit to / | 1.98.1 | 1.98.2 | HTML transfers |
+| --- | ---: | ---: | ---: |
+| Chromium, 360 px | 1,086,618 B | 763,834 B | 2 → 1 |
+| Firefox, 1280 px | 1,119,016 B | 796,232 B | 2 → 1 |
+
 ## 1.98.1 · First paint
 
 Build with `node portal/build.mjs` and `node portal/build.mjs --pwa` from the repository root. The connected build inserts the launch markup and CSS before the static preview. A head script enables the loading layer before the first render. Without JavaScript the original static preview remains available. The latest planner request controls the handoff and uses the existing public snapshot on timeout in the PWA. The layer has no minimum display time. The offline cache policy and database schema are unchanged.

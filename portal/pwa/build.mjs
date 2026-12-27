@@ -23,5 +23,7 @@ export async function buildApp(dir,template) {
     await asset(name+'.png',png);
   }
   const code=(await read('sw.js')).toString();
-  await writeFile(join(out,'sw.js'),code.replace('BUILD_ID',hash.update(code).digest('hex').slice(0,16)));
+  const shellDigest=createHash('sha256').update(template).digest('hex');
+  const version=hash.update(code).digest('hex').slice(0,16);
+  await writeFile(join(out,'sw.js'),code.replace('BUILD_ID',version).replace('SHELL_DIGEST',shellDigest));
 }
