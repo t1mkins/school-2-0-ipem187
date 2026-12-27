@@ -1,0 +1,408 @@
+// Local design study. Never import the connected client or its session.
+const icons=ICON_PATHS;
+const campus=`CAMPUS_SVG`;
+const $=s=>document.querySelector(s);
+const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const icon=k=>`<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`;
+const key='ipem187.preview.settings.1971';
+const sections={
+  schedule:'Horarios|Timetable',calendar:'Calendario|Calendar',exams:'Mesas de examen|Exam dates',
+  news:'Noticias|News',avisos:'Avisos|Notices',about:'La escuela|Our school',
+  contact:'Contacto|Contact',faq:'Preguntas frecuentes|FAQ'
+};
+const titles={
+  account:'Cuenta|Account',home:'Configuración|Settings',identity:'Identidad institucional|School identity',
+  sections:'Secciones del sitio|Site sections',mode:'Estado del sitio|Site status',
+  history:'Historial de cambios|Change history',preview:'Vista previa|Preview',publish:'Revisar cambios|Review changes',
+  discard:'Descartar cambios|Discard changes',restore:'Recuperar versión|Restore version',reset:'Reiniciar demo|Reset demo'
+};
+const modes={
+  prototype:['Prototipo|Prototype','Muestra el aviso de prototipo y los ejemplos identificados.|Shows the prototype label and marked examples.'],
+  maintenance:['Mantenimiento|Maintenance','Las familias ven un aviso. El personal conserva el acceso.|Families see a notice. Staff keep access.'],
+  public:['Público|Public','Solo contenido publicado. Requiere autorización de la escuela.|Published content only. Requires school approval.']
+};
+const fields={
+  short:'Nombre corto|Short name',name:'Nombre de la escuela|School name',number:'Número|Number',
+  city:'Ciudad|City',address:'Dirección|Address',phone:'Teléfono|Phone',email:'Correo electrónico|Email',
+  instagram:'Instagram',facebook:'Facebook',profile_es:'Orientación · Español|Specialization · Spanish',
+  profile_en:'Orientación · Inglés|Specialization · English',message_es:'Aviso · Español|Notice · Spanish',
+  message_en:'Aviso · Inglés|Notice · English'
+};
+const baseline={
+  short:'IPEM 187',name:'José Américo Malanca',number:'187',city:'Córdoba, Argentina',address:'',phone:'',email:'',
+  instagram:'',facebook:'',profile_es:'Economía',profile_en:'Economics',logo:'',
+  sections:Object.fromEntries(Object.keys(sections).map(id=>[id,true])),
+  mode:'prototype',message_es:'Estamos actualizando el sitio. Volvé en un rato.',
+  message_en:'We’re updating the site. Please come back soon.'
+};
+const copy=obj=>JSON.parse(JSON.stringify(obj));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const initial=()=>({lang:'es',live:copy(baseline),draft:copy(baseline),history:[]});
+let state=initial(),memory=false;
+try {
+  const raw=JSON.parse(localStorage.getItem(key));
+  if (raw && Array.isArray(raw.history) && raw.live?.sections && raw.draft?.sections && ['es','en'].includes(raw.lang)) state=raw;
+  localStorage.setItem(key,JSON.stringify(state));
+} catch {memory=true}
+let work=copy(state.draft);
+const dirty=()=>!same(work,state.draft);
+const pending=()=>!same(work,state.live);
+const t=str=>str.split('|')[state.lang==='es'?0:1]||str.split('|')[0];
+const name=k=>t(titles[k]||sections[k]);
+const button=(id,body,cls='',label='')=>`<button type="button" data-act="${id}" class="${cls}" ${label?'aria-label="'+esc(t(label))+'"':''}>${body}</button>`;
+const logo=v=>v.logo&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(v.logo)?
+  `<img class="crest" alt="" src="${v.logo}">`:'<span class="crest" aria-hidden="true"></span>';
+const brand=v=>`<div class="brand">${logo(v)}<div><b>${esc(v.short)}</b><span>${esc(v.name)}</span></div></div>`;
+const main=$('main'), dialog=$('dialog');
+let page='home',panel='',selected=0,variant='work',target='',query='',returnFocus,toastTimeout,upload=0;
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const duration=()=>calm.matches?0:250;
+function persist() {
+  try {localStorage.setItem(key,JSON.stringify(state)); memory=false}
+  catch {memory=true}
+}
+function status(){
+  return memory?t('Solo en esta pestaña|This tab only'):dirty()?t('Sin guardar|Unsaved changes'):
+    pending()?t('Borrador guardado|Draft saved'):t('Sin cambios pendientes|No pending changes');
+}
+function notify(message) {
+  const toast=$('#toast');
+  clearTimeout(toastTimeout);
+  toast.textContent=t(message);
+  toast.classList.add('shown');
+  toastTimeout=setTimeout(()=>toast.classList.remove('shown'),2600);
+}
+function header(){
+  document.documentElement.lang=state.lang==='es'?'es-AR':'en';
+  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>Demo · 1.97.1</span></div></div>
+    <div class="wrap top spread"><div class="brand">${logo(baseline)}<div><b>IPEM 187</b><span>${t('Administración|Administration')}</span></div></div>
+    <div class="actions">${button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
+    ${button('preview',icon('eye')+'<span>'+name('preview')+'</span>','preview',titles.preview)}</div></div>`;
+}
+function footer(){
+  $('footer').innerHTML=`<div class="wrap bar"><div class="status">${icon('draft')}<div><b id="state"></b>
+    <small>${t('Los cambios solo se aplican a esta demo.|Changes apply only to this demo.')}</small></div></div>
+    ${button('save',icon('save')+t('Guardar borrador|Save draft'),'outline')}
+    ${button('publish',t('Publicar|Publish')+icon('send'),'primary')}</div>`;
+  update();
+}
+function update(){
+  $('#state').textContent=status();
+  $('footer [data-act=save]').disabled=!dirty();
+  $('footer [data-act=publish]').disabled=!pending();
+  const discard=$('main [data-act=discard]');
+  if(discard) discard.hidden=!(dirty()||pending());
+}
+const count=v=>Object.values(v.sections).filter(Boolean).length;
+function row(id,k,title,sub=''){
+  return button(id,`<span class="tile">${icon(k)}</span><span class="copy"><b>${title}</b>${sub?'<small>'+sub+'</small>':''}</span>${icon('next')}`,'row');
+}
+function book(){
+  return `<div class="planner"><div class="rings">${'<i></i>'.repeat(5)}</div><div class="bookmark"></div>
+  <div class="book-copy"><span class="place">${icon('pin')}${esc(work.city)}</span>
+  <h2>${esc(work.short)}</h2><p>${esc(work.name)}</p></div>${campus}
+  <div class="book-foot"><span>${icon('mode')}${t(modes[work.mode][0])}</span>
+  ${button('preview',t('Ver sitio|View site')+icon('external'))}</div></div>`;
+}
+function home(){
+  return `<div class="columns"><div>${book()}<p class="local">${icon('lock')}${t('Prueba local. El sitio real no cambia.|Local demo. The live site stays unchanged.')}</p></div>
+  <div class="list">
+  ${row('identity','about',name('identity'),t('Escudo, nombre y contacto|Crest, name and contact'))}
+  ${row('sections','web',name('sections'),count(work)+t(' de 8 visibles| of 8 visible'))}
+  ${row('mode','mode',name('mode'),t(modes[work.mode][0]))}
+  ${row('history','history',name('history'),state.history.length?t('Versiones anteriores|Previous versions'):t('Versión inicial|Initial version'))}
+  <div class="aux">${button('discard',icon('restore')+name('discard'))}${button('reset',name('reset'))}</div>
+  </div></div>`;
+}
+function field(k,required=false,type='text',hint=''){
+  const long=k.startsWith('message');
+  const attrs=`name="${k}" data-field="${k}" maxlength="${long?220:k==='short'?24:100}" ${required?'required':''}`;
+  return `<label class="field">${t(fields[k])}${long?`<textarea ${attrs} rows="3">${esc(work[k])}</textarea>`:
+    `<input ${attrs} type="${type}" value="${esc(work[k])}" placeholder="${hint}">`}</label>`;
+}
+function identity(){
+  return `<div class="columns"><section><div class="logo-edit">${logo(work)}<div>
+  <input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden>
+  ${button('photo',icon('picture')+t('Cambiar escudo|Change crest'),'outline')}
+  ${work.logo?button('remove',icon('restore')+t('Usar original|Use original')):'<small>PNG, JPG, WebP · 5 MB</small>'}
+  </div></div><div class="pair">${field('short',true)}${field('number',true)}</div>${field('name',true)}
+  <h2>${t('Orientación|Specialization')}</h2>${field('profile_es')}${field('profile_en')}</section>
+  <section><h2>${name('contact')}</h2>${field('city',true)}${field('address')}${field('phone',false,'tel')}${field('email',false,'email')}
+  <h2>${t('Redes sociales|Social media')}</h2>${field('instagram',false,'url','https://…')}${field('facebook',false,'url','https://…')}</section></div>`;
+}
+function sectionList(){
+  return `<div class="columns"><aside><h2 id="count"></h2>
+  <p>${t('Si ocultás una sección, deja de aparecer en el menú, el inicio y la búsqueda de la vista previa. Conservás su contenido.|Hidden sections disappear from the preview menu, home page and search. Their content is kept.')}</p>
+  ${button('all',icon('eye')+t('Mostrar todas|Show all'),'outline')}</aside>
+  <div class="list">${Object.keys(sections).map(k=>`<label class="switch">${icon(k)}<span>${name(k)}</span>
+  <input type="checkbox" role="switch" data-section="${k}" ${work.sections[k]?'checked':''}><i></i></label>`).join('')}</div></div>`;
+}
+function refreshCount(){
+  $('#count').textContent=count(work)+t(' de 8 visibles| of 8 visible');
+  $('[data-act=all]').disabled=count(work)===8;
+}
+function mode(){
+  return `<div class="columns"><div><h2>${t('Acceso de visitantes|Visitor access')}</h2>
+  <div role="radiogroup" aria-label="${name('mode')}" class="modes">${Object.entries(modes).map(([id,[title,desc]])=>
+    `<label><input name="mode" type="radio" value="${id}" ${work.mode===id?'checked':''}><span><b>${t(title)}</b><small>${t(desc)}</small></span></label>`).join('')}</div></div>
+  <section><h2>${t('Aviso de mantenimiento|Maintenance notice')}</h2>
+  ${field('message_es',true)}${field('message_en',true)}<small>${t('Se muestra únicamente durante el mantenimiento.|Shown only during maintenance.')}</small></section></div>`;
+}
+const when=v=>v.time?new Date(v.time).toLocaleString(t('es-AR|en-GB'),{dateStyle:'medium',timeStyle:'short'}):t('Versión inicial|Initial version');
+function historyPage(){
+  return `<div class="narrow"><h2>${t('Versión activa en la demo|Active demo version')}</h2>${brand(state.live)}
+  <p>${t('Al recuperar una versión, reemplazás el borrador. Podés revisarla antes de publicar.|Restoring replaces your draft. Review it before publishing.')}</p>
+  ${state.history.map((v,i)=>row('restore-'+i,'restore',when(v),esc(v.data.short)+' · '+t(modes[v.data.mode][0])+' · '+count(v.data)+'/8')).join('')||
+  '<small>'+t('Todavía no hay versiones anteriores.|No previous versions yet.')+'</small>'}</div>`;
+}
+const pages={home,identity,sections:sectionList,mode,history:historyPage,
+  account:()=>`<div class="narrow">${brand(baseline)}<p>${t('Cuenta de demostración · Administración|Demo account · Administrator')}</p>
+  ${row('home','gear',name('home'),t('Administrá el portal escolar|Manage the school portal'))}</div>`};
+
+// Both directions use the same distance and time. Outgoing layers are inert snapshots.
+const levels={account:0,home:1,identity:2,sections:2,mode:2,history:2};
+function swap(host,html,dir){
+  if(!duration()||!dir||!host.firstElementChild){host.innerHTML=html;return}
+  const prev=host.firstElementChild;
+  // Prevent a fast return tap from stacking snapshots.
+  const surface=host.closest('dialog')||document.body;
+  surface.querySelector(':scope > .outgoing')?.remove();
+  const box=prev.getBoundingClientRect();
+  const ghost=prev.cloneNode(true);
+  ghost.inert=true;
+  ghost.setAttribute('aria-hidden','true');
+  for(const el of ghost.querySelectorAll('[id],[name]')){el.removeAttribute('id');el.removeAttribute('name')}
+  const layer=surface;
+  ghost.classList.add('outgoing');
+  const origin=layer===dialog?dialog.getBoundingClientRect():{left:0,top:0};
+  Object.assign(ghost.style,{position:layer===dialog?'absolute':'fixed',top:box.top-origin.top+'px',
+    left:box.left-origin.left+'px',width:box.width+'px',margin:0});
+  layer.append(ghost);
+  const offset=n=>({opacity:0,transform:'translateX('+n*dir*32+'px)'});
+  const center={opacity:1,transform:'translateX(0px)'};
+  const timing={duration:duration(),easing:'cubic-bezier(.22,.75,.3,1)'};
+  ghost.animate([center,offset(-1)],timing).finished.then(()=>ghost.remove());
+  host.innerHTML=html;
+  host.firstElementChild.animate([offset(1),center],timing);
+}
+function render(dir=0){
+  header();
+  const parent=page==='home'?'account':'home';
+  const back=page==='account'?'':button(parent,icon('back')+name(parent),'back');
+  swap(main,`<div class="wrap screen">${back}<h1 tabindex="-1">${name(page)}</h1>${pages[page]()}</div>`,dir);
+  footer();
+  if(page==='sections') refreshCount();
+}
+function go(id){
+  const old=page;
+  if(id===page)return;
+  page=id;
+  upload++;
+  render(Math.sign(levels[id]-levels[old]));
+  window.scrollTo(0,0);
+  $('main h1').focus({preventScroll:true});
+}
+function differences(a,b){
+  const changes=[];
+  for(const k of Object.keys(fields)) if(a[k]!==b[k])changes.push(t(fields[k]));
+  if(a.logo!==b.logo)changes.push(t('Escudo|Crest'));
+  for(const k in sections)if(a.sections[k]!==b.sections[k])changes.push(name(k)+' · '+(b.sections[k]?t('Visible'):t('Oculta|Hidden')));
+  if(a.mode!==b.mode)changes.push(name('mode')+' · '+t(modes[b.mode][0]));
+  return '<ul>'+changes.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+}
+const examples={
+  schedule:'Lunes · 08:00 · Matemática|Monday · 08:00 · Mathematics',calendar:'12 de marzo · Reunión de familias|12 March · Family meeting',
+  news:'Una feria para aprender a emprender|An entrepreneurship fair',avisos:'Cambio de aula para 2° B|Room change for Year 2 B',
+  exams:'18 de marzo · 09:00 · Historia|18 March · 09:00 · History',faq:'¿Cómo consulto mi horario? Elegí tu curso en Inicio.|How do I find my timetable? Choose your class on Home.'
+};
+const previewData=()=>variant==='work'?work:state.live;
+function results(v){
+  const clean=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const items=Object.keys(sections).filter(k=>v.sections[k]&&clean(name(k)).includes(clean(query.trim())));
+  return items.map(k=>row('visit-'+k,k,name(k))).join('')||'<p>'+t('No hay secciones para mostrar.|No sections to display.')+'</p>';
+}
+function visitor(){
+  const v=previewData();
+  let body='';
+  if(v.mode==='maintenance'){
+    body=`<div class="maintenance">${campus}<h2>${t('Sitio en mantenimiento|Site under maintenance')}</h2><p>${esc(v['message_'+state.lang])}</p>
+      ${button('staff',icon('account')+t('Acceso del personal|Staff access'),'outline')}</div>`;
+  }else if(target&&v.sections[target]){
+    let content='';
+    if(target==='contact'){
+      content=['address','city','phone','email','instagram','facebook'].filter(k=>v[k]).map(k=>`<p><b>${t(fields[k])}</b><br>${esc(v[k])}</p>`).join('');
+    }else if(target==='about'){
+      content=`<p>${esc(v.name)} · N° ${esc(v.number)}</p><p>${esc(v['profile_'+state.lang])}</p>`;
+    }else content=v.mode==='prototype'?'<small>'+t('Ejemplo|Example')+'</small><p>'+t(examples[target])+'</p>':
+      '<p>'+t('Todavía no hay contenido publicado.|Nothing published yet.')+'</p>';
+    body=button('return',icon('back')+t('Inicio|Home'),'back')+'<h2>'+name(target)+'</h2>'+content;
+  }else{
+    body=`<div class="visitor-heading"><h2>${esc(v.short)}</h2><p>${esc(v.city)}</p></div>
+    <label class="search">${icon('search')}<input type="search" aria-label="${t('Buscar secciones|Search sections')}" placeholder="${t('Buscar secciones|Search sections')}" value="${esc(query)}"></label>
+    <div class="results">${results(v)}</div>`;
+  }
+  return `<div class="visitor">${v.mode==='prototype'?'<small>'+t('Prototipo no oficial|Unofficial prototype')+'</small>':''}${brand(v)}${body}</div>`;
+}
+function review(){
+  const data=panel==='restore'?state.history[selected].data:work;
+  const messages={
+    publish:'Solo se actualiza la demo en este navegador. No se publica en internet.|This only updates the demo in this browser. Nothing goes online.',
+    discard:'El borrador volverá a la última versión publicada en la demo.|The draft will return to the last published demo version.',
+    restore:'Esta versión reemplazará el borrador. La vista publicada no cambiará.|This version will replace the draft. The published view will stay unchanged.',
+    reset:'Se borrarán los ajustes, borradores y versiones locales de esta demo.|Local settings, drafts and history for this demo will be cleared.'
+  };
+  const labels={publish:'Publicar en la demo|Publish in demo',discard:'Descartar|Discard',restore:'Recuperar borrador|Restore draft',reset:'Reiniciar demo|Reset demo'};
+  const changes=panel==='publish'?differences(state.live,work):panel==='restore'?differences(work,data):'';
+  return `<p>${t(messages[panel])}</p>${changes}
+    ${panel==='publish'&&data.mode==='public'?'<p class="warning">'+t('El modo público real requiere autorización de la escuela.|A real public launch requires school approval.')+'</p>':''}
+    ${button('confirm',icon('check')+t(labels[panel]),'primary wide')}${button('close',t('Cancelar|Cancel'),'wide')}`;
+}
+let closing=false,opening;
+function show(id){
+  if(dialog.open)return;
+  panel=id;
+  returnFocus=document.activeElement;
+  variant='work'; target=''; query='';
+  const preview=panel==='preview';
+  dialog.className=preview?'viewer':'confirm';
+  dialog.innerHTML=`<div class="sheet"><div class="spread dialog-head"><h2 id="dialog-title">${name(id)}</h2>
+  ${button('close',icon('x'),'square','Cerrar|Close')}</div>
+  ${preview?`<div class="tabs">${button('work',t('Borrador|Draft'))}${button('live',t('Publicado|Published'))}</div>
+    <div class="scroll"><div class="display">${visitor()}</div></div><small class="demo">${t('Simulación local · No es el sitio real|Local simulation · Not the live site')}</small>`:
+    '<div class="scroll review">'+review()+'</div>'}</div>`;
+  if(preview) markTab();
+  dialog.showModal();
+  dialog.classList.add('shown');
+  opening=moveDialog(false);
+}
+function markTab(){
+  for(const tab of dialog.querySelectorAll('.tabs button'))tab.setAttribute('aria-pressed',tab.dataset.act===variant);
+}
+function previewPage(dir){
+  markTab();
+  swap($('.display'),visitor(),dir);
+  $('.scroll').scrollTop=0;
+}
+function moveDialog(reverse){
+  const phone=matchMedia('(max-width:620px)').matches;
+  return dialog.animate([{opacity:0,transform:phone?'translateY(68px)':'translateY(20px) scale(.97)'},{opacity:1,transform:'none'}],
+    {duration:duration(),direction:reverse?'reverse':'normal',easing:'cubic-bezier(.2,.74,.25,1)'});
+}
+async function closePanel(){
+  if(!dialog.open||closing)return;
+  closing=true;
+  dialog.classList.remove('shown');
+  if(opening?.playState==='running' && duration()){
+    opening.reverse();
+    await opening.finished;
+  }else await moveDialog(true).finished;
+  dialog.close(); dialog.replaceChildren();
+  closing=false;panel='';
+  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+}
+dialog.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
+dialog.addEventListener('click',e=>{if(e.target===dialog)closePanel()});
+function validate(){
+  for(const k of Object.keys(fields)){
+    const value=work[k].trim();
+    const check=document.createElement('input');
+    check.type=k==='email'?'email':'text';check.value=value;
+    const missing=['short','name','number','city','message_es','message_en'].includes(k)&&!value;
+    const badURL=['instagram','facebook'].includes(k)&&value&&!/^https:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i.test(value);
+    if(!missing&&!badURL&&check.checkValidity())continue;
+    go(k.startsWith('message')?'mode':'identity');
+    const el=$('main [name="'+k+'"]');
+    el.setCustomValidity(t(missing?'Completá este campo.|Complete this field.':badURL?'Usá un enlace https:// válido.|Use a valid https:// link.':'Revisá el correo.|Check the email address.'));
+    el.focus(); el.reportValidity();
+    return false;
+  }
+  return true;
+}
+async function photo(file){
+  if(!file)return;
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){
+    notify('Usá PNG, JPG o WebP de hasta 5 MB.|Use a PNG, JPG or WebP up to 5 MB.');return;
+  }
+  const token=++upload;
+  try {
+    const img=await createImageBitmap(file);
+    if(token!==upload||dialog.open){img.close();return}
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=200;
+    const scale=200/Math.max(img.width,img.height);
+    const w=img.width*scale,h=img.height*scale;
+    canvas.getContext('2d').drawImage(img,(200-w)/2,(200-h)/2,w,h);
+    img.close();
+    work.logo=canvas.toDataURL('image/png');
+    render();
+    if(duration())$('.logo-edit .crest').animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:duration()});
+  } catch {notify('No se pudo leer la imagen.|Could not read this image.')}
+}
+function save(){
+  state.draft=copy(work);
+  persist();update();
+  notify(memory?'Guardado solo en esta pestaña.|Saved in this tab only.':'Borrador guardado|Draft saved');
+}
+async function confirm(){
+  const id=panel;
+  await closePanel();
+  if(id==='publish'){
+    state.history.unshift({time:state.time||null,data:state.live});
+    state.history=state.history.slice(0,5);
+    state.time=Date.now();state.live=copy(work);
+  }else if(id==='restore')work=copy(state.history[selected].data);
+  else if(id==='discard')work=copy(state.live);
+  else if(id==='reset'){state={...initial(),lang:state.lang};work=copy(state.live)}
+  state.draft=copy(work);
+  persist();
+  if(page==='home')render();else go('home');
+  notify(memory?'Solo en esta pestaña|This tab only':id==='publish'?'Demo actualizada|Demo updated':
+    id==='restore'?'Borrador recuperado|Draft restored':id==='discard'?'Cambios descartados|Changes discarded':'Demo reiniciada|Demo reset');
+}
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.field){el.setCustomValidity('');work[el.dataset.field]=el.value;update()}
+  if(el.matches('.search input')){query=el.value;$('.results').innerHTML=results(previewData())}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='logo')photo(el.files[0]);
+  if(el.dataset.section){work.sections[el.dataset.section]=el.checked;refreshCount()}
+  if(el.name==='mode')work.mode=el.value;
+  update();
+});
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('button[data-act]');
+  if(!btn||closing||btn.disabled||btn.closest('.outgoing'))return;
+  const id=btn.dataset.act;
+  if(Object.hasOwn(pages,id)){go(id);return}
+  if(id.startsWith('visit-')){
+    const k=id.slice(6);
+    if(previewData().mode==='maintenance'||!previewData().sections[k])return;
+    target=k;previewPage(1);$('.display .back').focus({preventScroll:true});return;
+  }
+  if(id.startsWith('restore-')){selected=Number(id.slice(8));show('restore');return}
+  switch(id){
+    case 'lang':
+      state.lang=state.lang==='es'?'en':'es';persist();render(state.lang==='en'?1:-1);$('[data-act=lang]').focus({preventScroll:true});break;
+    case 'photo':$('#logo').click();break;
+    case 'remove':
+      upload++;
+      if(duration())await $('.logo-edit .crest').animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.85)'}],{duration:duration()}).finished;
+      work.logo='';render();break;
+    case 'all':
+      document.querySelectorAll('main [data-section]').forEach(el=>{el.checked=work.sections[el.dataset.section]=true});
+      refreshCount();update();break;
+    case 'save':if(validate())save();break;
+    case 'publish':if(validate())show(id);break;
+    case 'discard':case 'reset':case 'preview':show(id);break;
+    case 'close':closePanel();break;
+    case 'staff':await closePanel();go('account');break;
+    case 'return':target='';previewPage(-1);$('.search input').focus({preventScroll:true});break;
+    case 'live':case 'work':
+      if(id!==variant){variant=id;query='';target='';previewPage(id==='live'?1:-1)}break;
+    case 'confirm':confirm();break;
+  }
+});
+window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
+render();

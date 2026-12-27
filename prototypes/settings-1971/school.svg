@@ -1,0 +1,19 @@
+<svg class="campus" aria-hidden="true" viewBox="0 0 244 180" fill="none" stroke="#781333" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+ <circle cx="131" cy="93" r="76" fill="#ffe688" stroke="none"/>
+ <path d="M35 40h38q0-9-11-8-8-15-17 0-10-1-10 8ZM175 57h41q0-8-12-8-8-17-18 0-10 0-11 8Z" fill="#fffdf5" stroke-width="1.6"/>
+ <path d="M121 56V9m0 1c15-9 24 8 39-1v23c-15 9-24-8-39 1Z" fill="#ffce36"/>
+ <path d="M123 20c13-6 21 7 35 0" stroke="#fffdf5" stroke-width="6"/>
+ <path d="M33 148V87h177v61" fill="#fffdf5"/>
+ <path d="m23 89 13-20h170l13 20Z" fill="#ffce36"/>
+ <path d="M80 148V80h82v68" fill="#fff4c6"/>
+ <path d="m66 86 55-38 55 38Z" fill="#ffce36"/>
+ <path d="M78 86h86v8H78z" fill="#fffdf5"/>
+ <circle cx="121" cy="72" r="9" fill="#fffdf5"/>
+ <path d="M121 66v6l4 2M46 100h21v13H46zm0 23h21v13H46zm129-23h21v13h-21zm0 23h21v13h-21z" fill="#fff4c6"/>
+ <path d="M56 100v13m0 10v13m130-36v13m0 10v13M91 94v49m60-49v49M78 144h86v6H78z" fill="#fffdf5"/>
+ <path d="M105 144v-25a16 16 0 0 1 32 0v25z" fill="#781333"/>
+ <path d="M121 107v35m-6-16v4m12-4v4" stroke="#ffce36"/>
+ <path d="M98 144h46v7H98zm-7 7h60v6H91z" fill="#fffdf5"/>
+ <path d="M20 139c-15 0-16-27 2-37 16 10 17 37-2 37Zm199-5c-17 0-17-30 2-43 19 12 20 43-2 43Z" fill="#ffce36"/>
+ <path d="M21 148v-29m0 9-5-5m204 25v-36m0 12 6-7M9 150h82m60 0h84M38 158h30m107 0h33m-104 9h34m-59 0h9M13 54h10m-5-5v10m200-36h12m-6-6v12" stroke-width="2"/>
+</svg>

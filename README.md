@@ -2,6 +2,10 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.97.1 · Maqueta del centro de administración
+
+[Configuración de la escuela](prototypes/settings-1971/README.md) permite probar identidad, visibilidad, mantenimiento y recuperación de versiones en una demo local bilingüe. La versión conectada sigue en 1.96. Al cambiar la interfaz, verificá la animación de ida y de vuelta y el modo de movimiento reducido.
+
 ## 1.96 · El día de hoy
 
 En la rama `school2-home-196`, **Inicio** muestra la fecha y la hora de Córdoba. Elegí **Mi curso** para ver cuánto falta para el próximo bloque o cuánto queda del actual. **Horario de hoy** abre los cinco días de clase y **Ver semana** lleva a la grilla completa. El acceso rápido al idioma queda centrado en la cabecera y en el menú móvil.
