@@ -368,7 +368,11 @@ async function commit(action){
     const msg=e.code==='P0001'?'La configuración cambió. Copiá tus cambios y volvé a cargar desde Configuración.|Settings changed. Copy your changes and reload from Settings.':
       e.code==='P1971'?'Revisá el borrador en Contacto o recuperá los datos actuales antes de publicar.|Check the Contact draft or restore the current details before publishing.':
       e.code==='22023'?'Revisá los datos, el teléfono y los enlaces de las redes sociales.|Check your details, phone number and social links.':
-      'No se guardó. Revisá la conexión y volvé a intentar.|Could not save. Check the connection and try again.';
+      /UPDATE requires a WHERE clause/i.test(e.message||'')?
+        'La base de datos bloqueó el cambio. Instalá la corrección SQL 1.97.2 en Supabase.|The database blocked this change. Install the 1.97.2 SQL fix in Supabase.':
+      !navigator.onLine?'Sin conexión. Volvé a intentar cuando tengas internet.|You’re offline. Try again when you’re connected.':
+      e.code?'La base de datos rechazó el cambio. Revisá la configuración.|The database rejected the change. Check the settings.':
+      'No pudimos confirmar el cambio. Volvé a cargar la configuración para verificarlo.|We couldn’t confirm the change. Reload Settings to check it.';
     const warning=root.querySelector('.warning-save')||document.createElement('p');
     warning.className='warning-save warning';warning.setAttribute('role','alert');
     warning.textContent=t(msg);

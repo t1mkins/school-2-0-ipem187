@@ -294,6 +294,10 @@ def check_settings(page,snap,api):
     field('message_es').fill('Estamos actualizando el sitio. Volvé en un rato.')
     page.evaluate("document.querySelector('.settings-host>div').shadowRoot.querySelector('.settings-body').scrollTop=0")
     snap('settings-mode')
+    page.evaluate("window.rejectSettingsOnce=true")
+    click('save')
+    expect(host.locator('.warning-save')).to_contain_text('SQL 1.97.2')
+    expect(host.locator('[value=maintenance]')).to_be_checked()
     click('preview')
     snap('settings-preview')
     click('close')
@@ -362,6 +366,10 @@ def check(browser,width,groups=False,exams=False,faq=False,profiles=False,settin
         return new Response(files.get(name));
       }
       const body=await r.text();
+      if (window.rejectSettingsOnce && path.endsWith('/manage_school_settings')) {
+        window.rejectSettingsOnce=false;
+        return Response.json({code:'21000',message:'UPDATE requires a WHERE clause'},{status:400});
+      }
       const data=await window.api(new URL(r.url).pathname,body?JSON.parse(body):{},r.headers.get('authorization')==='Bearer test');
       return Response.json(data,{status:data?.code?400:200});
     }""")
@@ -956,6 +964,10 @@ with sync_playwright() as pw:
         assert installer.evaluate('window.copied')==sql
         installer.set_content((root/'portal/dist/settings-install.html').read_text())
         sql=(root/'supabase/migrations/20261228000100_settings.sql').read_text()
+        installer.click('#copy')
+        assert installer.evaluate('window.copied')==sql
+        installer.set_content((root/'portal/dist/settings-fix-install.html').read_text())
+        sql=(root/'supabase/migrations/20261228000200_settings_safeupdate.sql').read_text()
         installer.click('#copy')
         assert installer.evaluate('window.copied')==sql
         installer.close()

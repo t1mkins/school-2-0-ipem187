@@ -65,7 +65,9 @@ await writeFile(join(dir,app?'setup-pwa.html':'setup.html'),app?
 const installer=await read('planner-install.html');
 async function installPage(name,file,title,note,result=name+' ready') {
   const sql=await read('../supabase/migrations/'+file);
-  const page=installer.replace('MODULE_NAME ready',result).replaceAll('MODULE_NAME',name).replaceAll('INSTALL_TITLE',title)
+  const page=installer.replace('MODULE_NAME ready',result)
+    .replace('После этого обнови файлы сайта на хостинге.',name==='settings-fix'?
+      'Для исправления записи обновлять сайт не требуется.':'После этого обнови файлы сайта на хостинге.').replaceAll('MODULE_NAME',name).replaceAll('INSTALL_TITLE',title)
     .replace('INSTALL_NOTE',note).replace('INSTALL_SQL',()=>sql.replaceAll('&','&amp;').replaceAll('<','&lt;'));
   await writeFile(join(dir,name+'-install.html'),page);
 }
@@ -84,5 +86,7 @@ await installPage('faq','20261226000100_faq.sql','Часто задаваемы�
 await installPage('profiles','20261227000100_profiles.sql','Профили сотрудников · 1.95',
   'Для версии 1.94.1 с расписанием, объявлениями и страницами школы. Сначала выполни этот SQL в Supabase. Затем обнови все восемь файлов PWA.');
 
+await installPage('settings-fix','20261228000200_settings_safeupdate.sql','Сохранение настроек · 1.97.2',
+  'Для установленной версии 1.97.1. Скрипт исправляет функцию записи, сохраняя текущий режим сайта.','settings fixed');
 await installPage('settings','20261228000100_settings.sql','Центр управления · 1.97.1',
   'Для действующей версии 1.96 с профилями и FAQ. Выполни SQL один раз в проекте школы и проверь результат settings ready. Затем обнови восемь файлов PWA.');

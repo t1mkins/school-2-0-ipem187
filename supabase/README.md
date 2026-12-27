@@ -2,6 +2,10 @@
 
 La demo pública sigue funcionando sin conexión. La [versión conectada](../portal/README.md) se genera por separado. Las migraciones no crean usuarios ni envían invitaciones.
 
+## Corrección de configuración · 1.97.2
+
+En instalaciones existentes de 1.97.1 ejecutá [settings_safeupdate.sql](migrations/20261228000200_settings_safeupdate.sql). La función privada actualiza la fila con `where singleton is true`. El script conserva el modo y los permisos, verifica la definición y devuelve `settings fixed`. No desactives `safeupdate`.
+
 ## Configuración · 1.97.1
 
 Después de las migraciones hasta perfiles, ejecutá [settings.sql](migrations/20261228000100_settings.sql). El resultado esperado es `settings ready`. El modo inicial es Prototipo. Repetir la migración preserva el historial. Si reinstalás funciones antiguas de páginas, agenda o avisos, volvé a aplicar esta migración al final.

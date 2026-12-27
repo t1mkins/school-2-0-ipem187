@@ -18,7 +18,20 @@ const setup=require('../scripts/setup-sql.cjs');
     insert into public.publications(kind,content) values ('news','{"title_es":"Hola","title_en":"Hello","body_es":"Texto","body_en":"Text"}'),
       ('schedule','{"day":"Mon"}');
     insert into school_private.notices(published) values ('{"starts":"2020-01-01","ends":"","title_es":"test"}');`);
-  await install();
+  // Simulate the original deployed body. Local PGlite does not load Supabase safeupdate.
+  const current=readFileSync(__dirname+'/../supabase/migrations/20261228000100_settings.sql','utf8');
+  const legacy=current.replace('where singleton is true returning * into strict s;', 'returning * into s;');
+  assert.notEqual(current,legacy);
+  await db.exec(legacy);
+  const patch=()=>migrate('20261228000200_settings_safeupdate');
+  const snapshot=()=>query('select * from school_private.site_settings');
+  const before=await snapshot();
+  await patch();
+  await patch();
+  assert.deepEqual(await snapshot(),before);
+  const body=async()=> (await query("select prosrc from pg_proc where oid='school_private.manage_school_settings(text,integer,integer,jsonb)'::regprocedure"))[0].prosrc;
+  const patched=await body();
+  assert.match(patched,/update school_private\.site_settings set [^;]+where singleton is true returning \* into strict s;/i);
   const one=async(sql,args)=>(await query('select '+sql+' as x',args))[0].x;
   const plan=()=>one('public.get_school_planner()');
   const manage=(action='read',prior={},doc=null)=>one('public.manage_school_settings($1,$2,$3,$4)',
@@ -77,6 +90,7 @@ const setup=require('../scripts/setup-sql.cjs');
   assert.equal(activity[0].area,'settings');
   await db.exec('reset role');
   await install();
+  assert.equal(await body(),patched);
   await login(2);
   assert.deepEqual(await manage(),now);
   await db.exec('reset role');

@@ -4,6 +4,10 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.97.2 · Settings writes
+
+The API role loads safeupdate. Use the [one-function migration](../supabase/migrations/20261228000200_settings_safeupdate.sql) for existing 1.97.1 databases. Fresh installs include the predicate. The build produces `portal/dist/settings-fix-install.html` for manual upgrades. Keep this file outside the deployment. Run `node tests/settings.cjs` and `ONLY_SETTINGS=1 python tests/planner.py` after building to check the legacy migration, the explicit predicate and error handling in both browsers.
+
 ## 1.97.1 · Connected school settings
 
 Build both variants as described below. Run `supabase/migrations/20261228000100_settings.sql` after the 1.96 prerequisites. Only the administrator sees **Cuenta → Configuración**. The staff panel explains when the RPC is missing. Keep the generated `portal/dist/settings-install.html` outside the site.

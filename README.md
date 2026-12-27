@@ -2,6 +2,10 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.97.2 · Guardar la configuración
+
+Para instalaciones de 1.97.1, ejecutá [la corrección SQL](supabase/migrations/20261228000200_settings_safeupdate.sql) una vez en Supabase. El resultado es `settings fixed`. El portal instalado ya puede guardar y publicar sin desactivar la protección `safeupdate`. El nuevo cliente también distingue el bloqueo de la base de datos de una desconexión.
+
 ## 1.97.1 · Centro de administración integrado
 
 La rama `school2-settings-1971` incorpora **Cuenta → Configuración** al portal conectado. La administración puede editar la identidad y el contacto, activar u ocultar ocho secciones y elegir Prototipo, Mantenimiento o Público. La vista previa separa borrador y publicación. Las cinco versiones anteriores se recuperan como borradores.

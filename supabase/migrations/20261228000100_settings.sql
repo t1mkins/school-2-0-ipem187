@@ -152,7 +152,7 @@ begin
       contact_base=case when action='save' and contact<>previous then c.revision end,
       published=case when action='publish' then doc-contacts else published end,
       published_at=case when action='publish' then now() else published_at end,
-      history=next_history returning * into s;
+      history=next_history where singleton is true returning * into strict s;
     insert into school_private.activity(actor,area,operation)
       values(auth.uid(),'settings',action);
     delete from school_private.activity where id <=
