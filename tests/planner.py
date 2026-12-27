@@ -1,4 +1,5 @@
 """Exercise the connected build against the planner SQL in local PGlite."""
+from pwa_assets import fixture
 from base64 import b64decode
 from json import dumps,loads
 from pathlib import Path
@@ -9,7 +10,7 @@ from os import getenv
 from playwright.sync_api import sync_playwright,expect
 
 root=Path(__file__).resolve().parents[1]
-template=search("const template = '([^']+)'",(root/'portal/dist/setup.html').read_text())[1]
+template=search("const template = '([^']+)'",(root/'portal/dist'/('setup-pwa.html' if getenv('PWA_TEST') else 'setup.html')).read_text())[1]
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='http://127.0.0.1:8787/'
 
@@ -349,7 +350,7 @@ def check(browser,width,groups=False,exams=False,faq=False,profiles=False,settin
     page=browser.new_page(viewport={'width':width,'height':820},reduced_motion='no-preference' if settings and width==360 else 'reduce')
     page.set_default_timeout(15000)
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+    page.route('**/*',lambda r:fixture(r,url,html))
     page.expose_function('api',api)
     page.add_init_script("""window.fetch=async (input,init)=>{
       const r=new Request(input,init);
@@ -899,7 +900,7 @@ def check_rollover(browser,width):
     # Simulate a missing module followed by a one-second day boundary.
     page=browser.new_page(viewport={'width':width,'height':820})
     page.set_default_timeout(15000)
-    page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+    page.route('**/*',lambda r:fixture(r,url,html))
     page.add_init_script('''window.fetch=async (input,init)=>{
       const path=new URL(new Request(input,init).url).pathname;
       if(path.endsWith('/get_school_notices')){

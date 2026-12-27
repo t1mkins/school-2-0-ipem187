@@ -185,7 +185,10 @@ def test(engine,width,url):
     page.wait_for_function("""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href); return c && !(await c.text()).includes('Música')}""")
     keys=page.evaluate("""async()=>{let urls=[];for(const key of await caches.keys()){
       const c=await caches.open(key);urls.push(...(await c.keys()).map(req=>req.url))}return urls}""")
-    assert len(keys)==7 and all(k.startswith(url) and '?' not in k for k in keys),keys
+    expected=loads(search(r'Object.entries\((\{.*?\})\)',(dist/'pwa/sw.js').read_text())[1])
+    assert set(keys)=={url,url+'published-planner.json',*(url+k for k in expected)}
+    assert not any('/staff-' in k or '/editors-' in k for k in keys)
+    assert all(k.startswith(url) and '?' not in k for k in keys),keys
     page.evaluate("""async()=>{for(const key of await caches.keys()) if(key.startsWith('ipem187:public:')) await caches.delete(key)}""")
     ctx.set_offline(True)
     page.goto(url+'index.html#schedule',wait_until='domcontentloaded')

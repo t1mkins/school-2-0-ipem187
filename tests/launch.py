@@ -1,4 +1,5 @@
 """Connected first-paint checks. Hold the public planner until the test releases it."""
+from pwa_assets import fixture
 from base64 import b64decode
 from os import getenv
 from pathlib import Path
@@ -50,7 +51,7 @@ def run(engine,width,lang,mode,reduce=False,timeout=False):
     page.set_default_timeout(5000)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+    page.route('**/*',lambda r:fixture(r,url,html))
     page.add_init_script(f"localStorage.setItem('school2.lang','{lang}');window.mode='{mode}';"+mock)
     page.goto(url+('#news' if mode=='public' else '#schedule'))
     page.wait_for_function("typeof release==='function'")

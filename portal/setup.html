@@ -79,7 +79,7 @@ document.querySelector('#previous').onchange=async event=>{
     const text=await file.text();
     const urls=new Set(text.match(/https:\/\/[a-z0-9]{20}\.supabase\.co(?=["'])/g));
     const keys=new Set(text.match(/sb_publishable_[A-Za-z0-9_-]{16,200}(?=["'])/g));
-    if (urls.size!==1 || keys.size!==1 || !text.includes('my_staff_role')) throw new Error();
+    if (urls.size!==1 || keys.size!==1 || (!text.includes('my_staff_role') && !text.includes('name="ipem-project"'))) throw new Error();
     document.querySelector('#url').value=[...urls][0];
     document.querySelector('#key').value=[...keys][0];
     note.textContent='Настройки прочитаны. Сверь адрес проекта и нажми «Скачать index.html».';

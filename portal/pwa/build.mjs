@@ -1,29 +1,101 @@
 import {createHash} from 'node:crypto';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {mkdir,readFile,writeFile,readdir,unlink} from 'node:fs/promises';
+import {join,relative} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {transform} from 'esbuild';
 
-export async function buildApp(dir,template) {
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+
+export async function buildApp(dir,template,js,staffCSS,flight) {
   const out=join(dir,'pwa');
-  await mkdir(out,{recursive:true});
-  const hash=createHash('sha256').update(template);
+  const files=new Map();
+  const assets={};
   const read=path=>readFile(new URL(path,import.meta.url));
-  const asset=async(name,bytes)=>{
-    hash.update(bytes);
-    await writeFile(join(out,name),bytes);
-  };
-  for (const name of ['manifest.webmanifest','vercel.json']) await asset(name,await read(name));
-  // Package the portal's existing crest at the launcher sizes required by browsers.
+  function add(name,bytes,isPublic=true){
+    files.set(name,bytes);
+    if (isPublic) assets[name]=digest(bytes);
+    return './'+name;
+  }
+  const asset=(name,ext,bytes,isPublic)=>add('assets/'+name+'-'+digest(bytes).slice(0,16)+'.'+ext,bytes,isPublic);
+  for (const name of ['manifest.webmanifest','vercel.json']) add(name,await read(name),name!=='vercel.json');
+
+  // Follow static imports only. Loading the desk is always an explicit decision
+  // by the client, never a consequence of installing the offline app.
+  const graph=js.metafile.outputs;
+  const entry=Object.keys(graph).find(path=>graph[path].entryPoint==='client.js');
+  const initial=new Set();
+  function visit(path){
+    if(initial.has(path))return;
+    initial.add(path);
+    for(const ref of graph[path].imports) if(ref.kind==='import-statement')visit(ref.path);
+  }
+  visit(entry);
+  for(const path of initial){
+    const privateInput=Object.keys(graph[path].inputs).find(name=>
+      /^(staff|account-security|editors|plan-admin|.*-editor)\.js$/.test(name) ||
+      name.includes('@supabase/auth-js/'));
+    if(privateInput)throw Error('Staff code in the guest bundle: '+privateInput);
+  }
+  for (const file of js.outputFiles) {
+    const path=relative(out,file.path);
+    add(path,file.contents,initial.has('dist/pwa/'+path));
+  }
+  const preload=[...initial].filter(path=>path!==entry)
+    .map(path=>`<link rel="modulepreload" href="./${relative('dist/pwa',path)}">`).join('');
+  template=template.replace('<script></script>',`<script type="module" src="./${relative('dist/pwa',entry)}"></script>`);
+
   const crest=Buffer.from(template.match(/--crest:url\("data:image\/png;base64,([^"]+)/)[1],'base64');
+  const logo=asset('crest','png',crest);
+  const plane=asset('flight','svg',flight);
+  template=template.replaceAll(flight,`<img class="flight" src="${plane}" width="360" height="176" aria-hidden="true" alt="">`);
+  const fonts=[];
+  const styles=template.match(/<style>([\s\S]*?)<\/style>/)[1]
+    .replace(/data:image\/png;base64,[\w+/=]+/g,'.'+logo)
+    .replace(/data:font\/woff2;base64,([\w+/=]+)/g,(_,b64)=>{
+      const url=asset('font','woff2',Buffer.from(b64,'base64'));
+      fonts.push(`<link rel="preload" as="font" type="font/woff2" crossorigin href="${url}">`);
+      return '.'+url;
+    });
+  const css=async text=>(await transform(text,{loader:'css',minify:true})).code;
+  const main=asset('public','css',await css(styles));
+  const desk=asset('staff','css',await css(staffCSS),false);
+  const link=`<link rel="stylesheet" href="${main}">`;
+  template=template.replace(/<style>[\s\S]*?<\/style>/,link+fonts.join('')+preload+
+    `<meta name="ipem-staff-style" content="${desk}">`).replace(/data:image\/png;base64,[\w+/=]+/g,logo);
+
+  // This large, bilingual form was immediately discarded when scripting was
+  // enabled. Keep the interactive CSS-only example accessible without JS.
+  const fallback=/<!-- START generated schedule -->[\s\S]*?<!-- END generated schedule -->/;
+  const sample=template.replace(/<script[^>]*>[\s\S]*?<\/script>/g,'')
+    .replace(/<meta name="ipem-[^>]+>|<link rel="modulepreload"[^>]+>/g,'');
+  add('example.html',sample,false);
+  template=template.replace(fallback,'<noscript><a class="text-link" href="./example.html#schedule">Ver ejemplo de horarios / View sample timetable</a></noscript>');
+  // These two classic scripts share global lexical bindings with the portal.
+  // Keep their order and their top-level names intact.
+  const scripts=/<script id="portal-data">([\s\S]*?)<\/script>\s*<script>([\s\S]*?)<\/script>/;
+  const [,data,ui]=template.match(scripts);
+  const core=asset('timetable','js',(await transform(data+'\n'+ui,{minifyWhitespace:true,minifySyntax:true})).code);
+  template=template.replace(scripts,`<script defer src="${core}"></script>`);
+  if (template.includes('base64,') || fonts.length!==2) throw Error('Check embedded resources');
+
   for (const [name,size,margin] of [['icon-192',192,0.08],['icon-512',512,0.08],
     ['icon-maskable',512,0.16],['apple-touch-icon',180,0.1]]) {
     const edge=Math.floor(size*(1-2*margin));
     const png=execFileSync('magick',['png:-','-resize',edge+'x'+edge,'-gravity','center',
-      '-background','#fff4c6','-extent',size+'x'+size,'-alpha','remove','-alpha','off','-strip','PNG24:-'],{input:crest});
-    await asset(name+'.png',png);
+      '-background','#fff4c6','-extent',size+'x'+size,'-alpha','remove','-alpha','off',
+      '-strip','-colors','256','PNG8:-'],{input:crest});
+    add(name+'.png',png);
   }
-  const code=(await read('sw.js')).toString();
-  const shellDigest=createHash('sha256').update(template).digest('hex');
-  const version=hash.update(code).digest('hex').slice(0,16);
-  await writeFile(join(out,'sw.js'),code.replace('BUILD_ID',version).replace('SHELL_DIGEST',shellDigest));
+  const code=(await read('sw.js')).toString().replace('SHELL_DIGEST',digest(template))
+    .replace('PUBLIC_ASSETS',JSON.stringify(assets));
+  add('sw.js',code.replace('BUILD_ID',digest(code).slice(0,16)),false);
+  for(const sub of ['scripts','assets']){
+    await mkdir(join(out,sub),{recursive:true});
+    for(const file of await readdir(join(out,sub))) {
+      if (/^[\w-]+-(?:[A-Z0-9]{8}|[a-f0-9]{16})\.(?:woff2|png|css|svg|js)$/.test(file)
+          && !files.has(sub+'/'+file)) await unlink(join(out,sub,file));
+    }
+  }
+  for(const [name,bytes] of files) await writeFile(join(out,name),bytes);
+  return template;
 }

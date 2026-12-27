@@ -1,5 +1,7 @@
 """Count actual HTTP transfers including worker traffic. Pass new and old ZIPs to test an upgrade."""
 from base64 import b64decode
+from collections import Counter
+from json import loads
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,14 +15,14 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 
 dist = Path(__file__).resolve().parents[1]/'portal/dist'
-types = {'html':'text/html; charset=utf-8','png':'image/png','webmanifest':'application/manifest+json','js':'application/javascript'}
+types = {'svg':'image/svg+xml','css':'text/css','woff2':'font/woff2','html':'text/html; charset=utf-8','png':'image/png','webmanifest':'application/manifest+json','js':'application/javascript'}
 
 def package(path=None):
     if path:
         with ZipFile(path) as archive:
             files = {name:archive.read(name) for name in archive.namelist()}
     else:
-        files = {f.name:f.read_bytes() for f in (dist/'pwa').iterdir() if f.is_file()}
+        files = {str(f.relative_to(dist/'pwa')):f.read_bytes() for f in (dist/'pwa').rglob('*') if f.is_file()}
         encoded = search("const template = '([^']+)'",(dist/'setup-pwa.html').read_text())[1]
         files['index.html'] = b64decode(encoded).replace(b'IPEM_PROJECT_URL',b'https://'+b'x'*20+b'.supabase.co').replace(b'IPEM_PUBLIC_KEY',b'sb_publishable_'+b'x'*25)
     return files
@@ -45,7 +47,7 @@ class Static(BaseHTTPRequestHandler):
         fresh = self.headers.get('if-none-match')==etag
         self.server.log.append((name,0 if fresh else len(data),self.headers.get('cookie')))
         self.send_response(304 if fresh else 200)
-        self.send_header('Cache-Control','public, max-age=0, must-revalidate')
+        self.send_header('Cache-Control','public, max-age=31536000, immutable' if '/' in name else 'public, max-age=0, must-revalidate')
         self.send_header('Content-Type',types[name.split('.')[-1]])
         self.send_header('Vary','Accept-Encoding')
         self.send_header('ETag',etag)
@@ -73,11 +75,26 @@ def cached(page,files):
         const digest=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
         return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
     }""")==sha256(files['index.html']).hexdigest()
-    assert page.evaluate("""async()=>{const keys=(await caches.keys()).filter(k=>k.startsWith('ipem187:shell:'));
-      if(keys.length!==1)return false;
+    paths=page.evaluate("""async()=>{const keys=(await caches.keys()).filter(k=>k.startsWith('ipem187:shell:'));
+      if(keys.length!==1)return [];
       const requests=await (await caches.open(keys[0])).keys();
-      return requests.length===6 && requests.every(r=>new URL(r.url).origin===location.origin && !new URL(r.url).search)
+      return requests.map(r=>r.url)
     }""")
+    if files is new:
+        manifest=loads(search(rb'Object.entries\((\{.*?\})\)',files['sw.js'])[1])
+        assert set(paths)=={base,*(base+k for k in manifest)}
+        assert not any('/staff-' in k or '/editors-' in k for k in paths)
+    else:
+        assert len(paths)==6 and all(k.startswith(base) and '?' not in k for k in paths)
+
+def revisit(page):
+    server.log=[]
+    page.reload()
+    page.wait_for_selector('#launch',state='detached')
+    cached(page,new)
+    static=[name for name,n,_ in server.log if n and '/' in name]
+    assert not static,static
+    print('PASS repeat navigation, no static bundle transferred')
 
 def install(browser,files,suffix='',count=1):
     server.log=[]
@@ -91,6 +108,10 @@ def install(browser,files,suffix='',count=1):
     cached(page,files)
     pages=[row for row in server.log if row[0]=='index.html']
     print(browser.browser_type.name,'old' if files is old else 'new',suffix or '/', 'html', [row[1] for row in pages], 'total',sum(row[1] for row in server.log))
+    if files is new:
+        assert not any('/staff-' in path or '/editors-' in path for path,_,_ in server.log)
+        bundles=Counter(name for name,n,_ in server.log if n and '/' in name)
+        assert bundles and max(bundles.values())==1,bundles
     assert len(pages)==count and all(not r[2] for r in pages[1:]), pages
     return page
 
@@ -113,19 +134,19 @@ def upgrade(page):
     # already-decoded body again. Check the real document and the cached bytes.
     assert response.from_service_worker and response.status==200
     page.wait_for_selector('.app-status',state='visible')
-    assert page.evaluate("Array.from(document.scripts).some(s=>s.textContent.includes('Panel 1.98.2'))")
+    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.98.3.2'
     page.locator('#langBtn').click()
     assert page.locator('html').get_attribute('lang')=='en'
     cached(page,new)
     print('PASS update from previous release, clean fallback, offline reload')
     page.context.close()
 
-def reject_mixed_release(browser):
+def reject_mixed_release(browser,asset=False):
     # A partially uploaded build must not replace the working offline version.
     page=install(browser,new)
     # Deploy just the worker of a build that expects another HTML digest.
     worker=new['sw.js'].replace(b"const version=prefix+'",b"const version=prefix+'next-")
-    digest=search(rb"'([a-f0-9]{64})'",worker)[1]
+    digest=search(rb'"assets/public-[^"]+":"([a-f0-9]{64})"' if asset else rb"'([a-f0-9]{64})'",worker)[1]
     worker=worker.replace(digest,b'0'*64)
     compressed[worker]=compress(worker)
     server.files={**new,'sw.js':worker}
@@ -140,7 +161,7 @@ def reject_mixed_release(browser):
     }''')
     page.wait_for_function('window.rejected',timeout=10000)
     cached(page,new)
-    print('PASS mismatched HTML rejected, working cache preserved')
+    print('PASS mismatched', 'CSS' if asset else 'HTML', 'rejected, working cache preserved')
     page.context.close()
 
 new=package(argv[1] if len(argv)>1 else None)
@@ -153,9 +174,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),Static) as server,sync_playwright() as 
         browser=engine.launch(executable_path=which('chromium') if engine==pw.chromium else None)
         for path in ('','index.html','#schedule','?fixture=uncached'):
             page=install(browser,new,path,2 if '?' in path else 1)
+            if not path: revisit(page)
             page.context.close()
         reject_mixed_release(browser)
+        reject_mixed_release(browser,asset=True)
         if old:
-            upgrade(install(browser,old,count=2))
+            upgrade(install(browser,old))
         browser.close()
     server.shutdown()

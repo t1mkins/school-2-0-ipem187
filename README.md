@@ -2,6 +2,12 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+## 1.98.3.2 · Carga por etapas
+
+La visita pública descarga el horario, las noticias y la agenda. El acceso del personal se carga al abrirlo, recuperar una contraseña o verificar una sesión guardada. Los editores se cargan al abrir el panel con un rol válido. Las imágenes, las tipografías, las hojas de estilo y los scripts tienen nombres que cambian con su contenido.
+
+Para actualizar desde 1.98.2, conservá las carpetas `assets/` y `scripts/` junto a `index.html`. No hace falta ejecutar SQL. [Compilación y pruebas](portal/README.md#optional-pwa-for-vercel) · [Инструкция по обновлению](portal/UPDATE.ru.md)
+
 ## 1.98.2 · Instalación sin descargar dos veces el inicio
 
 La PWA busca la página ya descargada en la caché HTTP y verifica que corresponda a la compilación antes de guardarla para uso sin conexión. Si falta la copia o cambió la versión, vuelve a buscar la página pública sin credenciales. En pruebas locales con Brotli, la primera visita a la raíz transfirió un 29,7 % menos de archivos estáticos en Chromium y un 28,8 % menos en Firefox. Los resultados dependen del navegador y del servidor. No hay cambios en Supabase.

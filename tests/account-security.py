@@ -1,4 +1,5 @@
 """Test real Supabase JS requests on a routed HTTPS page with a fake Auth backend."""
+from pwa_assets import fixture
 from base64 import b64decode
 from os import getenv
 from pathlib import Path
@@ -7,7 +8,7 @@ from shutil import which
 from playwright.sync_api import expect,sync_playwright
 
 root=Path(__file__).resolve().parents[1]
-template=search("const template = '([^']+)'",(root/'portal/dist/setup.html').read_text())[1]
+template=search("const template = '([^']+)'",(root/'portal/dist'/('setup-pwa.html' if getenv('PWA_TEST') else 'setup.html')).read_text())[1]
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='https://portal.example.org/escuela/'
 code='test-code-for-recovery-only'
@@ -63,8 +64,7 @@ def check(engine,options,width):
     ctx=browser.new_context(viewport={'width':width,'height':820},reduced_motion='reduce')
     ctx.set_default_timeout(6000)
     errors=[]
-    ctx.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html')
-              if r.request.url.startswith((url,'http://portal.example.org/')) else r.abort())
+    ctx.route('**/*',lambda r:fixture(r,url if r.request.url.startswith('https:') else 'http://portal.example.org/',html))
     ctx.add_init_script(mock)
     def visit(route=url,init=''):
         p=ctx.new_page()

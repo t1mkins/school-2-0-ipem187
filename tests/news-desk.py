@@ -1,4 +1,5 @@
 """Employee news workflow on the PWA template with local mock sessions and stories."""
+from pwa_assets import fixture
 from base64 import b64decode
 from os import getenv
 from pathlib import Path
@@ -51,7 +52,7 @@ window.fetch=async(input,init)=>{
 def check(engine,width):
     browser=engine.launch(executable_path=which('chromium') if engine.name=='chromium' else None)
     page=browser.new_page(viewport={'width':width,'height':820},service_workers='block',reduced_motion='reduce')
-    page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+    page.route('**/*',lambda r:fixture(r,url,html))
     page.add_init_script(mock)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -62,13 +63,19 @@ def check(engine,width):
         assert page.evaluate("""[...document.querySelectorAll('#staff,.staff-scroll,.staff-paper,.story-form,.draft-filters,.editor-home')].every(el=>el.scrollWidth<=el.clientWidth+1)"""),name
         if getenv('PANEL_SCREENSHOTS'):
             page.screenshot(path=str(Path(getenv('PANEL_SCREENSHOTS'))/f'desk-{width}-{name}.png'))
+    requests=[]
+    page.on('request',lambda r:requests.append(r.url))
     page.goto(url)
+    assert not any('/staff-' in path or '/editors-' in path for path in requests)
     page.click('.top-entry')
     page.fill('[name=email]','staff@example.org')
+    assert any('/staff-' in path for path in requests)
+    assert not any('/editors-' in path for path in requests)
     page.fill('[name=secret]','test password')
     page.click('#staff [type=submit]')
     expect(get('.draft-stack .jump')).to_have_count(2)
     expect(get('#staff [data-section=team],#staff [data-section=faq],#staff .create-notice,#staff .remove')).to_have_count(0)
+    assert any('/editors-' in path for path in requests)
     snap('home')
     page.click('.panel-find')
     expect(get('.rail-menu [data-section=academic],.rail-menu [data-section=content]')).to_have_count(0)

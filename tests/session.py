@@ -1,4 +1,5 @@
 """Restart a browser with the same profile, but never contact a real Auth server."""
+from pwa_assets import fixture
 from base64 import b64decode
 from pathlib import Path
 from json import dumps
@@ -9,7 +10,7 @@ from os import getenv
 from playwright.sync_api import expect, sync_playwright
 
 root=Path(__file__).resolve().parents[1]
-template=search("const template = '([^']+)'",(root/'portal/dist/setup.html').read_text())[1]
+template=search("const template = '([^']+)'",(root/'portal/dist'/('setup-pwa.html' if getenv('PWA_TEST') else 'setup.html')).read_text())[1]
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='https://portal.example.org/'
 session_key='ipem187-'+'x'*20+'.supabase.co-auth-v1'
@@ -50,7 +51,7 @@ def check(engine,options,width):
         def launch():
             ctx=engine.launch_persistent_context(profile,**options,viewport={'width':width,'height':820},service_workers='block')
             ctx.set_default_timeout(6000)
-            ctx.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+            ctx.route('**/*',lambda r:fixture(r,url,html))
             ctx.add_init_script(mock)
             return ctx
         def visit(role='editor',extra=''):
@@ -64,7 +65,7 @@ def check(engine,options,width):
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
             expect(toggle).to_be_visible()
-            expect(page.locator('.panel-version')).to_have_text('Panel 1.98.2')
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.98.3.2'+(' · PWA' if getenv('PWA_TEST') else ''))
             if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()

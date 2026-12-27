@@ -1,3 +1,18 @@
+// Only the SDK's one-time PKCE verifier crosses tabs. Recovery sessions never
+// enter the portal's normal auth storage or grant access to the staff desk.
+export function recoveryCallback() {
+  const url=new URL(location.href);
+  const query=url.searchParams;
+  const fragment=new URLSearchParams(url.hash.slice(1));
+  const codes=query.getAll('code');
+  const invalid=[query,fragment].some(params=>['error','error_code','access_token','refresh_token']
+    .some(key=>params.has(key)));
+  if (!invalid && !codes.length) return null;
+  try { history.replaceState(null,'',url.pathname); }
+  catch { return {code:null}; }
+  return {code:!invalid && codes.length===1 && /^[a-zA-Z0-9_-]{12,512}$/.test(codes[0])?codes[0]:null};
+}
+
 // Supabase owns session serialization and token rotation. Keep pending invitations
 // and temporary logins in this tab until password setup and role checks succeed.
 export function staffSession(projectUrl) {

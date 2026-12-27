@@ -4,6 +4,37 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.98.3.2 · Public portal and staff modules
+
+`client.js` reads published data anonymously with PostgREST and the Storage download endpoint. It loads `staff.js` and the desk stylesheet for sign-in, password recovery or a saved session. A restored session updates the shortcut without fetching private lists. Opening the workspace with a verified role loads `editors.js`. Supabase remains responsible for authorization. Treat all shipped scripts as public.
+
+The PWA build derives its offline allowlist from the static module imports, styles, images, fonts and installation assets. Each file has a SHA-256 digest. Installation reuses matching files from previous versions and the browser's HTTP cache. Failed verification leaves the previous offline version in place. Dynamic imports and API responses stay outside the shell cache. The separate public planner snapshot still uses its own field allowlist. The optional CSS-only timetable example lives in `example.html`. The single-file generator continues to inline both code paths.
+
+After building both variants, run these checks from the repository root with the browser dependencies below. The planner tests also need `npm ci --prefix tests` for PGlite.
+
+```sh
+python tests/modules.py
+python tests/launch.py
+python tests/news-desk.py
+python tests/connected.py
+PWA_TEST=1 python tests/account-security.py
+PWA_TEST=1 python tests/session.py
+PWA_TEST=1 python tests/planner.py
+python tests/pwa.py
+python tests/pwa-install.py
+# For an upgrade test supply the configured archives in this order.
+python tests/pwa-install.py /path/to/IPEM187-PWA-1.98.3.2.zip /path/to/IPEM187-PWA-1.98.2.zip
+```
+
+Measured with `tests/pwa-install.py` using both configured ZIP files, a clean browser profile and mocked public API calls. The figures count HTTP response bodies including worker installation, with Brotli quality 5 except for PNG. API data, news attachments and HTTP headers are excluded.
+
+| First visit to / | 1.98.2 | 1.98.3.2 | Reduction |
+| --- | ---: | ---: | ---: |
+| Chromium, 360 px | 763,834 B | 366,725 B | 52.0% |
+| Firefox, 1280 px | 796,232 B | 366,725 B | 53.9% |
+
+Both engines reused the assets and scripts on a repeat visit. A simulated mismatch in either HTML or CSS preserved the previous offline cache. The uncompressed index shrank from 1,157,954 to 43,491 bytes. Actual timings and transfers depend on the hosting configuration, the connection, and the content the school publishes.
+
 ## 1.98.2 · Reusing the first navigation
 
 During installation the service worker checks the HTTP cache for the scope root and `index.html` using `only-if-cached` in same-origin mode. The public shell must match the build's SHA-256 after normalizing the two public settings filled by the setup page. This identifies the template, not the configured project. Serve each project from its own origin and deploy the eight matching files together. Redirects, private responses and mismatched builds are rejected. Hosts that inject markup can prevent offline installation.
@@ -201,7 +232,7 @@ npm run build:pwa --prefix portal
 python3 tests/pwa.py
 ```
 
-Open `portal/dist/setup-pwa.html` locally and select the previous configured portal. Place the generated `index.html` in `portal/dist/pwa/` alongside the manifest, four icons, worker and Vercel configuration. Keep generated files out of Git. For a plain static Vercel project, use just those eight files at the project root. Merge the headers if the project has custom Vercel settings. Keep the existing public HTTPS origin and serve the root without authentication or a redirect. A local file preview cannot install a PWA.
+Open `portal/dist/setup-pwa.html` locally and select the previous configured portal. Place the generated `index.html` in `portal/dist/pwa/` alongside the manifest, four icons, worker and Vercel configuration. Keep generated files out of Git. For a plain static Vercel project, publish the entire contents of `portal/dist/pwa/` at the project root, including `assets/`, `scripts/` and `example.html`. Merge the headers if the project has custom Vercel settings. Keep the existing public HTTPS origin and serve the root without authentication or a redirect. A local file preview cannot install a PWA.
 
 Open the site online first. Choose **Instalar aplicación** in the mobile menu or footer. Offline mode saves the public shell and published timetable and calendar fields, including their save time. It never queues edits. Authentication uses the existing staff session settings separately. The service worker skips API traffic and query strings. Clear site data to remove offline copies and local preferences. Use a new build when changing the shell, worker or icons.
 

@@ -12,10 +12,13 @@ const js = await build({
   loader:{'.svg':'text','.css':'text'},
   define:{__SETTINGS_PAPER__:JSON.stringify(paper),__IPEM_APP__:String(app)},
   entryPoints:[join(root,'client.js')], bundle:true, platform:'browser',
-  format:'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
+  absWorkingDir:root, outdir:join(root,'dist/pwa'),metafile:true,
+  entryNames:'scripts/[name]-[hash]',chunkNames:'scripts/[name]-[hash]',
+  splitting:app,format:app?'esm':'iife', minify:true, write:false, target:'es2020', legalComments:'inline'
 });
-const code = js.outputFiles[0].text;
-const css = await read('staff.css')+await read('exams.css')+await read('search.css')+await read('faq.css')+await read('workspace.css')+await read('home.css')+(app?await read('pwa/app.css'):'');
+const code = app?'':js.outputFiles[0].text;
+const staffCSS=await read('staff.css')+await read('workspace.css');
+const css = await read('public.css')+(app?'':staffCSS)+await read('exams.css')+await read('search.css')+await read('faq.css')+await read('home.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
 const launch=(await read('launch.html')).replace('<!-- flight -->',()=>flight);
 const launchStyle=await read('launch.css');
@@ -50,6 +53,11 @@ template = template
   .replace('</style>', () => css + launchStyle + '</style>')
   .replace('</head>', '<meta name="referrer" content="no-referrer"></head>')
   .replace('</body>', () => '<template id="paper-flight">'+flight+'</template><dialog id="staff" aria-labelledby="staffTitle"></dialog><script>'+code+'</script></body>');
+if (app) template=template.replace('</head>',`
+    <meta name="ipem-project" content="IPEM_PROJECT_URL">
+    <meta name="ipem-key" content="IPEM_PUBLIC_KEY">
+    <meta name="ipem-version" content="1.98.3.2">
+    </head>`);
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
   if (template.split(token).length !== 2) throw new Error('Missing or duplicate configuration');
 }
@@ -65,7 +73,7 @@ if (app) {
     <meta name="mobile-web-app-capable" content="yes">
     </head>`);
   const {buildApp}=await import('./pwa/build.mjs');
-  await buildApp(dir,template);
+  template=await buildApp(dir,template,js,staffCSS,flight);
 }
 const inviteSource = await read('../supabase/functions/invite-staff/index.ts');
 const mediaSQL = await read('../supabase/migrations/20261218000500_news_media.sql');
@@ -96,11 +104,11 @@ await installPage('contraturno','20261222000100_contraturno.sql','Расписа
 await installPage('exams','20261223000100_exams.sql','Экзамены · 1.91',
   'Для портала с установленными planner и Contraturno. Добавляет отдельный черновик экзаменов. После выполнения обнови файлы PWA.');
 await installPage('faq','20261226000100_faq.sql','Часто задаваемые вопросы · 1.93',
-  'Для версии с установленным модулем экзаменов. Обнови все 8 файлов PWA из ZIP. Скрипт добавит шесть вопросов в закрытый черновик. Проверь и опубликуй их через панель администрации.');
+  'Для версии с установленным модулем экзаменов. Обнови все файлы PWA из ZIP. Скрипт добавит шесть вопросов в закрытый черновик. Проверь и опубликуй их через панель администрации.');
 await installPage('profiles','20261227000100_profiles.sql','Профили сотрудников · 1.95',
-  'Для версии 1.94.1 с расписанием, объявлениями и страницами школы. Сначала выполни этот SQL в Supabase. Затем обнови все восемь файлов PWA.');
+  'Для версии 1.94.1 с расписанием, объявлениями и страницами школы. Сначала выполни этот SQL в Supabase. Затем обнови все файлы PWA.');
 
 await installPage('settings-fix','20261228000200_settings_safeupdate.sql','Сохранение настроек · 1.97.2',
   'Для установленной версии 1.97.1. Скрипт исправляет функцию записи, сохраняя текущий режим сайта.','settings fixed');
 await installPage('settings','20261228000100_settings.sql','Центр управления · 1.97.1',
-  'Для действующей версии 1.96 с профилями и FAQ. Выполни SQL один раз в проекте школы и проверь результат settings ready. Затем обнови восемь файлов PWA.');
+  'Для действующей версии 1.96 с профилями и FAQ. Выполни SQL один раз в проекте школы и проверь результат settings ready. Затем обнови файлы PWA.');

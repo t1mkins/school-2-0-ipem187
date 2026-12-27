@@ -3,8 +3,25 @@
 const base=self.registration.scope;
 const prefix='ipem187:shell:'+base+':';
 const version=prefix+'BUILD_ID';
-const assets=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png']
-  .map(file=>new URL(file,base).href);
+const assets=new Map(Object.entries(PUBLIC_ASSETS).map(([name,hash])=>[new URL(name,base).href,hash]));
+
+async function verified(response,expected) {
+  if (!response || !response.ok || response.redirected) return false;
+  const hash=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
+  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===expected;
+}
+async function asset(url,hash) {
+  // Reuse verified files across upgrades, including unchanged launcher icons.
+  const previous=await caches.match(url);
+  if(await verified(previous,hash))return previous;
+  try {
+    const hit=await fetch(url,{mode:'same-origin',cache:'only-if-cached',redirect:'error'});
+    if(await verified(hit,hash))return hit;
+  } catch { /* The HTTP cache was cold. */ }
+  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
+  if(!await verified(response,hash))throw Error('Release file mismatch');
+  return response;
+}
 
 // The setup page fills in exactly two public configuration values after the
 // build. Compare the remaining HTML to this worker's complete static template.
@@ -39,9 +56,15 @@ async function publicShell() {
 
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const page=await publicShell();
+  const ready=await Promise.all(Array.from(assets,async ([url,hash])=>[url,await asset(url,hash)]));
   const cache=await caches.open(version);
-  await cache.put(base,page);
-  await cache.addAll(assets.map(url=>new Request(url,{cache:'reload',credentials:'omit'})));
+  try {
+    await cache.put(base,page);
+    await Promise.all(ready.map(([url,response])=>cache.put(url,response)));
+  } catch(error) {
+    await caches.delete(version);
+    throw error;
+  }
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -64,7 +87,7 @@ self.addEventListener('fetch',event=>{
   if (url.search) return;
   if (req.mode==='navigate' && (url.href===base || url.href===base+'index.html')) {
     event.respondWith(navigation(req));
-  } else if (assets.includes(url.href)) {
+  } else if (assets.has(url.href)) {
     event.respondWith(caches.match(url.href,{cacheName:version}).then(hit=>hit||fetch(req)));
   }
 });
