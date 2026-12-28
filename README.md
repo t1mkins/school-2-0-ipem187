@@ -2,6 +2,8 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
+[План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt)
+
 ## 1.98.3.2 · Carga por etapas
 
 La visita pública descarga el horario, las noticias y la agenda. El acceso del personal se carga al abrirlo, recuperar una contraseña o verificar una sesión guardada. Los editores se cargan al abrir el panel con un rol válido. Las imágenes, las tipografías, las hojas de estilo y los scripts tienen nombres que cambian con su contenido.
