@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,media,feedback,changed,dashboard,canLeave,backTo,rpc}){
   const {names,lang,render,load,page,networks,profile,email,phone,live}=pages;
   function shortcuts(active) {
@@ -27,7 +28,7 @@ export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,med
     const retry=tool('reload',tr('Actualizar','Refresh'),()=>dashboard(part));
     const header=element('div','','list-heading');
     header.append(element('h2',names()[part]),retry);
-    screen('',shortcuts(part),header,element('p',tr('Cargando…','Loading…')));
+    screen('',shortcuts(part),header,placeholder(tr('Cargando…','Loading…')));
     const state=await rpc({part,action:'read'}).catch(e=>{screen('',shortcuts(part),header);throw e});
     edit(part,state);
   }

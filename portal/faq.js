@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 // The same category keys are used by the editor, public page and search.
 export const topics=tr=>({
   schedule:tr('Horarios','Timetable'), exams:tr('Exámenes','Exams'),
@@ -36,7 +37,7 @@ export function faqPage({element,icon,tr}) {
       const message=rows===undefined?tr('Cargando preguntas…','Loading questions…'):
         rows===false?tr('No se pudieron cargar las preguntas.','Questions could not be loaded.'):
         tr('Todavía no hay preguntas publicadas.','No questions have been published yet.');
-      content.append(element('p',message,'faq-empty'));
+      content.append(rows===undefined?placeholder(message):element('p',message,'faq-empty'));
       if (rows===false) {
         const retry=element('button',tr('Reintentar','Retry'),'text-link');
         retry.onclick=()=>location.reload();

@@ -235,7 +235,7 @@ def check(browser, origin, width):
     page.fill('[name=password]','Example local test')
     page.fill('[name=repeat]','Example local test')
     page.click('#staff [type=submit]')
-    expect(get('#staffTitle')).to_have_text('Redacción')
+    expect(get('#staffTitle')).to_have_text('Personal')
     assert page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('ipem187-'))")==origin.startswith('http')
     expect(tab('archive')).to_have_count(0)
     expect(tab('team')).to_have_count(0)

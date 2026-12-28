@@ -65,7 +65,7 @@ def check(engine,options,width):
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
             expect(toggle).to_be_visible()
-            expect(page.locator('.panel-version')).to_have_text('Panel 1.98.3.2'+(' · PWA' if getenv('PWA_TEST') else ''))
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.99.3'+(' · PWA' if getenv('PWA_TEST') else ''))
             if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()
@@ -84,7 +84,7 @@ def check(engine,options,width):
                 assert not page.evaluate("JSON.stringify(localStorage).includes('Example temporary password')")
         def saved(page):
             return page.evaluate('k=>!!localStorage.getItem(k)',session_key)
-        def restored(page,label='Redacción'):
+        def restored(page,label='Personal'):
             expect(page.locator('.top-entry')).to_have_attribute('aria-label','Abrir mi panel · '+label)
             assert not page.locator('#staff').is_visible()
             assert page.evaluate("calls.includes('user') && calls.includes('my_staff_role') && !calls.includes('submissions')")
@@ -119,7 +119,7 @@ def check(engine,options,width):
         restored(p)
         assert not p.evaluate("calls.includes('token')")
         p.click('.top-entry')
-        expect(p.locator('#staffTitle')).to_have_text('Redacción')
+        expect(p.locator('#staffTitle')).to_have_text('Personal')
         expect(p.locator('[data-section=team]')).to_have_count(0)
         expect(p.locator('[data-section=about],[data-section=contact],[data-school],[data-section=avisos],.create-notice')).to_have_count(0)
         p.click('[data-section=account]')

@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 import {today, dateLabel, eventOrder} from './plan-public.js';
 
 const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -109,7 +110,7 @@ export function examBoard({element,icon,tr,course}) {
     teaser.onclick=()=>{archive=false;group=course.selected?'mine':'';search=date='';render()};
     main.replaceChildren(intro);
     if (source===undefined) {
-      main.append(element('p',tr('Consultando las mesas…','Checking exam dates…')));
+      main.append(placeholder(tr('Consultando las mesas…','Checking exam dates…')));
       return;
     }
     if (source===false) {

@@ -21,7 +21,7 @@ const staffCSS=await read('staff.css')+await read('workspace.css');
 const css = await read('public.css')+(app?'':staffCSS)+await read('exams.css')+await read('search.css')+await read('faq.css')+await read('home.css')+(app?await read('pwa/app.css'):'');
 const flight = await read('flight.svg');
 const launch=(await read('launch.html')).replace('<!-- flight -->',()=>flight);
-const launchStyle=await read('launch.css');
+const launchStyle=await read('launch.css')+await read('loading.css');
 // Mark the document before its first paint, even with a streaming HTML response.
 // Without scripting the existing bilingual static preview remains available.
 const start=`<script>
@@ -56,7 +56,7 @@ template = template
 if (app) template=template.replace('</head>',`
     <meta name="ipem-project" content="IPEM_PROJECT_URL">
     <meta name="ipem-key" content="IPEM_PUBLIC_KEY">
-    <meta name="ipem-version" content="1.98.3.2">
+    <meta name="ipem-version" content="1.99.3">
     </head>`);
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
   if (template.split(token).length !== 2) throw new Error('Missing or duplicate configuration');

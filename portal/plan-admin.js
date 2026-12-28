@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 import {topics} from './faq.js';
 import {examGroup,examGroups,examShift,newId,duplicate,parseBatch,past} from './exams.js';
 import {today,dateLabel,eventOrder,lessonOrder} from './plan-public.js';
@@ -45,7 +46,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const parent=()=>tool('back',faq?tr('Contenido','Content'):tr('Académico','Academic'),back,'back-link');
     const header=element('div','','list-heading');
     header.append(element('h2',names()[part]),tool('reload',tr('Actualizar','Refresh'),reload));
-    screen('',parent(),header,element('p',tr('Cargando…','Loading…')));
+    screen('',parent(),header,placeholder(tr('Cargando…','Loading…')));
     const state=await rpc({part,action:'read'});
     const rows=(state.draft??state.published??[]).slice().sort(order);
     const hasDraft=state.draft!==null;

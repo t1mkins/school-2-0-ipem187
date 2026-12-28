@@ -1,5 +1,5 @@
 /* A dated entry on the school planner, linked from the home page. */
-.exam-jump{display:flex;align-items:center;gap:14px;color:var(--wine);padding:16px 20px;background:var(--butter);border-radius:12px;margin-top:18px}
+.exam-jump{display:flex;align-items:center;gap:14px;color:var(--wine);padding:16px 0;border-bottom:1px solid var(--line);margin-top:18px}
 .exam-jump div{flex:1;overflow-wrap:anywhere}
 .exam-jump span{margin-inline-start:22px;color:var(--secondary)}
 .exam-jump:hover strong{text-decoration:underline;text-underline-offset:4px}
@@ -35,7 +35,7 @@
 @media(max-width:1000px){#nav.open{max-height:calc(100dvh - 116px);overflow-y:auto}}
 @media(max-width:620px){
  .exam-jump span{display:block;margin:3px 0 0;font-size:14px}
- .exam-jump{margin-top:12px;padding:13px 12px;gap:10px}
+ .exam-jump{margin-top:12px;padding:13px 0;gap:10px}
  .exam-tabs{width:100%}
  .exam-tabs .btn{flex:1;padding-inline:8px}
  .exam-filters{grid-template-columns:1fr 1fr;gap:12px}

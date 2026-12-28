@@ -81,6 +81,8 @@ def check(engine,width):
     expect(g('#schedule .find-target')).to_be_visible()
     expect(g('#daySelect')).to_have_value('2')
     expect(g('#classSelect')).to_have_value('5B')
+    if width==360:
+        expect(g('#scheduleCards .find-target .lesson-details').first).to_have_text('Aula 12')
     snap('schedule')
     look('finance')
     box.press('Enter')

@@ -61,7 +61,7 @@ export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,boa
   trigger.append(icon('search'));
   document.querySelector('.nav-actions').prepend(trigger);
   const close=control('find-close',()=>modal.close());
-  close.textContent='×';
+  close.append(element('span','×'),icon('back'));
   const clear=control('find-clear',()=>{category='';setQuery('')});
   clear.textContent='×';
   field.append(icon('search'),input,clear);
@@ -274,10 +274,14 @@ export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,boa
   }
   // Mobile keyboards can shrink the visual viewport without changing 100dvh.
   function fit() {
-    if (modal.open && window.visualViewport)
-      modal.style.setProperty('--find-height',window.visualViewport.height+'px');
+    if (!modal.open || !window.visualViewport) return;
+    const {height,offsetTop}=window.visualViewport;
+    modal.style.setProperty('--find-height',height+'px');
+    modal.style.setProperty('--find-top',Math.max(0,offsetTop)+'px');
+    modal.classList.toggle('short-view',height<420);
   }
   window.visualViewport?.addEventListener('resize',fit);
+  window.visualViewport?.addEventListener('scroll',fit);
   function open() {
     if(waiting()||trigger.closest('.site-maintenance')||document.querySelector('dialog[open]'))return;
     toggleMenu(false);

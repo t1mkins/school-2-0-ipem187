@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 import {publicSite,siteName} from './site.js';
 import {homePage} from './home.js';
 import {faqPage} from './faq.js';
@@ -31,7 +32,7 @@ const storage={
 const es = () => document.documentElement.lang.startsWith('es');
 const tr = (spanish,english) => es() ? spanish : english;
 let role = null;
-const roleName=()=>role==='admin'?tr('Administración','Administration'):tr('Redacción','News desk');
+const roleName=()=>role==='admin'?tr('Administración','Administration'):tr('Personal','Staff');
 let articles = [];
 let feedMessage = 'loading';
 let feedRequest = 0;
@@ -121,13 +122,16 @@ function renderAccess() {
   const action=role?tr('Abrir mi panel','Open my panel'):tr('Iniciar sesión','Sign in');
   const detail=role?roleName():tr('Personal de '+siteName(),siteName()+' staff');
   for (const entry of document.querySelectorAll('.open-staff')) {
-    entry.setAttribute('aria-label',action+' · '+detail);
+    const maintenance=entry.closest('.maintenance');
+    entry.title=maintenance || document.body.classList.contains('site-maintenance')?action:action+' · '+detail;
+    entry.setAttribute('aria-label',entry.title);
     entry.setAttribute('aria-haspopup','dialog');
-    entry.title=action+' · '+detail;
     const label=element('span');
     entry.replaceChildren(icon('account'),label);
     if (entry.classList.contains('top-entry')) {
       label.textContent=role?tr('Mi panel','My panel'):tr('Ingresar','Sign in');
+    } else if (maintenance) {
+      label.textContent=action;
     } else {
       label.append(element('b',action),element('small',detail));
       entry.append(icon('arrow'));
@@ -145,6 +149,10 @@ function renderFeed() {
       const text = feedMessage==='loading' ? tr('Cargando noticias…','Loading news…')
         : feedMessage==='empty' ? tr('Todavía no hay noticias publicadas.','No news has been published yet.')
         : tr('No se pudieron cargar las noticias.','News could not be loaded.');
+      if (feedMessage==='loading') {
+        root.append(placeholder(text,'news'));
+        continue;
+      }
       const note=element('div','','feed-message');
       note.append(element('p',text));
       if (feedMessage==='error') note.append(button(tr('Reintentar','Retry'),refresh));
@@ -211,6 +219,11 @@ school.prepend(logo);
 
 homePage({element,icon,tr});
 const course=myCourse({element,icon,tr,projectUrl});
+// Planner data and section visibility come from one request. Keep sample
+// contents behind the launch layer until we know what may be shown.
+const launchLayout=location.hash==='#exams' || /^#(calendar$|month$|event-|date-)/.test(location.hash)
+  ? 'dates' : course.selected && (!location.hash || location.hash==='#home') ? 'lesson' : 'week';
+byId('launch').dataset.layout=launchLayout;
 document.body.classList.add('site-pending');
 const site=publicSite({element,tr});
 const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
@@ -244,7 +257,7 @@ function staffStyle(){
 function loadStaff(){
   if (!loading) loading=Promise.all([import('./staff.js'),staffStyle()])
     .then(([module])=>module.createStaff({
-      projectUrl,publicKey,device,siteName,site,tr,es,element,icons,icon,localized,titleFor,
+      placeholder,projectUrl,publicKey,device,siteName,site,tr,es,element,icons,icon,localized,titleFor,
       dateFor,published,refresh,renderFeed,loadPublic,faq,exams,publicPlanner,
       articles:()=>articles,publicBoard:board,publicPages:schoolInfo,
       accessChanged:next=>{if (!next) media.clearPhotos();role=next;renderAccess()}

@@ -4,6 +4,12 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
+## 1.99.3 · Interfaz y carga de contenido
+
+El ingreso es más compacto, la cabecera identifica a Administración o Personal y el acceso en mantenimiento queda centrado. El buscador aprovecha el espacio disponible con el teclado abierto. La agenda, las publicaciones y el panel indican qué se está cargando y respetan la preferencia de movimiento reducido. No se requieren cambios en Supabase.
+
+[Обновление с 1.98.3.2](portal/UPDATE.ru.md) · [Build and browser tests](portal/README.md)
+
 ## 1.98.3.2 · Carga por etapas
 
 La visita pública descarga el horario, las noticias y la agenda. El acceso del personal se carga al abrirlo, recuperar una contraseña o verificar una sesión guardada. Los editores se cargan al abrir el panel con un rol válido. Las imágenes, las tipografías, las hojas de estilo y los scripts tienen nombres que cambian con su contenido.

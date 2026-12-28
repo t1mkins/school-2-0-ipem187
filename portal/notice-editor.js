@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 export function noticeEditor({board,element,tr,media,tool,screen,field,submit,feedback,canLeave,changed,backTo,dashboard,rpc}){
   const {load,name,local,priorities,audience,when,featured,select,meta}=board;
   const reload=()=>dashboard('avisos');
@@ -16,7 +17,7 @@ export function noticeEditor({board,element,tr,media,tool,screen,field,submit,fe
     const heading=element('div','','list-heading');
     heading.append(element('h2',name()),tool('reload',tr('Actualizar','Refresh'),reload));
     const desk=element('div','','plan-desk');
-    desk.append(heading,element('p',tr('Cargando…','Loading…')));
+    desk.append(heading,placeholder(tr('Cargando…','Loading…')));
     screen('',desk);
     const state=await rpc({action:'read'}).catch(error=>{
       desk.replaceChildren(heading);

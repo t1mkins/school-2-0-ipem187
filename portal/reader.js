@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 import {visible,waiting,siteName} from './site.js';
 // Reuse the public feed. A URL can only select a row already visible to guests.
 export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,stories,status,retry}) {
@@ -77,6 +78,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
         :failed?tr('No se pudo cargar la noticia','Could not load this story')
         :tr('Esta noticia ya no está disponible','This story is no longer available');
       page.append(heading);
+      if (status()==='loading') page.append(placeholder(heading.textContent,'story'));
       if (failed) page.append(control(tr('Reintentar','Retry'),retry,'btn secondary'));
     }
     const end=control(fromHome?tr('Volver al inicio','Back to home'):tr('Volver a noticias','Back to news'),leave,'text-link');

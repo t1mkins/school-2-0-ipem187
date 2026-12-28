@@ -2,14 +2,14 @@ import {createClient} from '@supabase/supabase-js';
 import {newsDesk,missingLanguages} from './news-desk.js';
 import {accountSecurity} from './account-security.js';
 
-export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,element,icons,icon,localized,titleFor,
+export function createStaff({placeholder,projectUrl,publicKey,device,siteName,site,tr,es,element,icons,icon,localized,titleFor,
   dateFor,published,refresh,renderFeed,loadPublic,faq,exams,publicPlanner,
   articles,publicBoard,publicPages,accessChanged}) {
   const renderAccess=()=>accessChanged(role);
   let planner,board,schoolInfo,profiles,workspace,center,media;
   const client=auth=>createClient(projectUrl,publicKey,{auth});
   const supabase=client(device.auth);
-  const panelVersion=__IPEM_APP__?'Panel 1.98.3.2 · PWA':'Panel 1.98.3.2';
+  const panelVersion=__IPEM_APP__?'Panel 1.99.3 · PWA':'Panel 1.99.3';
   const dialog = document.querySelector('#staff');
   const title = element('h2');
   title.id='staffTitle';
@@ -41,7 +41,7 @@ export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,ele
   let searchText = '';
   let draftFilter='all';
   let lastSavedDraft=null;
-  const roleName=()=>role==='admin'?tr('Administración','Administration'):tr('Redacción','News desk');
+  const roleName=()=>role==='admin'?tr('Administración','Administration'):tr('Personal','Staff');
   const canLeave=()=>!dirty || window.confirm(tr('¿Salir sin guardar los cambios?','Leave without saving your changes?'));
   window.addEventListener('beforeunload',e=>{
     if (dirty) { e.preventDefault(); e.returnValue=''; }
@@ -111,6 +111,7 @@ export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,ele
     disabled.forEach(node=>node.disabled=true);
     try { await action(); }
     catch (error) {
+      body.querySelectorAll('.placeholder').forEach(block=>block.remove());
       const accessError = error.code==='42501' || error.status===401;
       if (accessError && role) await endSession();
       dialog.scrollTop=pageArea.scrollTop=0;
@@ -331,7 +332,7 @@ export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,ele
   }
   async function openDesk() {
     if (!role && device.remembered) {
-      screen(access(),element('p',tr('Verificando la sesión…','Checking your session…')));
+      screen(access(),placeholder(tr('Verificando la sesión…','Checking your session…')));
       try { await resume(); }
       catch {
         screen(access(),element('p',tr('No se pudo verificar la sesión. Revisá tu conexión.',
@@ -410,8 +411,10 @@ export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,ele
     const hint=link ? tr('En tu correo, mantené presionado “Accept invitation” y copiá el enlace sin abrirlo. Pegalo acá. No lo compartas.',
       'In your email, press and hold “Accept invitation” and copy the link without opening it. Paste it here. Keep it private.')
       : code ? tr('Usá el código que recibiste por correo.','Use the code in your invitation email.')
-      : tr('Solo para personal invitado.','For invited staff only.');
-    screen(link||code ? tr('Aceptar invitación','Accept invitation') : access(),element('p',hint),form,element('small',panelVersion,'panel-version'));
+      : '';
+    form.className='sign-in';
+    screen(link||code ? tr('Aceptar invitación','Accept invitation') : access(),
+      ...(hint?[element('p',hint)]:[]),form,element('small',panelVersion,'panel-version'));
   }
   function choosePassword(email) {
     const form=element('form');
@@ -896,7 +899,8 @@ export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,ele
     const again=tool('reload',tr('Actualizar','Refresh'),()=>teamDirectory());
     heading.append(element('h2',tr('Equipo y roles','Team & roles')),again);
     const team=element('div','','team');
-    const people=element('div',tr('Cargando…','Loading…'),'people');
+    const people=element('div','','people');
+    people.append(placeholder(tr('Cargando…','Loading…')));
     team.append(heading,people);
     screen('',team);
     const members=await result(supabase.rpc('list_staff_accounts')).catch(error=>{
@@ -1144,7 +1148,8 @@ export function createStaff({projectUrl,publicKey,device,siteName,site,tr,es,ele
 
   async function dashboard(next='home',verifiedRole=null,intent=false) {
     // Remove the previous view while rechecking permissions on navigation.
-    const list=element('div',tr('Cargando…','Loading…'),'workspace');
+    const list=element('div','','workspace');
+    list.append(placeholder(tr('Cargando…','Loading…'),next==='home'?'desk':'list'));
     body.replaceChildren(list);
     const retry=error=>{
       list.replaceChildren(tool('reload',tr('Reintentar','Retry'),()=>dashboard(next)));

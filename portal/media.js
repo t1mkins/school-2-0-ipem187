@@ -72,6 +72,7 @@ export function newsMedia({storage,element,icon,tr}) {
   async function imageIn(target,item,alt) {
     const image=element('img');
     image.alt=alt;
+    image.className='photo-pending';
     target.replaceChildren(image);
     const entry=item.published?publicPhoto(item):null;
     let localUrl;
@@ -81,6 +82,7 @@ export function newsMedia({storage,element,icon,tr}) {
       if (image.parentNode!==target) return;
       image.src=url;
       await image.decode();
+      image.classList.remove('photo-pending');
     } catch {
       if (entry && image.isConnected && photos.get(item.path)===entry) discard(item.path);
       if (image.parentNode===target) target.replaceChildren(element('span',tr('Foto no disponible','Photo unavailable')));

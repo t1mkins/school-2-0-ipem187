@@ -1,3 +1,4 @@
+import {placeholder} from './loading.js';
 import {dateLabel} from './plan-public.js';
 
 export function notices({refreshSearch,course:preference,element,icon,tr,supabase,media,tool}) {
@@ -62,8 +63,8 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
     personal.hidden=true;
     if (status==='missing') return;
     if (status!=='ready') {
-      panel.append(element('p',status==='loading'?tr('Cargando avisos…','Loading notices…'):
-        tr('No se pudieron cargar los avisos.','Notices could not be loaded.')));
+      panel.append(status==='loading'?placeholder(tr('Cargando avisos…','Loading notices…')):
+        element('p',tr('No se pudieron cargar los avisos.','Notices could not be loaded.')));
       if (status==='error') panel.append(tool('reload',tr('Reintentar','Retry'),load,'text-link'));
       return;
     }

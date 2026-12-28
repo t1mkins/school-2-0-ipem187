@@ -1571,8 +1571,9 @@ function dayCard(rows, day) {
   const heading = `<h2 class="schedule-day-title">${label('days')[day]}
     <span class="schedule-day-count">${total}</span></h2>`;
   const lessons = entries.map(r => {
-    const details = r.subject && view === 'detail'
-      ? `<div class="lesson-details">${teacherLabel(r)} · ${roomLabel(r)}</div>` : '';
+    const info = r.subject && view === 'detail'
+      ? [teacherLabel(r),roomLabel(r)].filter(value=>value && value!=='—').join(' · ') : '';
+    const details = info ? `<div class="lesson-details">${info}</div>` : '';
     return `<div class="lesson-card ${r.subject ? '' : 'break-card'}">
       <span class="lesson-time">${r.time}</span>
       <div class="lesson-main"><div class="lesson-subject">${subjectLabel(r)}</div>${details}</div>

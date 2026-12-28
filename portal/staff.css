@@ -573,3 +573,16 @@ body:has(#staff[open]){overflow:hidden}
  #staff .school-form .plan-fields{grid-template-columns:1fr;gap:10px}
  #staff .school-heading h2{font-size:28px}
 }
+
+/* Keep both lines of the school name and role on one left edge. */
+.staff-head>div{display:grid;justify-items:start;row-gap:2px;text-align:left;min-width:0}
+.staff-head :is(small,#staffTitle){margin:0;padding:0;text-indent:0;line-height:1.2}
+#staff:not(.wide) .sign-in:first-child>label:first-child{margin-top:0}
+#staff:not(.wide) .sign-in .remember-device{margin:10px 0}
+#staff:not(.wide) .sign-in .actions{margin-top:12px}
+#staff .sign-in+.panel-version{margin-top:6px}
+@media(max-width:540px){
+ #staff:not(.wide):has(.sign-in) .staff-head{padding-block:10px}
+ #staff:not(.wide):has(.sign-in) #staffTitle{font-size:clamp(18px,5.5vw,25px)}
+ #staff:not(.wide) .sign-in .actions .text-link{font-size:clamp(13px,3.8vw,15px)}
+}

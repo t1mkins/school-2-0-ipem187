@@ -1,0 +1,42 @@
+.placeholder{width:100%;max-width:76ch;grid-column:1/-1}
+.placeholder>span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+.placeholder>div{display:grid;gap:12px;padding:20px 0}
+.placeholder>div+div{border-top:1px solid var(--soft)}
+.placeholder i{display:block;border-radius:6px;height:13px;width:86%}
+.placeholder i:first-child{width:31%;height:10px}
+.placeholder i:nth-child(2){width:66%;height:20px}
+.placeholder-news>div,.placeholder-story>div{padding:28px 16px;gap:18px;min-height:210px;align-content:start}
+.placeholder-news i:nth-child(2),.placeholder-story i:nth-child(2){height:28px}
+.placeholder-news i:last-child,.placeholder-story i:last-child{height:72px;mask:repeating-linear-gradient(black 0 12px,transparent 12px 24px)}
+#home .placeholder-news>div{padding:16px 0;gap:10px;min-height:84px}
+#home .placeholder-news i:nth-child(2){height:20px}
+#home .placeholder-news i:last-child{display:none}
+.placeholder-desk>div:first-child{padding:32px 8%;min-height:218px;align-content:center;gap:20px;border-radius:14px;background:#fff8dd}
+.placeholder-desk i:nth-child(2){height:32px}
+.photo-pending{visibility:hidden}
+.photo-frame:has(.photo-pending),.photo-tile:has(.photo-pending),.placeholder i,
+.launch-heading,.launch-row:before,.launch-row:after,.launch-tail div:before,.launch-tail div:after{
+ background-color:#f8e9b3;
+ background-image:linear-gradient(105deg,transparent 32%,#fff9df 49%,transparent 66%);
+ background-size:240% 100%;
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes paper-light{from{background-position:100% 0}to{background-position:0 0}}
+ @keyframes ink-in{from{opacity:0}to{opacity:1}}
+ .placeholder{animation:ink-in 150ms ease 160ms backwards}
+ .placeholder i,.photo-frame:has(.photo-pending),.photo-tile:has(.photo-pending),
+ .launch-heading,.launch-row:before,.launch-row:after,.launch-tail div:before,.launch-tail div:after{
+  animation:paper-light 1.65s ease-in-out 160ms infinite alternate
+ }
+ .feed>.news-card,.notice-board .notice-card,.workspace>:not(.placeholder),.people>.person,
+ .photo-tile img:not(.photo-pending),.photo-frame img:not(.photo-pending),.reader-page>p{
+  animation:ink-in 180ms ease-out
+ }
+}
+
+/* Date badges and the next lesson use the same paper as the weekly rows. */
+#launch[data-layout=dates] .launch-row:before{width:36px;height:32px}
+#launch[data-layout=lesson] .launch-heading{height:12px;width:36%;margin-bottom:0}
+#launch[data-layout=lesson] .launch-row:nth-last-child(3){border:0}
+#launch[data-layout=lesson] .launch-row:nth-last-child(3):before{width:72%;height:28px}
+#launch[data-layout=lesson] .launch-row:nth-last-child(3):after{display:none}

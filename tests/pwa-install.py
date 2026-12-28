@@ -80,7 +80,7 @@ def cached(page,files):
       const requests=await (await caches.open(keys[0])).keys();
       return requests.map(r=>r.url)
     }""")
-    if files is new:
+    if files is new or b'Object.entries({' in files['sw.js']:
         manifest=loads(search(rb'Object.entries\((\{.*?\})\)',files['sw.js'])[1])
         assert set(paths)=={base,*(base+k for k in manifest)}
         assert not any('/staff-' in k or '/editors-' in k for k in paths)
@@ -108,7 +108,7 @@ def install(browser,files,suffix='',count=1):
     cached(page,files)
     pages=[row for row in server.log if row[0]=='index.html']
     print(browser.browser_type.name,'old' if files is old else 'new',suffix or '/', 'html', [row[1] for row in pages], 'total',sum(row[1] for row in server.log))
-    if files is new:
+    if files is new or b'Object.entries({' in files['sw.js']:
         assert not any('/staff-' in path or '/editors-' in path for path,_,_ in server.log)
         bundles=Counter(name for name,n,_ in server.log if n and '/' in name)
         assert bundles and max(bundles.values())==1,bundles
@@ -134,7 +134,7 @@ def upgrade(page):
     # already-decoded body again. Check the real document and the cached bytes.
     assert response.from_service_worker and response.status==200
     page.wait_for_selector('.app-status',state='visible')
-    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.98.3.2'
+    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.99.3'
     page.locator('#langBtn').click()
     assert page.locator('html').get_attribute('lang')=='en'
     cached(page,new)
