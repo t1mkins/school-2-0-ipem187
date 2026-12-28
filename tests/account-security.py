@@ -37,7 +37,7 @@ window.fetch=async(input,init)=>{
       const recovery=u.searchParams.get('grant_type')==='pkce';
       if(recovery){
         audit.exchanges++;
-        if(!body.code_verifier || body.auth_code!=='test-code-for-recovery-only')return fail('flow_state_expired');
+        if(window.codeExpired || !body.code_verifier || body.auth_code!=='test-code-for-recovery-only')return fail('flow_state_expired');
       } else if(body.password==='wrong') return fail('invalid_credentials');
       const mode=recovery?'temporary-reset':body.password==='Current test password'?'verified':'main';
       return ok({access_token:mode+'-access',refresh_token:mode+'-refresh',expires_in:3600,token_type:'bearer',user});
@@ -61,13 +61,16 @@ window.fetch=async(input,init)=>{
 
 def check(engine,options,width):
     browser=engine.launch(**options)
-    ctx=browser.new_context(viewport={'width':width,'height':820},reduced_motion='reduce')
-    ctx.set_default_timeout(6000)
     errors=[]
-    ctx.route('**/*',lambda r:fixture(r,url if r.request.url.startswith('https:') else 'http://portal.example.org/',html))
-    ctx.add_init_script(mock)
-    def visit(route=url,init=''):
-        p=ctx.new_page()
+    def profile():
+        context=browser.new_context(viewport={'width':width,'height':820},reduced_motion='reduce')
+        context.set_default_timeout(6000)
+        context.route('**/*',lambda r:fixture(r,url if r.request.url.startswith('https:') else 'http://portal.example.org/',html))
+        context.add_init_script(mock)
+        return context
+    ctx=profile()
+    def visit(route=url,init='',context=ctx):
+        p=context.new_page()
         p.on('pageerror',lambda e:errors.append(str(e)))
         if init:p.add_init_script(init)
         p.goto(route)
@@ -88,11 +91,24 @@ def check(engine,options,width):
     assert p.evaluate('audit.challenge && audit.requests===1') and p.evaluate('audit.redirect')==url
     snap(p,'sent')
     callback=url+'?code='+code
+    # A different browser profile has no verifier. The original request
+    # must still work in the browser that requested the recovery email.
+    other=profile()
+    wrong_browser=visit(callback,context=other)
+    expect(wrong_browser.locator('#staff')).to_contain_text('Pedí uno nuevo')
+    assert wrong_browser.url==url
+    assert wrong_browser.evaluate('audit.updates===0 && audit.exchanges===0 && audit.privateReads===0')
+    other.close()
     reset=visit(callback)
     expect(reset.locator('[name=password]')).to_be_visible()
     snap(reset,'reset')
     assert reset.url==url
     assert reset.evaluate("audit.privateReads===0 && audit.exchanges===1 && !JSON.stringify(localStorage).includes('temporary-reset')")
+    for name in ('password','repeat'):
+        reset.fill('[name='+name+']','Short test')
+    reset.click('#staff [type=submit]')
+    expect(reset.locator('.password-quality')).to_have_attribute('data-level','1')
+    assert reset.evaluate('audit.updates===0')
     reset.fill('[name=password]','aaaaaaaaaaaa')
     reset.fill('[name=repeat]','aaaaaaaaaaaa')
     reset.click('#staff [type=submit]')
@@ -112,6 +128,25 @@ def check(engine,options,width):
         assert invalid.url==url
         assert invalid.evaluate('audit.updates===0 && audit.exchanges===0')
         invalid.close()
+    p.reload()
+    send(p)
+    expect(p.locator('.return-login')).to_be_visible()
+    expired=visit(callback,'window.codeExpired=true')
+    expect(expired.locator('#staff')).to_contain_text('Pedí uno nuevo')
+    assert expired.url==url
+    assert expired.evaluate('audit.exchanges===1 && audit.updates===0 && audit.privateReads===0')
+    expired.close()
+    p.reload()
+    send(p)
+    expect(p.locator('.return-login')).to_be_visible()
+    cancelled=visit(callback)
+    expect(cancelled.locator('[name=password]')).to_be_visible()
+    cancelled.click('#staff .exit')
+    cancelled.wait_for_function("audit.logout.includes('local')")
+    assert cancelled.evaluate("audit.updates===0 && !JSON.stringify(localStorage).includes('temporary-reset')")
+    cancelled.click('.top-entry')
+    expect(cancelled.locator('[name=secret]')).to_be_visible()
+    cancelled.close()
     p.reload()
     send(p)
     expect(p.locator('.return-login')).to_be_visible()
@@ -158,6 +193,11 @@ def check(engine,options,width):
     expect(p.locator('.session-switch')).to_have_attribute('aria-checked','true')
     p.click('.account-options button')
     p.click('.change-link')
+    for name in ('current','password','repeat'):
+        p.fill('[name='+name+']','Current test password')
+    p.click('#staff [type=submit]')
+    expect(p.locator('.feedback')).to_contain_text('different password')
+    assert p.evaluate('audit.updates===0')
     p.fill('[name=current]','wrong')
     p.fill('[name=password]','New test password phrase')
     p.fill('[name=repeat]','New test password phrase')
@@ -170,9 +210,13 @@ def check(engine,options,width):
     expect(p.locator('.feedback')).to_contain_text('Password updated')
     assert p.evaluate('audit.updates===1 && audit.authorized')
     expect(p.locator('.forgot-password')).to_have_text('Forgot your password?')
+    p.reload()
+    p.click('.top-entry')
+    expect(p.locator('[name=secret]')).to_be_visible()
+    assert p.evaluate("!JSON.stringify(localStorage).includes('Current test password') && !JSON.stringify(localStorage).includes('New test password phrase')")
     assert not errors,errors
     browser.close()
-    print('PASS',width,'recovery, isolated session, invalid and reused links, revoked role, rate limit, privacy, strength, password change, other sessions, ES/EN')
+    print('PASS',width,'recovery, isolated session, other profile, cancellation, invalid, expired and reused links, revoked role, rate limit, privacy, strength, password change, other sessions, ES/EN')
 
 with sync_playwright() as pw:
     check(pw.chromium,dict(executable_path=which('chromium')),360)
