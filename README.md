@@ -2,7 +2,7 @@
 
 **Prototipo no oficial / Unofficial prototype** · Córdoba, Argentina
 
-[План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt)
+[План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
 ## 1.98.3.2 · Carga por etapas
 

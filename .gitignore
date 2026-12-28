@@ -7,3 +7,7 @@ node_modules/
 __pycache__/
 
 portal/dist/
+
+# Recovery material belongs outside the repository.
+*.7z
+IPEM187-Recovery*
