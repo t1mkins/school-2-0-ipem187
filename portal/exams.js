@@ -5,7 +5,7 @@ const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const years = ['1','2','3','4','5','6'];
 export const examGroup = id => id.length===2 ? groupLabel(id) :
   document.documentElement.lang==='en' ? 'Year '+id : id+'° Año';
-export const examGroups = () => years.flatMap(y=>[y,y+'A',y+'B']).map(k=>[k,examGroup(k)]);
+export const examGroups = () => years.flatMap(y=>[y,...classes.filter(k=>k[0]===y)]).map(k=>[k,examGroup(k)]);
 export const examShift = (s,tr) => s==='*' ? tr('Ambos turnos','Both shifts') : label('turn'+s);
 const matchesCourse = (r,c) => c.group.startsWith(r.group) && (r.shift==='*' || r.shift===c.shift);
 export const past = item => item.date<today();
@@ -30,6 +30,8 @@ export function parseBatch(text,rows,tr) {
       fail(tr('Fecha u hora inválida.','Invalid date or time.'));
     if (!/^[1-6][AB]?$/.test(group) || !['M','T','*'].includes(shift))
       fail(tr('Revisá el curso y el turno.','Check year, division and shift.'));
+    if (group.length===2 && !classes.includes(group))
+      fail(tr('Esta división está oculta en Configuración.','This division is hidden in Settings.'));
     const row={id:newId(),date,time,group,shift,title_es,title_en,room,teacher};
     if (rows.some(r=>duplicate(r,row)) || result.some(r=>duplicate(r,row)))
       fail(tr('La mesa está repetida.','Duplicate exam.'));
@@ -166,7 +168,8 @@ export function examBoard({element,icon,tr,course}) {
       return Array.from(list.children).find(node=>node.dataset.exam===item.id);
     },
     apply(rows) {
-      source=Array.isArray(rows)?rows.slice().sort(eventOrder):rows===false?false:[];
+      if(group.length===2 && !classes.includes(group))group='';
+      source=Array.isArray(rows)?rows.filter(r=>r.group.length===1 || classes.includes(r.group)).sort(eventOrder):rows===false?false:[];
       render();
     }
   };

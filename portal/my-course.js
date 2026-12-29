@@ -129,7 +129,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
     }
     const unique=index=>[...new Set(classes.map(id=>id[index]))];
     choices('year',tr('Año','Year'),unique(0).map(y=>[y,y+tr('°','')]),initial.group[0]);
-    choices('division',tr('División','Group'),unique(1).map(d=>[d,d]),initial.group[1]);
+    const divisions=choices('division',tr('División','Group'),['A','B'].map(d=>[d,d]),initial.group[1]);
     choices('shift',tr('Turno','Shift'),['M','T'].map(s=>[s,label('turn'+s)]),initial.shift);
     const help=element('p',tr('Guardamos tu elección en este navegador. Podés cambiarla cuando quieras.',
       'Your choice is saved in this browser. You can change it anytime.'));
@@ -144,6 +144,12 @@ export function myCourse({element,icon,tr,projectUrl}) {
     const chosen=new Map();
     if (saved?.subgroup) chosen.set(saved.group+saved.shift,saved.subgroup);
     refreshChoices=()=>{
+      const year=form.elements.year.value;
+      const single=!classes.includes(year+'B');
+      const [a,b]=divisions.querySelectorAll('input');
+      if(single)a.checked=true;
+      b.disabled=single;
+      divisions.hidden=single;
       const data=new FormData(form);
       const group=data.get('year')+data.get('division');
       const turn=data.get('shift');
@@ -179,7 +185,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
     const active=!!saved;
     hero.classList.toggle('has-course',active);
     sheet.hidden=!active;
-    book.setAttribute('aria-labelledby',active?'course-day':'previewTitle');
+    book.setAttribute('aria-labelledby',hero.classList.contains('on-break')?'holiday-title':active?'course-day':'previewTitle');
     manage.className=active?'course-edit':'course-choose';
     const selected=selection();
     const caption=element('span',active?groupLabel(saved.group)+' · '+label('turn'+saved.shift):name());
@@ -318,6 +324,24 @@ export function myCourse({element,icon,tr,projectUrl}) {
   return {
     get selected(){return saved},
     listen(fn){onChange=fn},
+    divisionsChanged(){
+      const choices=classes.map(group=>[group,groupLabel(group)]);
+      for(const id of ['classSelect','quickClass']){
+        const select=byId(id);
+        if(!classes.includes(select.value))select.value=select.value[0]+'A';
+        updateOptions(select,choices);
+      }
+      if(saved && !valid(saved)){
+        // Off-shift subgroups belong to the former division, never copy them to A.
+        saved=timetableChoice={group:saved.group[0]+'A',shift:saved.shift};
+        try {localStorage.setItem(key,JSON.stringify(saved))} catch {temporary=true}
+        useSchedule('all');
+      }else renderSchedule();
+      renderPreview();
+      if(modal.open)refreshChoices();
+      render();
+      onChange();
+    },
     update(value){
       source=value;
       if (modal.open) refreshChoices();

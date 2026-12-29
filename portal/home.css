@@ -164,3 +164,20 @@
 .school-orientation{margin-bottom:22px;color:var(--wine);font-weight:500}
 .nav .brand div,.foot-brand,.staff-head>div{min-width:0;overflow-wrap:anywhere}
 .nav .brand :is(strong,span){overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+
+/* The holiday greeting replaces both the guest preview and the saved class. */
+.holiday-note{display:none}
+.on-break .planner>:not(.holiday-note,.rings,.bookmark),.no-course :is(.course-edit,.course-choose){display:none!important}
+#home .on-break .holiday-note{display:grid;justify-items:center;text-align:center;padding:8px 0 26px;gap:12px}
+#home .holiday-note h2{font-size:clamp(29px,3.3vw,46px);line-height:1.08;text-wrap:balance}
+.holiday-note p{max-width:34ch;color:var(--secondary);text-wrap:balance}
+.holiday-sun{width:132px;color:var(--wine)}
+.holiday-sun svg{display:block;width:100%}
+@media(max-width:700px){
+ #home .on-break .holiday-note{padding:2px 0 16px;gap:9px}
+ .holiday-sun{width:104px}
+ .holiday-note p{font-size:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .on-break .holiday-note{animation:page-in var(--entrance) var(--ease)}
+}

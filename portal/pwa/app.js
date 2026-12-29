@@ -183,6 +183,8 @@ export function createApp({projectUrl,element,icon,tr}) {
       const keys=['short','name','number','city','mode','profile_es','profile_en','logo'];
       if(config.mode==='maintenance')keys.push('message_es','message_en');
       next.settings=Object.fromEntries(keys.map(k=>[k,String(config[k]??'')]));
+      next.settings.holiday=config.holiday===true;
+      next.settings.single_years=config.single_years||'';
       next.settings.sections=Object.fromEntries(['news','avisos','contact','about',...Object.keys(fields)]
         .map(k=>[k,config.sections[k]!==false]));
     }

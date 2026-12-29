@@ -2,6 +2,12 @@
 
 La demo pública sigue funcionando sin conexión. La [versión conectada](../portal/README.md) se genera por separado. Las migraciones no crean usuarios ni envían invitaciones.
 
+## Vacaciones y divisiones · 1.99.5
+
+Con Configuración ya instalada, ejecutá [academic_options.sql](migrations/20261229000100_academic_options.sql) completo. Resultado esperado `academic options ready`. Conserva el control de revisión y el acceso exclusivo de administración. No reescribe datos al instalar. Si instalás desde cero, aplicá las migraciones en orden cronológico.
+
+El documento de configuración incorpora `holiday` (booleano) y `single_years` (años con una sola división, dígitos del 1 al 6 sin repetir y en orden). Por omisión se mantienen las dos divisiones y el inicio habitual. El modo mantenimiento conserva la prioridad. La selección de divisiones filtra el contenido público en la interfaz y no restringe el acceso a datos ya publicados por API. No se debe usar para ocultar información privada. Para retirar una publicación hay que hacerlo en el editor correspondiente.
+
 ## Corrección de configuración · 1.97.2
 
 En instalaciones existentes de 1.97.1 ejecutá [settings_safeupdate.sql](migrations/20261228000200_settings_safeupdate.sql). La función privada actualiza la fila con `where singleton is true`. El script conserva el modo y los permisos, verifica la definición y devuelve `settings fixed`. No desactives `safeupdate`.

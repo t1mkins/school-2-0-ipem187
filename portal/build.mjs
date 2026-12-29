@@ -56,7 +56,7 @@ template = template
 if (app) template=template.replace('</head>',`
     <meta name="ipem-project" content="IPEM_PROJECT_URL">
     <meta name="ipem-key" content="IPEM_PUBLIC_KEY">
-    <meta name="ipem-version" content="1.99.4">
+    <meta name="ipem-version" content="1.99.5">
     </head>`);
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
   if (template.split(token).length !== 2) throw new Error('Missing or duplicate configuration');
@@ -112,3 +112,5 @@ await installPage('settings-fix','20261228000200_settings_safeupdate.sql','Со�
   'Для установленной версии 1.97.1. Скрипт исправляет функцию записи, сохраняя текущий режим сайта.','settings fixed');
 await installPage('settings','20261228000100_settings.sql','Центр управления · 1.97.1',
   'Для действующей версии 1.96 с профилями и FAQ. Выполни SQL один раз в проекте школы и проверь результат settings ready. Затем обнови файлы PWA.');
+await installPage('academic-options','20261229000100_academic_options.sql','Каникулы и дивизионы · 1.99.5',
+  'Для установленного центра настроек 1.97.1 или новее. Скрипт обновляет одну функцию. Режим сайта, роли и расписание сохраняются.','academic options ready');

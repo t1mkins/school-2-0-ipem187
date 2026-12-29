@@ -11,6 +11,7 @@ const sections={
 };
 const titles={
   account:'Cuenta|Account',home:'Configuración|Settings',identity:'Identidad institucional|School identity',
+  divisions:'Cursos y divisiones|Classes and divisions',
   sections:'Secciones del sitio|Site sections',mode:'Estado del sitio|Site status',
   history:'Historial de cambios|Change history',preview:'Vista previa|Preview',publish:'Revisar cambios|Review changes',
   discard:'Descartar cambios|Discard changes',restore:'Recuperar versión|Restore version',reset:'Reiniciar demo|Reset demo'
@@ -44,6 +45,23 @@ else try {
   if (raw && Array.isArray(raw.history) && raw.live?.sections && raw.draft?.sections && ['es','en'].includes(raw.lang)) state=raw;
   localStorage.setItem(key,JSON.stringify(state));
 } catch {memory=true}
+const years=['1','2','3','4','5','6'];
+const optionsEnabled=!api || state.academicOptions===true;
+const single=v=>v.single_years||'';
+const holiday='En vacaciones|School holidays';
+const greeting='¡Felices vacaciones!|Enjoy your break!';
+const yearName=y=>t(y+'° Año|Year '+y);
+const choices=['A y B|A and B','Solo A|A only'];
+const statusName=v=>t(v.holiday && v.mode!=='maintenance'?holiday:modes[v.mode][0]);
+const needsUpdate=()=>'<p class="warning">'+t('Instalá la actualización 1.99.5 en Supabase para habilitar esta opción.|Install the 1.99.5 Supabase update to enable this option.')+'</p>';
+function normalize(){
+  if(!optionsEnabled)return;
+  for(const v of [state.live,state.draft,...state.history.map(entry=>entry.data)]){
+    v.holiday??=false;
+    v.single_years??='';
+  }
+}
+normalize();
 let work=copy(state.draft);
 const dirty=()=>!same(work,state.draft);
 const pending=()=>!same(work,state.live);
@@ -75,7 +93,7 @@ function notify(message) {
 }
 function header(){
   if(!api) document.documentElement.lang=state.lang==='es'?'es-AR':'en';
-  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.97.1</span></div></div>
+  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.5</span></div></div>
     <div class="wrap top spread"><div class="brand">${logo(api?state.live:baseline)}<div><b>${esc(api?state.live.short:baseline.short)}</b><span>${t('Administración|Administration')}</span></div></div>
     <div class="actions">${button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
     ${button('preview',icon('eye')+'<span>'+name('preview')+'</span>','preview',titles.preview)}</div></div>`;
@@ -103,7 +121,7 @@ function book(){
   return `<div class="planner"><div class="rings">${'<i></i>'.repeat(5)}</div><div class="bookmark"></div>
   <div class="book-copy"><span class="place">${icon('pin')}${esc(work.city)}</span>
   <h2>${esc(work.short)}</h2><p>${esc(work.name)}</p></div>${campus}
-  <div class="book-foot"><span>${icon('mode')}${t(modes[work.mode][0])}</span>
+  <div class="book-foot"><span>${icon('mode')}${statusName(work)}</span>
   ${button('preview',t('Ver sitio|View site')+icon('external'))}</div></div>`;
 }
 function home(){
@@ -111,7 +129,8 @@ function home(){
   <div class="list">
   ${row('identity','about',name('identity'),t('Escudo, nombre y contacto|Crest, name and contact'))}
   ${row('sections','web',name('sections'),count(work)+t(' de 8 visibles| of 8 visible'))}
-  ${row('mode','mode',name('mode'),t(modes[work.mode][0]))}
+  ${row('mode','mode',name('mode'),statusName(work))}
+  ${row('divisions','schedule',name('divisions'),optionsEnabled?(12-single(work).length)+t(' divisiones · 1° a 6°| divisions · Years 1–6'):t('Actualización requerida|Update required'))}
   ${row('history','history',name('history'),state.history.length?t('Versiones anteriores|Previous versions'):t('Versión inicial|Initial version'))}
   <div class="aux">${button('discard',icon('restore')+name('discard'))}${api?button('reload',icon('reload')+t('Actualizar|Reload')):button('reset',name('reset'))}</div>
   </div></div>`;
@@ -143,8 +162,19 @@ function refreshCount(){
   $('#count').textContent=count(work)+t(' de 8 visibles| of 8 visible');
   $('[data-act=all]').disabled=count(work)===8;
 }
+function divisions(){
+  if(!optionsEnabled)return needsUpdate();
+  return `<div class="narrow division-list">
+    <p>${t('Elegí las divisiones de cada año. Si hay una sola, se asigna A automáticamente.|Choose the divisions for each year. A is selected automatically for a single division.')}</p>
+    ${years.map(y=>`<div class="division-line" role="radiogroup" aria-label="${yearName(y)}"><b>${yearName(y)}</b>
+      ${choices.map((label,i)=>`<label><input type="radio" name="year-${y}" data-year="${y}" value="${i}" ${Number(single(work).includes(y))===i?'checked':''}><span>${t(label)}</span></label>`).reverse().join('')}
+    </div>`).join('')}
+    <p class="local">${icon('lock')}${t('Al ocultar B, se conservan sus horarios, exámenes y avisos. Volvé a elegir A y B para mostrarlos.|Hiding B keeps its lessons, exams and notices. Select A and B again to show them.')}</p>
+  </div>`;
+}
 function mode(){
   return `<div class="columns"><div><h2>${t('Acceso de visitantes|Visitor access')}</h2>
+  ${optionsEnabled?`<label class="switch holiday-toggle"><span><b>${t(holiday)}</b><small>${t('En el inicio se muestra «¡Felices vacaciones!» en lugar de las clases. Horarios sigue disponible. El mantenimiento tiene prioridad.|The home page shows “Enjoy your break!” instead of lessons. The timetable remains available. Maintenance takes priority.')}</small></span><input type="checkbox" role="switch" name="holiday" ${work.holiday?'checked':''}><i></i></label>`:needsUpdate()}
   <div role="radiogroup" aria-label="${name('mode')}" class="modes">${Object.entries(modes).map(([id,[title,desc]])=>
     `<label><input name="mode" type="radio" value="${id}" ${work.mode===id?'checked':''}><span><b>${t(title)}</b><small>${t(desc)}</small></span></label>`).join('')}</div></div>
   <section><h2>${t('Aviso de mantenimiento|Maintenance notice')}</h2>
@@ -154,15 +184,15 @@ const when=v=>v.time?new Date(v.time).toLocaleString(t('es-AR|en-GB'),{dateStyle
 function historyPage(){
   return `<div class="narrow"><h2>${t(api?'Versión publicada|Published version':'Versión activa en la demo|Active demo version')}</h2>${brand(state.live)}
   <p>${t('Al recuperar una versión, reemplazás el borrador. Podés revisarla antes de publicar.|Restoring replaces your draft. Review it before publishing.')}</p>
-  ${state.history.map((v,i)=>row('restore-'+i,'restore',when(v),esc(v.data.short)+' · '+t(modes[v.data.mode][0])+' · '+count(v.data)+'/8')).join('')||
+  ${state.history.map((v,i)=>row('restore-'+i,'restore',when(v),esc(v.data.short)+' · '+statusName(v.data)+' · '+count(v.data)+'/8')).join('')||
   '<small>'+t('Todavía no hay versiones anteriores.|No previous versions yet.')+'</small>'}</div>`;
 }
-const pages={home,identity,sections:sectionList,mode,history:historyPage,
+const pages={home,identity,divisions,sections:sectionList,mode,history:historyPage,
   account:()=>`<div class="narrow">${brand(baseline)}<p>${t('Cuenta de demostración · Administración|Demo account · Administrator')}</p>
   ${row('home','gear',name('home'),t('Administrá el portal escolar|Manage the school portal'))}</div>`};
 
 // Both directions use the same distance and time. Outgoing layers are inert snapshots.
-const levels={account:0,home:1,identity:2,sections:2,mode:2,history:2};
+const levels={account:0,home:1,identity:2,divisions:2,sections:2,mode:2,history:2};
 function swap(host,html,dir){
   if(!duration()||!dir||!host.firstElementChild){host.innerHTML=html;return}
   const prev=host.firstElementChild;
@@ -209,6 +239,9 @@ function differences(a,b){
   for(const k of Object.keys(fields)) if(a[k]!==b[k])changes.push(t(fields[k]));
   if(a.logo!==b.logo)changes.push(t('Escudo|Crest'));
   for(const k in sections)if(a.sections[k]!==b.sections[k])changes.push(name(k)+' · '+(b.sections[k]?t('Visible'):t('Oculta|Hidden')));
+  if(!!a.holiday!==!!b.holiday)changes.push(t(holiday)+' · '+t(b.holiday?'Sí|Yes':'No'));
+  for(const y of years)if(single(a).includes(y)!==single(b).includes(y))
+    changes.push(yearName(y)+' · '+t(choices[Number(single(b).includes(y))]));
   if(a.mode!==b.mode)changes.push(name('mode')+' · '+t(modes[b.mode][0]));
   return '<ul>'+changes.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 }
@@ -236,14 +269,14 @@ function visitor(){
     }else if(target==='about'){
       content=`<p>${esc(v.name)} · N° ${esc(v.number)}</p><p>${esc(v['profile_'+state.lang])}</p>`;
     }else if(api){
-      const items=api.summary(target);
+      const items=api.summary(target,single(v));
       content=items.length?items.map(x=>'<p>'+esc(x)+'</p>').join(''):
         '<p>'+t('Los contenidos publicados aparecerán al habilitar la sección.|Published content appears when this section is enabled.')+'</p>';
     }else content=v.mode==='prototype'?'<small>'+t('Ejemplo|Example')+'</small><p>'+t(examples[target])+'</p>':
       '<p>'+t('Todavía no hay contenido publicado.|Nothing published yet.')+'</p>';
     body=button('return',icon('back')+t('Inicio|Home'),'back')+'<h2>'+name(target)+'</h2>'+content;
   }else{
-    body=`<div class="visitor-heading"><h2>${esc(v.short)}</h2><p>${esc(v.city)}</p></div>
+    body=`<div class="visitor-heading"><h2>${v.holiday?t(greeting):esc(v.short)}</h2><p>${esc(v.city)}</p></div>
     <label class="search">${icon('search')}<input type="search" aria-label="${t('Buscar secciones|Search sections')}" placeholder="${t('Buscar secciones|Search sections')}" value="${esc(query)}"></label>
     <div class="results">${results(v)}</div>`;
   }
@@ -359,6 +392,7 @@ async function commit(action){
     const response=await api.write(action==='restore'?'save':action,state,doc);
     if(!main.isConnected)return;
     state={...response,lang:state.lang};
+    normalize();
     work=copy(state.draft);
     if(action==='save'||page==='home')render();else go('home');
     notify(action==='publish'?'Cambios publicados|Changes published':action==='discard'?'Borrador descartado|Draft discarded':
@@ -414,6 +448,8 @@ root.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='logo')photo(el.files[0]);
   if(el.dataset.section){work.sections[el.dataset.section]=el.checked;refreshCount()}
+  if(el.name==='holiday')work.holiday=el.checked;
+  if(el.dataset.year)work.single_years=years.filter(y=>y===el.dataset.year?el.value==='1':single(work).includes(y)).join('');
   if(el.name==='mode')work.mode=el.value;
   update();
 });

@@ -4,6 +4,12 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
+## 1.99.5 · Vacaciones y divisiones
+
+En **Cuenta → Configuración → Estado del sitio**, activá **En vacaciones** para reemplazar las clases del inicio por un saludo. Horarios sigue en el menú. En **Cursos y divisiones**, elegí **Solo A** o **A y B** para cada año. Revisá el borrador y publicá para aplicar los cambios en el portal. Se conservan los registros de las divisiones ocultas.
+
+[Actualización de Supabase](supabase/README.md) · [Обновление сайта](portal/UPDATE.ru.md)
+
 ## 1.99.4 · Respuesta al tocar
 
 Al tocar un botón o un enlace, el portal muestra una luz amarilla suave. Los botones vuelven a su tamaño al soltar. Con movimiento reducido solo cambia el color. El foco del teclado conserva el contorno bordó. [Pruebas locales](portal/README.md) · [Обновление и проверка на Android](portal/UPDATE.ru.md)

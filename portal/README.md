@@ -4,6 +4,12 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.99.5 · School holidays and class divisions
+
+Apply the academic options migration after the settings module. Build both variants with `node portal/build.mjs` and `node portal/build.mjs --pwa`. The copy helper `portal/dist/academic-options-install.html` is for the administrator only. Keep it outside the public package.
+
+Run `npm test --prefix tests`, `PWA_TEST=1 ONLY_SETTINGS=1 python tests/planner.py` and `python tests/pwa.py` locally. The browser tests use a local PGlite schema or simulated API responses. They exercise the settings draft and publication, the home page for guests and saved classes, both languages, offline restart and reconnection. For upgrades use `python tests/pwa-install.py /path/to/IPEM187-PWA-1.99.5.zip /path/to/IPEM187-PWA-1.99.4.zip`.
+
 ## 1.99.4 · Touch feedback
 
 Run `node portal/build.mjs --pwa` and `python tests/press.py` from the repository root. The test uses the same local fixtures as `tests/interface.py`. At 360 px it checks touch feedback, release and cancellation, scrolling, rapid menu toggling, keyboard focus and reduced motion in Chromium, including the settings dialog in a shadow root. Use a physical Android device to check native rendering in Chrome and the installed PWA separately.

@@ -49,6 +49,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     screen('',parent(),header,placeholder(tr('Cargando…','Loading…')));
     const state=await rpc({part,action:'read'});
     const rows=(state.draft??state.published??[]).slice().sort(order);
+    if(!classes.includes(filter.group))filter.group=filter.group[0]+'A';
     const hasDraft=state.draft!==null;
     const panel=element('div','','plan-desk');
 
@@ -117,7 +118,12 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
           group:incomplete.group,shift:incomplete.shift,day:incomplete.day,kind:'contraturno',subgroup:missing,
           start:incomplete.start,end:incomplete.end
         }),'btn primary plan-pair');
-        box.prepend(message,add);
+        if(hidden(incomplete)){
+          message.textContent=groupLabel(incomplete.group)+' · '+tr(
+            'Habilitá la división para completar el par de Contraturno antes de publicar.',
+            'Enable this division to complete the off-shift pair before publishing.');
+          box.prepend(message);
+        }else box.prepend(message,add);
       } else box.append(tool('check',publishText,()=>update('publish'),'btn primary plan-confirm'));
       screen(tr('Revisar cambios','Review changes'),box);
       backTo(reload);
@@ -133,12 +139,17 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     const count=hasDraft?tr('Borrador compartido','Shared draft'):state.published?tr('Publicado','Published'):tr('Sin publicar','Unpublished');
     panel.append(header,element('p',count+' · '+rows.length+' '+tr('registros','records'),'plan-count'),commands);
+    // Keep the complete rows array for saves, otherwise hiding B would erase its lessons.
+    const hidden=item=>item.group?.length===2 && !classes.includes(item.group);
+    if(rows.some(hidden))panel.append(element('p',tr(
+      'Se conservan los registros de divisiones ocultas. Para editarlos, habilitá la división en Configuración.',
+      'Hidden division records are kept. Enable the division in Settings to edit them.'),'team-note'));
     let archive=false;
     const matches=item=>exams?past(item)===archive:!weekly || Object.keys(filter).every(key=>filter[key]===item[key]);
     const list=element('div','','plan-list');
     const samples=element('details','','plan-examples');
     function draw() {
-      const visible=rows.filter(matches);
+      const visible=rows.filter(item=>!hidden(item) && matches(item));
       if (archive) visible.reverse();
       list.replaceChildren(...visible.map(item=>record(item)));
       if (!visible.length) list.append(element('p',archive?
@@ -192,7 +203,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     backTo(back);
     if (intent===true) formFor();
     if (intent?.id) {
-      const target=rows.find(row=>row.id===intent.id);
+      const target=rows.find(row=>row.id===intent.id && !hidden(row));
       if (target) {
         if (weekly) for (const key of Object.keys(filter)) filter[key]=target[key];
         formFor(target);
@@ -210,7 +221,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         element('p',tr('Curso 1–6 con división A o B opcional. M mañana, T tarde, * ambos. Aula y docentes opcionales.',
           'Years 1–6 with optional A or B. M morning, T afternoon, * both. Room and teachers optional.')));
       const lines=field(form,'batch',tr('Filas','Rows'),'textarea');
-      lines.placeholder='2027-03-12;08:30;2B;M;Historia;History;12;'+tr('Docente','Teacher');
+      lines.placeholder='2027-03-12;08:30;2A;M;Historia;History;12;'+tr('Docente','Teacher');
       lines.maxLength=250000;
       const note=element('p','','team-note');
       note.setAttribute('role','alert');

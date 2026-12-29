@@ -225,7 +225,7 @@ const launchLayout=location.hash==='#exams' || /^#(calendar$|month$|event-|date-
   ? 'dates' : course.selected && (!location.hash || location.hash==='#home') ? 'lesson' : 'week';
 byId('launch').dataset.layout=launchLayout;
 document.body.classList.add('site-pending');
-const site=publicSite({element,tr});
+const site=publicSite({element,tr,course});
 const app=__IPEM_APP__?createApp({projectUrl,element,icon,tr}):null;
 let finder;
 const refreshSearch=()=>finder?.refresh();

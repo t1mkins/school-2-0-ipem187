@@ -47,12 +47,13 @@ window.fetch=async (input,init)=>{
     if (title==='empty') return Response.json({schedule:[],calendar:[]});
     return Response.json({draft:'private-draft',
       settings:{mode:'prototype',short:'IPEM 187',city:'Córdoba',name:'Escuela',sections:{about:false},
-        history:'private-history',message_es:'private-message',draft:'private-settings'},
+        single_years:'6',holiday:localStorage.vacation==='yes',history:'private-history',message_es:'private-message',draft:'private-settings'},
       faq:[{id:'f',category:'portal',title_es:'¿Sin conexión?',title_en:'Offline?',detail_es:'Copia guardada',detail_en:'Saved copy',secret:'private-faq'}],
       exams:[{id:'e',group:'1A',shift:'*',date:'2098-03-09',time:'10:00',title_es:'Inglés',title_en:'English',room:'15',teacher:'',note:'private-exam'}],schedule:Array.from({length:5},(_,day)=>({
       id:'lesson'+day,group:'1A',shift:'M',start:'08:00',end:'09:00',day:String(day),kind:'lesson',
       title_es:title,title_en:'Geography',teacher:'',room:'12',extra:'private-extra'
     })).concat([
+      {id:'hide',group:'6B',shift:'T',start:'16:00',end:'17:00',day:'0',kind:'lesson',title_es:'OcultoB',title_en:'HiddenB'},
       {id:'c1',group:'6A',shift:'M',start:'13:00',end:'14:30',day:'0',kind:'contraturno',subgroup:'1',title_es:'Marco Jurídico',title_en:'Law'},
       {id:'c2',group:'6A',shift:'M',start:'13:10',end:'14:00',day:'0',kind:'contraturno',subgroup:'2',title_es:'Finanzas',title_en:'Finance'},
       {id:'p',group:'6A',shift:'M',start:'15:00',end:'16:00',day:'0',kind:'pe',title_es:'Educación Física',title_en:'Physical Education'}
@@ -120,6 +121,22 @@ def test(engine,width,url):
     await_cache="""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href);return c?await c.text():''}"""
     cache=page.evaluate(await_cache)
     assert 'Geografía' in cache and 'private-' not in cache
+    # A previously saved 6B must move to 6A without reusing an unrelated off-shift choice.
+    page.evaluate("""() => {
+        localStorage.vacation='yes';
+        const key=Object.keys(localStorage).find(k=>k.endsWith('-course'));
+        localStorage.setItem(key,JSON.stringify({group:'6B',shift:'T',subgroup:'2'}));
+    }""")
+    page.goto(url+'?holidays')
+    expect(page.locator('#holiday-title')).to_be_visible()
+    expect(page.locator('.course-sheet')).to_be_hidden()
+    expect(page.locator('#classSelect')).to_have_value('6A')
+    assert page.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.endsWith('-course'))))")==dict(group='6A',shift='T')
+    page.click('.course-edit')
+    page.locator('.course-picker [name=year][value="1"]').check()
+    page.locator('.course-picker [name=shift][value=M]').check()
+    page.click('.course-picker .primary')
+    page.wait_for_function("""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href);return c && (await c.json()).settings.holiday===true}""")
     page.close()
     ctx.set_offline(True)
     page=ctx.new_page()
@@ -133,6 +150,8 @@ def test(engine,width,url):
     page.evaluate("location.hash='about'")
     expect(page.locator('#home')).to_be_visible()
     expect(page.locator('#about')).to_be_hidden()
+    expect(page.locator('.holiday-note')).to_be_visible()
+    expect(page.locator('#classSelect option[value="6B"],.exam-filters option[value="6B"]')).to_have_count(0)
     page.evaluate("location.hash='schedule'")
     expect(page.locator('#schedule')).to_be_visible()
     snap('offline')
@@ -143,6 +162,8 @@ def test(engine,width,url):
     expect(page.locator('#faq details[open] p')).to_contain_text('Copia guardada')
     page.click('.find-trigger')
     expect(page.locator('.find-note')).to_contain_text('Sin conexión')
+    page.fill('.find-field input','ocultob')
+    expect(page.locator('.find-hit')).to_have_count(0)
     page.fill('.find-field input','geografia')
     expect(page.locator('.find-hit')).to_have_count(3)
     page.fill('.find-field input','ingles')
@@ -168,7 +189,8 @@ def test(engine,width,url):
     page.evaluate("location.hash='home'")
     expect(page.locator('.course-edit')).to_contain_text('Year 1 A')
     page.click('#langBtn')
-    page.evaluate("localStorage.mockTitle='Música'")
+    expect(page.locator('#holiday-title')).to_have_text('¡Felices vacaciones!')
+    page.evaluate("localStorage.vacation='no';localStorage.mockTitle='Música'")
     ctx.set_offline(False)
     expect(page.locator('.app-status')).to_be_hidden()
     expect(page.locator('.top-entry')).to_be_visible()

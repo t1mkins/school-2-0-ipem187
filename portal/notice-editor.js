@@ -52,7 +52,7 @@ export function noticeEditor({board,element,tr,media,tool,screen,field,submit,fe
       const back=()=>{if (canLeave()) return reload()};
       const fields=element('div','','plan-fields');
       const priority=select(fields,'priority',tr('Prioridad','Priority'),Object.entries(priorities()),doc?.priority??'info');
-      const audienceBox=select(fields,'audience',tr('Destinatarios','Audience'),audience(),doc?.audience??'all');
+      const audienceBox=select(fields,'audience',tr('Destinatarios','Audience'),audience(doc?.audience),doc?.audience??'all');
       const start=field(fields,'starts',tr('Desde','Start date'),'date',doc?.starts??state.today);
       const end=field(fields,'ends',tr('Hasta (opcional)','End (optional)'),'date',doc?.ends??'');
       end.required=false;
@@ -97,7 +97,7 @@ export function noticeEditor({board,element,tr,media,tool,screen,field,submit,fe
           const question=start.value>state.today?tr('¿Programar este aviso?','Schedule this notice?'):
             tr('¿Publicar este aviso?','Publish this notice?');
           if (action==='publish' && !confirm(question+'\n'+local(content,'title')+'\n'+
-            Object.fromEntries(audience())[content.audience]+' · '+when(content))) return;
+            Object.fromEntries(audience(content.audience))[content.audience]+' · '+when(content))) return;
           await attachments.save(content);
           return change(action,row,content);
         }

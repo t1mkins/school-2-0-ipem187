@@ -17,7 +17,12 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
     const group=[id,groupLabel(id)];
     return id[1]==='A'?[[year,tr(year+'° Año','Year '+year)],group]:[group];
   });
-  const audience=()=>[['all',tr('Toda la escuela','Whole school')],...shifts(),...groups()];
+  const audience=current=>{
+    const options=[['all',tr('Toda la escuela','Whole school')],...shifts(),...groups()];
+    if(current?.length===2 && !classes.includes(current))
+      options.push([current,groupLabel(current)+tr(' · Oculta',' · Hidden')]);
+    return options;
+  };
   function when(doc) {
     const start=dateLabel(doc.starts,{dateStyle:'medium'});
     if (!doc.ends) return tr('Desde ','From ')+start;
@@ -37,7 +42,7 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
   function meta(doc) {
     const line=element('div','','notice-meta');
     line.append(element('b',priorities()[doc.priority],'notice-tag '+doc.priority),
-      element('span',Object.fromEntries(audience())[doc.audience]));
+      element('span',Object.fromEntries(audience(doc.audience))[doc.audience]));
     return line;
   }
   const page=byId('announcements');
@@ -54,7 +59,10 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
   // Audience is a filter for public information, never an access restriction.
   const matches=target=>target==='all' || (['M','T'].includes(target)
     ? !shift || shift===target : !group || target.startsWith(group) || group.startsWith(target));
+  const active=()=>items.filter(({content})=>content.audience?.length!==2 || classes.includes(content.audience));
   function render() {
+    if(group.length===2 && !classes.includes(group))group='';
+    const visibleItems=active();
     refreshSearch();
     samples.hidden=intro.hidden=status!=='missing';
     panel.replaceChildren();
@@ -69,7 +77,7 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
       return;
     }
     const chosen=preference.selected;
-    const relevant=items.filter(({content:{audience}})=>!chosen ||
+    const relevant=visibleItems.filter(({content:{audience}})=>!chosen ||
       ['all',chosen.shift,chosen.group,chosen.group[0]].includes(audience));
     const highlights=relevant.filter(row=>featured(row.content));
     const others=chosen?relevant.filter(row=>!featured(row.content)).slice(0,3):[];
@@ -96,7 +104,7 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
       link.append(icon('avisos'),copy,icon('arrow'));
       (featured(content)?banner:personal).append(link);
     }
-    if (!items.length) {
+    if (!visibleItems.length) {
       panel.append(element('p',tr('No hay avisos vigentes.','There are no active notices.')));
       return;
     }
@@ -110,7 +118,7 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
       group=course.value;
       shift=turn.value;
       list.replaceChildren();
-      for (const {id,content} of items) {
+      for (const {id,content} of visibleItems) {
         if (!matches(content.audience)) continue;
         const card=element('article','','notice-card');
         card.id='notice-'+id;
@@ -150,7 +158,7 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
 
   return {load,render,name,local,priorities,audience,when,featured,select,meta,
     get status(){return status},
-    get active(){return status==='ready'?items:[]},
+    get active(){return status==='ready'?active():[]},
     reveal(doc){
       if (!matches(doc.audience)) { group=shift=''; render(); }
     }

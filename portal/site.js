@@ -9,9 +9,25 @@ export const siteName=()=>current.short;
 export const publicMode=()=>current.mode==='public';
 export const waiting=()=>document.body.classList.contains('site-pending');
 
-export function publicSite({element,tr}){
+// The original timetable and both lazy-loaded bundles read this same list.
+const allClasses=classes.slice();
+export function publicSite({element,tr,course}){
   const main=byId('home');
   const hero=main.querySelector('.hero');
+  const book=hero.querySelector('.planner');
+  const holiday=element('div','','holiday-note');
+  const wish=element('h2');
+  wish.id='holiday-title';
+  const message=element('p');
+  const sunrise=element('div','','holiday-sun');
+  sunrise.setAttribute('aria-hidden','true');
+  sunrise.innerHTML=`<svg viewBox="0 0 168 75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <circle cx="83" cy="46" r="27" fill="#ffce36" stroke="none"/>
+    <path d="M48 54a34 34 0 0 1 68 0M83 10V2m-23 14-5-8m-12 24-9-5m72-11 5-8m12 24 9-5M25 55h116M42 63h33m12 0h22m-49 8h35"/>
+    <path d="M121 15q6-5 11 1 4-8 12-7M14 38q7-2 10 5 6-6 12-3"/>
+  </svg>`;
+  holiday.append(sunrise,wish,message);
+  book.append(holiday);
   const offline=element('section','','maintenance wrap');
   const notice=element('p');
   const title=element('h1');
@@ -42,6 +58,9 @@ export function publicSite({element,tr}){
   }
   window.addEventListener('hashchange',()=>{if(route())displayPage()});
   function translate(){
+    wish.textContent=tr('¡Felices vacaciones!','Enjoy your break!');
+    message.textContent=tr('Que disfrutes de estos días de descanso. ¡Nos vemos a la vuelta!',
+      'We hope you have a restful holiday. See you back at school!');
     title.textContent=tr('Sitio en mantenimiento','Site under maintenance');
     notice.textContent=current['message_'+tr('es','en')]||'';
     const orientation=current['profile_'+tr('es','en')];
@@ -86,7 +105,16 @@ export function publicSite({element,tr}){
       byId(id).toggleAttribute('data-off',off);
       document.querySelectorAll('a[href="#'+id+'"]').forEach(link=>link.toggleAttribute('data-off',off));
     }
-    hero.classList.toggle('no-timetable',!visible('schedule'));
+    const onBreak=current.holiday===true && !maintenance;
+    hero.classList.toggle('on-break',onBreak);
+    hero.classList.toggle('no-timetable',!onBreak && !visible('schedule'));
+    hero.classList.toggle('no-course',!visible('schedule'));
+    const enabled=allClasses.filter(id=>id[1]==='A'||!current.single_years?.includes(id[0]));
+    if(enabled.join()!==classes.join()){
+      classes.splice(0,classes.length,...enabled);
+      course.divisionsChanged();
+    }
+    book.setAttribute('aria-labelledby',onBreak?'holiday-title':course.selected?'course-day':'previewTitle');
     main.querySelector('.feed').closest('section').toggleAttribute('data-off',!visible('news'));
     byId('agenda').closest('section').toggleAttribute('data-off',!visible('calendar'));
     main.querySelectorAll('.notice-banner,.course-notices').forEach(el=>el.toggleAttribute('data-off',!visible('avisos')));
