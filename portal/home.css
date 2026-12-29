@@ -96,6 +96,7 @@
  .mobile-dock{display:grid;position:fixed;inset:auto 0 0;z-index:4;grid-template-columns:repeat(4,1fr);background:var(--paper);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
  .mobile-dock a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:64px;font-size:12px;font-weight:500;color:var(--secondary)}
  .mobile-dock a[aria-current]{background:var(--butter);box-shadow:inset 0 3px var(--sun);color:var(--wine)}
+ .mobile-dock a[aria-current]:is(:active,[data-touch-press]){box-shadow:inset 0 3px var(--sun),var(--press-shadow)}
  footer{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
  html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
  #home .hero-grid{gap:18px;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr)}

@@ -34,6 +34,10 @@ window.fetch=async(input,init)=>{
   case 'get_school_notices':return Response.json({items:[],seconds:3600});
   case 'get_school_pages':return Response.json({contact:null,about:null});
   case 'token':return Response.json({user:{id:'test',email:'staff@example.org'},access_token:'fixture',refresh_token:'fixture',token_type:'bearer',expires_in:3600});
+  case 'manage_school_settings':{
+   const live={short:'IPEM 187',name:'School',mode:'prototype',sections:{}};
+   return Response.json({live,draft:live,history:[]});
+  }
   case 'my_staff_role':return Response.json(options.get('role'));
   case 'my_school_profile':return Response.json({revision:0});
   case 'manage_school_plan':case 'manage_school_notice':case 'manage_school_page':return Response.json({items:[],draft:null,published:null});
@@ -172,7 +176,8 @@ def check(engine,width,lang,role):
     browser.close()
     print('PASS',engine.name,width,lang,role,'loading, error, empty, public routes, search, sign-in, title, maintenance')
 
-with sync_playwright() as pw:
-    for engine,width,lang,role in [(pw.chromium,360,'es','admin'),(pw.chromium,390,'en','editor'),
-                                   (pw.firefox,1280,'en','admin'),(pw.firefox,360,'es','editor')]:
-        check(engine,width,lang,role)
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        for engine,width,lang,role in [(pw.chromium,360,'es','admin'),(pw.chromium,390,'en','editor'),
+                                       (pw.firefox,1280,'en','admin'),(pw.firefox,360,'es','editor')]:
+            check(engine,width,lang,role)

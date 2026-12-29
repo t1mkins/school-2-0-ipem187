@@ -4,6 +4,10 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.99.4 · Touch feedback
+
+Run `node portal/build.mjs --pwa` and `python tests/press.py` from the repository root. The test uses the same local fixtures as `tests/interface.py`. At 360 px it checks touch feedback, release and cancellation, scrolling, rapid menu toggling, keyboard focus and reduced motion in Chromium, including the settings dialog in a shadow root. Use a physical Android device to check native rendering in Chrome and the installed PWA separately.
+
 ## 1.99.3 · Responsive interface and loading states
 
 The planner, calendar, exam dates and next lesson share the launch layer until the visibility settings arrive. Independent feeds, attachments and staff views use local placeholders. The 160 ms visual delay for list placeholders never delays a response. Reduced motion keeps them static.
@@ -29,7 +33,7 @@ PWA_TEST=1 python tests/planner.py
 python tests/pwa.py
 python tests/pwa-install.py
 # For an upgrade test supply the configured archives in this order.
-python tests/pwa-install.py /path/to/IPEM187-PWA-1.99.3.zip /path/to/IPEM187-PWA-1.98.3.2.zip
+python tests/pwa-install.py /path/to/IPEM187-PWA-1.99.4.zip /path/to/IPEM187-PWA-1.99.3.zip
 ```
 
 Measured with `tests/pwa-install.py` using both configured ZIP files, a clean browser profile and mocked public API calls. The figures count HTTP response bodies including worker installation, with Brotli quality 5 except for PNG. API data, news attachments and HTTP headers are excluded.

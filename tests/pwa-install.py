@@ -134,7 +134,7 @@ def upgrade(page):
     # already-decoded body again. Check the real document and the cached bytes.
     assert response.from_service_worker and response.status==200
     page.wait_for_selector('.app-status',state='visible')
-    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.99.3'
+    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.99.4'
     page.locator('#langBtn').click()
     assert page.locator('html').get_attribute('lang')=='en'
     cached(page,new)

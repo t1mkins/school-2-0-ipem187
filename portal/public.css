@@ -247,7 +247,7 @@ body:has(.course-picker[open]){overflow:hidden}
  .course-picker form{padding-inline:16px}
 }
 @media(prefers-reduced-motion:no-preference){
- .course-options span{transition:background var(--feedback),border-color var(--feedback)}
+ .course-options span{transition:background var(--feedback),border-color var(--feedback),box-shadow var(--feedback)}
  .course-picker[open],.has-course :is(.course-intro,.course-sheet){animation:page-in var(--entrance) var(--ease)}
 }
 
@@ -266,5 +266,5 @@ body:has(.course-picker[open]){overflow:hidden}
 .staff-error p{margin-bottom:16px}
 .staff-error .text-link{margin-inline-start:16px}
 @media(prefers-reduced-motion:no-preference){
- .open-staff{transition:opacity var(--feedback) var(--ease),background-color var(--feedback) var(--ease)}
+ .open-staff{transition-property:opacity,background-color,transform,box-shadow}
 }

@@ -12,7 +12,7 @@
 #staff .quick-title,#staff .review-label{font-size:clamp(26px,2.2vw,34px)}
 #staff .review-label{margin-top:28px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .panel-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 28px}
-#staff .panel-quick button,.panel-row{display:flex;align-items:center;gap:12px;color:var(--wine);font-weight:500;text-align:left;transition:background .2s}
+#staff .panel-quick button,.panel-row{display:flex;align-items:center;gap:12px;color:var(--wine);font-weight:500;text-align:left;transition:background .2s,transform var(--feedback) var(--ease),box-shadow var(--feedback) var(--ease)}
 #staff .panel-quick button{min-height:68px;border:1px solid #e9d9ae;background:#fffdf7;border-radius:12px;padding:12px;font-size:17px}
 .panel-symbol,.panel-count{display:grid;place-items:center;flex:none;color:var(--wine);background:var(--butter);border-radius:12px;width:44px;height:44px}
 .panel-count{border-radius:50%;font-size:13px;height:28px;width:auto;min-width:28px;padding-inline:5px}

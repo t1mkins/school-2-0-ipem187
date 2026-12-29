@@ -4,6 +4,10 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
+## 1.99.4 · Respuesta al tocar
+
+Al tocar un botón o un enlace, el portal muestra una luz amarilla suave. Los botones vuelven a su tamaño al soltar. Con movimiento reducido solo cambia el color. El foco del teclado conserva el contorno bordó. [Pruebas locales](portal/README.md) · [Обновление и проверка на Android](portal/UPDATE.ru.md)
+
 ## 1.99.3 · Interfaz y carga de contenido
 
 El ingreso es más compacto, la cabecera identifica a Administración o Personal y el acceso en mantenimiento queda centrado. El buscador aprovecha el espacio disponible con el teclado abierto. La agenda, las publicaciones y el panel indican qué se está cargando y respetan la preferencia de movimiento reducido. No se requieren cambios en Supabase.

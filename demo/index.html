@@ -204,6 +204,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --paper:#fffdf5;
   --butter:#fff4c6;
   --sun:#ffce36;
+  --press-shadow:inset 0 0 0 50vmax rgba(255,206,54,.18);
+  -webkit-tap-highlight-color:transparent;
+  accent-color:var(--wine);
   --wine:#781333;
   --ink:#321d1a;
   --secondary:#604a3d;
@@ -221,8 +224,8 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "DM San
 .wrap{width:min(1168px,100% - 64px);margin-inline:auto}
 a{text-decoration:none;color:inherit}
 button,select{cursor:pointer;font:inherit;color:inherit;background:transparent;border:0;padding:0}
-a,button,select,label.lang{
- transition-property:background-color,color,border-color,transform;
+a,button,select,summary,label.lang,.remember-device,.invite-option{
+ transition-property:background-color,color,border-color,transform,box-shadow;
  transition-duration:var(--feedback);
  transition-timing-function:var(--ease)
 }
@@ -250,7 +253,13 @@ small,.meta{font-size:14px;line-height:20px;color:var(--muted)}
 .btn.secondary{border:1px solid var(--line)}
 .btn.secondary:hover,.menu-btn:hover,.lang:hover{background:var(--paper);border-color:var(--wine)}
 .text-link:hover,.read:hover,.foot-links a:hover,.news-card:has(.read:hover) h3{text-decoration:underline;text-underline-offset:4px}
-button:active,.btn:active{transform:scale(.98)}
+/* Use the same warm press on links and form controls without suppressing focus. */
+:is(a[href],button:enabled,select:enabled,summary,label.lang,.remember-device,.invite-option):not([aria-disabled=true]):is(:active,[data-touch-press]),
+.paper-options input:enabled:active + b,.course-options input:enabled:active + span,.course-options label[data-touch-press] span{
+ box-shadow:var(--press-shadow);
+ transition-duration:60ms
+}
+button:enabled:not([aria-disabled=true]):is(:active,[data-touch-press]),a.btn:is(:active,[data-touch-press]){transform:scale(.98)}
 main,.page,[id^="story-"],[id^="date-"]{scroll-margin-top:88px}
 
 /* Masthead */
@@ -600,7 +609,7 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
 .bookmark{transform-origin:top}
 .turns button{display:inline-flex;align-items:center;justify-content:center}
 .news-body h3,.event strong,.quick strong{transition:color var(--feedback) var(--ease)}
-.listing-item,.news-card,.paper-options b,tbody tr{transition:background-color var(--feedback) var(--ease)}
+.listing-item,.news-card,.paper-options b,tbody tr{transition:background-color var(--feedback) var(--ease),box-shadow var(--feedback) var(--ease)}
 .cal-day b{display:inline-block}
 @media(hover:hover) and (pointer:fine){
  nav a:not(.active):hover::after{transform:scaleX(.28);transition:transform var(--feedback) var(--ease)}
@@ -688,7 +697,7 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
 }
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
- button:active,.btn:active,.icon,.crest,.bookmark,.cal-day b{transform:none!important}
+ button:active,.btn:active,[data-touch-press],.icon,.crest,.bookmark,.cal-day b{transform:none!important}
 }
 /* START generated filters */
 #paper:has(#group-1A:checked) .paper-group:not(.g1A){display:none}
@@ -1693,6 +1702,39 @@ const smallScreen = matchMedia('(max-width: 1000px)');
 if (smallScreen.addEventListener) smallScreen.addEventListener('change', () => toggleMenu(false));
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// A touch can scroll or cancel without triggering CSS :active. Paint only,
+// leaving native scrolling, navigation, focus and click dispatch to the browser.
+(() => {
+  let press;
+  const passive = {capture:true, passive:true};
+  function clear() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    press.node.removeAttribute('data-touch-press');
+    press = null;
+  }
+  document.addEventListener('pointerdown', event => {
+    clear();
+    if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0) return;
+    const node = event.composedPath().find(el => el.matches?.(
+      'button,a[href],summary,select,.course-options label,.remember-device,.invite-option,.modes label,.switch'
+    ));
+    if (!node || node.matches(':disabled,[aria-disabled=true]') || node.control?.disabled) return;
+    press = {node, id:event.pointerId, start:performance.now()};
+    node.setAttribute('data-touch-press','');
+  }, passive);
+  document.addEventListener('pointerup', event => {
+    if (press?.id !== event.pointerId) return;
+    // Make even a very short tap visible. Only the paint is prolonged.
+    const remaining = 75 - (performance.now() - press.start);
+    if (remaining > 0) press.timer = setTimeout(clear, remaining);
+    else clear();
+  }, passive);
+  document.addEventListener('pointercancel', clear, passive);
+  document.addEventListener('visibilitychange', clear);
+  window.addEventListener('blur', clear);
+  window.addEventListener('pagehide', clear);
+})();
 function markEvent(target) {
   byId('eventList').querySelectorAll('article').forEach(entry => {
     entry.toggleAttribute('data-selected', entry === target);
