@@ -201,7 +201,7 @@ export function publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,
     }
     if (Array.isArray(data.schedule)) {
       hasSchedule=true;
-      const rows=data.schedule.filter(row=>classes.includes(row.group)).sort(lessonOrder).map(item=>({
+      const rows=data.schedule.filter(fitsClass).sort(lessonOrder).map(item=>({
         ...item,published:true,day:Number(item.day),subject:item.kind!=='break',
         time:timetableText(item.start+'–'+item.end)
       }));

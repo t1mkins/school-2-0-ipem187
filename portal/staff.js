@@ -9,7 +9,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
   let planner,board,schoolInfo,profiles,workspace,center,media;
   const client=auth=>createClient(projectUrl,publicKey,{auth});
   const supabase=client(device.auth);
-  const panelVersion=__IPEM_APP__?'Panel 1.99.5 · PWA':'Panel 1.99.5';
+  const panelVersion=__IPEM_APP__?'Panel 1.99.6 · PWA':'Panel 1.99.6';
   const dialog = document.querySelector('#staff');
   const title = element('h2');
   title.id='staffTitle';
@@ -1206,12 +1206,15 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
     center=schoolSettings({element,icons,tr,account,feedback,canLeave,
       rpc:args=>result(supabase.rpc('manage_school_settings',args)),
       active:()=>role==='admin'&&dialog.open&&section==='account',changed:v=>{dirty=v},
-      summary:(key,singleYears)=>{
+      summary:(key,singleYears,turns)=>{
         const sources={news:articles(),calendar:publicPlanner.events,schedule:publicPlanner.lessons,
           faq:faq.published,exams:exams.published,avisos:board.active};
         return (sources[key]||[]).filter(row=>{
           const group=row.group||row.content?.audience;
-          return group?.[1]!=='B'||!singleYears.includes(group[0]);
+          if(group?.[1]==='B' && singleYears.includes(group[0]))return false;
+          if(!group || !row.shift || row.shift==='*')return true;
+          const ids=group.length===1?[group+'A',group+'B']:[group];
+          return ids.some(id=>!(id[1]==='B' && singleYears.includes(id[0])) && (!turns[id]||turns[id]===row.shift));
         }).slice(0,3).map(row=>{
           const text=(row.content||row)['title_'+tr('es','en')];
           const when=key==='schedule'?groupLabel(row.group)+' · '+label('days')[row.day]:row.date;

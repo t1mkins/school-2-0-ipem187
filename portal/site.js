@@ -110,7 +110,11 @@ export function publicSite({element,tr,course}){
     hero.classList.toggle('no-timetable',!onBreak && !visible('schedule'));
     hero.classList.toggle('no-course',!visible('schedule'));
     const enabled=allClasses.filter(id=>id[1]==='A'||!current.single_years?.includes(id[0]));
-    if(enabled.join()!==classes.join()){
+    const overrides=value?.class_shifts??current.class_shifts??{};
+    const changedTurns=allClasses.some(id=>classShifts.get(id)!==overrides[id]);
+    if(changedTurns||enabled.join()!==classes.join()){
+      classShifts.clear();
+      for(const id of allClasses)if(['M','T'].includes(overrides[id]))classShifts.set(id,overrides[id]);
       classes.splice(0,classes.length,...enabled);
       course.divisionsChanged();
     }

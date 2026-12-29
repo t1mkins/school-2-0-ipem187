@@ -58,7 +58,8 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
   let status='loading',items=[],group='',shift='',serial=0,timer,deadline=0;
   // Audience is a filter for public information, never an access restriction.
   const matches=target=>target==='all' || (['M','T'].includes(target)
-    ? !shift || shift===target : !group || target.startsWith(group) || group.startsWith(target));
+    ? !shift || shift===target : (!group || target.startsWith(group) || group.startsWith(target)) &&
+      (!shift || classTurns(target).includes(shift)));
   const active=()=>items.filter(({content})=>content.audience?.length!==2 || classes.includes(content.audience));
   function render() {
     if(group.length===2 && !classes.includes(group))group='';
@@ -116,6 +117,10 @@ export function notices({refreshSearch,course:preference,element,icon,tr,supabas
     panel.append(filters,list);
     function draw() {
       group=course.value;
+      const turns=classTurns(group);
+      for(const option of turn.options)option.hidden=option.disabled=!!option.value && !turns.includes(option.value);
+      if(turns.length===1)turn.value=turns[0];
+      turn.disabled=turns.length===1;
       shift=turn.value;
       list.replaceChildren();
       for (const {id,content} of visibleItems) {

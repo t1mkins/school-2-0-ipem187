@@ -17,6 +17,7 @@ const {createInterface}=require('node:readline');
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261227000100_profiles.sql','utf8'));
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261228000100_settings.sql','utf8'));
   await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261229000100_academic_options.sql','utf8'));
+  await db.exec(readFileSync(__dirname+'/../supabase/migrations/20261229000200_class_shifts.sql','utf8'));
   const input=createInterface({input:process.stdin});
   console.log('ready');
   for await(const line of input) {

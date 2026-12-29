@@ -47,6 +47,9 @@ else try {
 } catch {memory=true}
 const years=['1','2','3','4','5','6'];
 const optionsEnabled=!api || state.academicOptions===true;
+const shiftsEnabled=!api || state.classShifts===true;
+const shiftNames={M:'Mañana|Morning',T:'Tarde|Afternoon','*':'Ambos|Both'};
+const turnOf=(doc,id)=>doc.class_shifts?.[id]||'*';
 const single=v=>v.single_years||'';
 const holiday='En vacaciones|School holidays';
 const greeting='¡Felices vacaciones!|Enjoy your break!';
@@ -59,6 +62,7 @@ function normalize(){
   for(const v of [state.live,state.draft,...state.history.map(entry=>entry.data)]){
     v.holiday??=false;
     v.single_years??='';
+    if(shiftsEnabled)v.class_shifts??={};
   }
 }
 normalize();
@@ -93,7 +97,7 @@ function notify(message) {
 }
 function header(){
   if(!api) document.documentElement.lang=state.lang==='es'?'es-AR':'en';
-  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.5</span></div></div>
+  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.6</span></div></div>
     <div class="wrap top spread"><div class="brand">${logo(api?state.live:baseline)}<div><b>${esc(api?state.live.short:baseline.short)}</b><span>${t('Administración|Administration')}</span></div></div>
     <div class="actions">${button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
     ${button('preview',icon('eye')+'<span>'+name('preview')+'</span>','preview',titles.preview)}</div></div>`;
@@ -162,14 +166,29 @@ function refreshCount(){
   $('#count').textContent=count(work)+t(' de 8 visibles| of 8 visible');
   $('[data-act=all]').disabled=count(work)===8;
 }
+function shiftRow(y,division){
+  const id=y+division;
+  const hidden=division==='B' && single(work).includes(y);
+  return `<div class="class-turn${hidden?' collapsed':''}" ${hidden?'inert':''}>
+    <div class="shift-options" role="radiogroup" aria-label="${t('Turno de |Shift for ')+id}">
+      <strong>${id}</strong>
+      ${Object.entries(shiftNames).map(([k,text])=>`<label>
+        <input type="radio" name="turn-${id}" data-class-turn="${id}" value="${k}" ${turnOf(work,id)===k?'checked':''}>
+        <span>${t(text)}</span></label>`).join('')}
+    </div></div>`;
+}
 function divisions(){
   if(!optionsEnabled)return needsUpdate();
   return `<div class="narrow division-list">
-    <p>${t('Elegí las divisiones de cada año. Si hay una sola, se asigna A automáticamente.|Choose the divisions for each year. A is selected automatically for a single division.')}</p>
-    ${years.map(y=>`<div class="division-line" role="radiogroup" aria-label="${yearName(y)}"><b>${yearName(y)}</b>
-      ${choices.map((label,i)=>`<label><input type="radio" name="year-${y}" data-year="${y}" value="${i}" ${Number(single(work).includes(y))===i?'checked':''}><span>${t(label)}</span></label>`).reverse().join('')}
+    <p>${t('Elegí las divisiones y el turno habitual de cada curso. Si hay una sola división, es A.|Choose each class’s divisions and regular shift. A single division is always A.')}</p>
+    ${shiftsEnabled?'':`<p class="warning">${t('Instalá la actualización 1.99.6 en Supabase para elegir los turnos.|Install the 1.99.6 Supabase update to choose shifts.')}</p>`}
+    ${years.map(y=>`<div class="division-year">
+      <div class="division-line" role="radiogroup" aria-label="${yearName(y)}"><b>${yearName(y)}</b>
+        ${choices.map((label,i)=>`<label><input type="radio" name="year-${y}" data-year="${y}" value="${i}" ${Number(single(work).includes(y))===i?'checked':''}><span>${t(label)}</span></label>`).reverse().join('')}
+      </div>
+      ${shiftsEnabled?shiftRow(y,'A')+shiftRow(y,'B'):''}
     </div>`).join('')}
-    <p class="local">${icon('lock')}${t('Al ocultar B, se conservan sus horarios, exámenes y avisos. Volvé a elegir A y B para mostrarlos.|Hiding B keeps its lessons, exams and notices. Select A and B again to show them.')}</p>
+    <p class="local">${icon('lock')}${t('Los horarios de los turnos y divisiones que ocultes se conservan. Volvé a habilitarlos para mostrarlos.|Hidden shifts and divisions keep their timetables. Enable them again to show them.')}</p>
   </div>`;
 }
 function mode(){
@@ -242,6 +261,9 @@ function differences(a,b){
   if(!!a.holiday!==!!b.holiday)changes.push(t(holiday)+' · '+t(b.holiday?'Sí|Yes':'No'));
   for(const y of years)if(single(a).includes(y)!==single(b).includes(y))
     changes.push(yearName(y)+' · '+t(choices[Number(single(b).includes(y))]));
+  for(const y of years)for(const id of [y+'A',y+'B']){
+    if(turnOf(a,id)!==turnOf(b,id))changes.push(id+' · '+t('Turno|Shift')+' · '+t(shiftNames[turnOf(b,id)]));
+  }
   if(a.mode!==b.mode)changes.push(name('mode')+' · '+t(modes[b.mode][0]));
   return '<ul>'+changes.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 }
@@ -269,7 +291,7 @@ function visitor(){
     }else if(target==='about'){
       content=`<p>${esc(v.name)} · N° ${esc(v.number)}</p><p>${esc(v['profile_'+state.lang])}</p>`;
     }else if(api){
-      const items=api.summary(target,single(v));
+      const items=api.summary(target,single(v),v.class_shifts||{});
       content=items.length?items.map(x=>'<p>'+esc(x)+'</p>').join(''):
         '<p>'+t('Los contenidos publicados aparecerán al habilitar la sección.|Published content appears when this section is enabled.')+'</p>';
     }else content=v.mode==='prototype'?'<small>'+t('Ejemplo|Example')+'</small><p>'+t(examples[target])+'</p>':
@@ -449,7 +471,20 @@ root.addEventListener('change',e=>{
   if(el.id==='logo')photo(el.files[0]);
   if(el.dataset.section){work.sections[el.dataset.section]=el.checked;refreshCount()}
   if(el.name==='holiday')work.holiday=el.checked;
-  if(el.dataset.year)work.single_years=years.filter(y=>y===el.dataset.year?el.value==='1':single(work).includes(y)).join('');
+  if(el.dataset.year){
+    work.single_years=years.filter(y=>y===el.dataset.year?el.value==='1':single(work).includes(y)).join('');
+    const row=el.closest('.division-year').querySelector('.class-turn:last-child');
+    if(row){
+      row.inert=el.value==='1';
+      row.classList.toggle('collapsed',row.inert);
+    }
+  }
+  if(el.dataset.classTurn){
+    const id=el.dataset.classTurn;
+    if(el.value==='*')delete work.class_shifts[id];
+    else work.class_shifts[id]=el.value;
+    work.class_shifts=Object.fromEntries(Object.entries(work.class_shifts).sort());
+  }
   if(el.name==='mode')work.mode=el.value;
   update();
 });

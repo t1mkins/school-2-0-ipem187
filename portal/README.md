@@ -4,6 +4,12 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.99.6 · Regular shifts by division
+
+Apply the class shifts migration after 1.99.5, then run `node portal/build.mjs` and `node portal/build.mjs --pwa`. The separate copy helper is `portal/dist/class-shifts-install.html`. Keep it out of the site package.
+
+Run `npm test --prefix tests`, `PWA_TEST=1 ONLY_SETTINGS=1 python tests/planner.py`, `python tests/my-course.py` and `python tests/pwa.py` to exercise drafts, staff permissions, editing, saved classes, PE, off-shift groups and offline startup. Check the upgrade with `python tests/pwa-install.py /path/to/IPEM187-PWA-1.99.6.zip /path/to/IPEM187-PWA-1.99.5.zip`.
+
 ## 1.99.5 · School holidays and class divisions
 
 Apply the academic options migration after the settings module. Build both variants with `node portal/build.mjs` and `node portal/build.mjs --pwa`. The copy helper `portal/dist/academic-options-install.html` is for the administrator only. Keep it outside the public package.

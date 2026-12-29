@@ -646,6 +646,8 @@ nav a:is(:active,:focus-visible) .icon,.quick a:is(:active,:focus-visible) .icon
  .turns button:not(.selected):hover{background:transparent;color:var(--wine)}
 }
 
+.turns.fixed-shift::before{display:none}
+.turns.fixed-shift button.selected{background:var(--butter);color:var(--wine);opacity:1;cursor:default}
 @keyframes page-in{
  from{opacity:.25;transform:translateY(8px)}
  to{opacity:1;transform:none}
@@ -1414,6 +1416,17 @@ const translations = {
 };
 // Identificadores estables para los filtros y las dos vistas.
 const classes = Array.from({length: 6}, (_, i) => [`${i+1}A`, `${i+1}B`]).reduce((all, pair) => all.concat(pair), []);
+// One set of regular shifts for the timetable, saved class and staff editors.
+// A year-wide exam may address both divisions. * always covers all active shifts.
+const classShifts = new Map();
+function classTurns(group = '') {
+  return ['M','T'].filter(turn => classes.some(id =>
+    id.startsWith(group) && (!classShifts.has(id) || classShifts.get(id) === turn)));
+}
+function fitsClass(row) {
+  const turns = classTurns(row.group);
+  return row.shift === '*' ? turns.length > 0 : turns.includes(row.shift);
+}
 const subjects = {
   language: ['Lengua y Literatura', 'Language and Literature'],
   maths: ['Matemática', 'Mathematics'],
@@ -1526,10 +1539,13 @@ function updateOptions(select, options) {
 
 function renderPreview() {
   const group = byId('quickClass').value;
-  const available = schedule.filter(r => r.group === group && r.subject);
+  const available = schedule.filter(r => r.group === group && r.subject && fitsClass(r));
   const first = available[0];
   const lessons = available.filter(r => r.shift === first.shift && r.day === first.day);
-  if (!schedule.length || schedule[0].published) {
+  if (first && !first.published) {
+    document.querySelector('[data-i18n="previewShift"]').textContent =
+      first.shift === 'M' ? label('previewShift') : lang === 'es' ? 'Turno tarde' : 'Afternoon shift';
+  } else {
     byId('previewTitle').textContent = first ? label('days')[first.day] : groupLabel(group);
     document.querySelector('[data-i18n="previewShift"]').textContent = first ? label('turn'+first.shift) : label('missingDay');
     byId('openPreview').hidden = !first;
@@ -1593,6 +1609,14 @@ function dayCard(rows, day) {
 
 function renderSchedule() {
   const group = byId('classSelect').value;
+  const turns = classTurns(group);
+  if (!turns.includes(shift)) shift = turns[0];
+  const control = byId('shiftLabel').nextElementSibling;
+  control.classList.toggle('fixed-shift', turns.length === 1);
+  for (const button of control.querySelectorAll('[data-shift]')) {
+    button.hidden = !turns.includes(button.dataset.shift);
+    button.disabled = turns.length === 1;
+  }
   if (byId('quickClass').value !== group) {
     byId('quickClass').value = group;
     renderPreview();
@@ -1632,7 +1656,7 @@ byId('quickClass').onchange = () => {
   renderSchedule();
 };
 byId('openPreview').onclick = () => {
-  const first = schedule.find(r => r.group === byId('quickClass').value && r.subject);
+  const first = schedule.find(r => r.group === byId('quickClass').value && r.subject && fitsClass(r));
   if (!first) return;
   shift = first.shift;
   view = 'detail';

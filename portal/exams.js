@@ -32,6 +32,8 @@ export function parseBatch(text,rows,tr) {
       fail(tr('Revisá el curso y el turno.','Check year, division and shift.'));
     if (group.length===2 && !classes.includes(group))
       fail(tr('Esta división está oculta en Configuración.','This division is hidden in Settings.'));
+    if(!fitsClass({group,shift}))
+      fail(tr('El turno no corresponde al curso.','The shift does not match this class.'));
     const row={id:newId(),date,time,group,shift,title_es,title_en,room,teacher};
     if (rows.some(r=>duplicate(r,row)) || result.some(r=>duplicate(r,row)))
       fail(tr('La mesa está repetida.','Duplicate exam.'));
@@ -169,7 +171,7 @@ export function examBoard({element,icon,tr,course}) {
     },
     apply(rows) {
       if(group.length===2 && !classes.includes(group))group='';
-      source=Array.isArray(rows)?rows.filter(r=>r.group.length===1 || classes.includes(r.group)).sort(eventOrder):rows===false?false:[];
+      source=Array.isArray(rows)?rows.filter(fitsClass).sort(eventOrder):rows===false?false:[];
       render();
     }
   };

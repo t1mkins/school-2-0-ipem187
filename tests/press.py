@@ -27,6 +27,15 @@ def check(browser, reduced):
             return el.matches(':focus-visible') && getComputedStyle(el).outlineColor==='rgb(120, 19, 51)';
         }""")
 
+    def check_phase(reduced):
+        # Chromium may start a transition for native :active before pointerdown.
+        # Check each direction at the gesture boundary, not a total event count.
+        events = page.evaluate("transitions.splice(0)")
+        if reduced:
+            assert not events, events
+        else:
+            assert 'transform' in events, events
+
     def hold(selector, scroll=False):
         el = page.locator(selector).first
         expect(el).to_be_visible()
@@ -46,6 +55,8 @@ def check(browser, reduced):
         assert pressed[3] and '255, 206, 54' in pressed[1], (selector, pressed)
         if el.evaluate("el=>el.matches('button')"):
             assert pressed[2] == (idle[2] if reduced else 'matrix(0.98, 0, 0, 0.98, 0, 0)'), (selector, pressed)
+        if selector == '#menuBtn':
+            check_phase(reduced)
         if scroll:
             for offset in (40, 100, 180):
                 touch('touchMove', dict(x=x, y=y-offset))
@@ -64,7 +75,7 @@ def check(browser, reduced):
         });
     }""")
     hold('#menuBtn')
-    assert page.evaluate('transitions.length') == (0 if reduced else 2)
+    check_phase(reduced)
     hold('.top-entry')
     hold('.mobile-dock a[aria-current]')
     hold('.mobile-dock a[href="#news"]', scroll=True)

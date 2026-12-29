@@ -3,7 +3,7 @@ import {dateLabel,schoolClock} from './plan-public.js';
 // This is a browser preference, independent of staff authentication.
 export function myCourse({element,icon,tr,projectUrl}) {
   const key='ipem187-'+new URL(projectUrl).hostname+'-course';
-  const valid=value=>classes.includes(value?.group) && ['M','T'].includes(value.shift);
+  const valid=value=>classes.includes(value?.group) && classTurns(value.group).includes(value.shift);
   let saved=null,temporary=false;
   try {
     const value=JSON.parse(localStorage.getItem(key));
@@ -130,7 +130,7 @@ export function myCourse({element,icon,tr,projectUrl}) {
     const unique=index=>[...new Set(classes.map(id=>id[index]))];
     choices('year',tr('Año','Year'),unique(0).map(y=>[y,y+tr('°','')]),initial.group[0]);
     const divisions=choices('division',tr('División','Group'),['A','B'].map(d=>[d,d]),initial.group[1]);
-    choices('shift',tr('Turno','Shift'),['M','T'].map(s=>[s,label('turn'+s)]),initial.shift);
+    const shifts=choices('shift',tr('Turno','Shift'),['M','T'].map(s=>[s,label('turn'+s)]),initial.shift);
     const help=element('p',tr('Guardamos tu elección en este navegador. Podés cambiarla cuando quieras.',
       'Your choice is saved in this browser. You can change it anytime.'));
     const confirm=element('button',tr('Guardar mi curso','Save my class'),'btn primary');
@@ -150,9 +150,14 @@ export function myCourse({element,icon,tr,projectUrl}) {
       if(single)a.checked=true;
       b.disabled=single;
       divisions.hidden=single;
-      const data=new FormData(form);
-      const group=data.get('year')+data.get('division');
-      const turn=data.get('shift');
+      const group=year+form.elements.division.value;
+      const turns=classTurns(group);
+      for(const input of shifts.querySelectorAll('input')){
+        input.disabled=!turns.includes(input.value);
+        input.parentElement.hidden=input.disabled;
+        if(turns.length===1)input.checked=!input.disabled;
+      }
+      const turn=form.elements.shift.value;
       const pair=classSubjects(group,turn);
       extra.replaceChildren();
       if (pair.length!==2) return;
@@ -332,8 +337,9 @@ export function myCourse({element,icon,tr,projectUrl}) {
         updateOptions(select,choices);
       }
       if(saved && !valid(saved)){
-        // Off-shift subgroups belong to the former division, never copy them to A.
-        saved=timetableChoice={group:saved.group[0]+'A',shift:saved.shift};
+        // A subgroup belongs to a particular division and regular shift.
+        const group=classes.includes(saved.group)?saved.group:saved.group[0]+'A';
+        saved=timetableChoice={group,shift:classShifts.get(group)||saved.shift};
         try {localStorage.setItem(key,JSON.stringify(saved))} catch {temporary=true}
         useSchedule('all');
       }else renderSchedule();

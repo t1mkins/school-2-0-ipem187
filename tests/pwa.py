@@ -47,7 +47,7 @@ window.fetch=async (input,init)=>{
     if (title==='empty') return Response.json({schedule:[],calendar:[]});
     return Response.json({draft:'private-draft',
       settings:{mode:'prototype',short:'IPEM 187',city:'Córdoba',name:'Escuela',sections:{about:false},
-        single_years:'6',holiday:localStorage.vacation==='yes',history:'private-history',message_es:'private-message',draft:'private-settings'},
+        single_years:'6',class_shifts:{'6A':'M','3B':'T'},holiday:localStorage.vacation==='yes',history:'private-history',message_es:'private-message',draft:'private-settings'},
       faq:[{id:'f',category:'portal',title_es:'¿Sin conexión?',title_en:'Offline?',detail_es:'Copia guardada',detail_en:'Saved copy',secret:'private-faq'}],
       exams:[{id:'e',group:'1A',shift:'*',date:'2098-03-09',time:'10:00',title_es:'Inglés',title_en:'English',room:'15',teacher:'',note:'private-exam'}],schedule:Array.from({length:5},(_,day)=>({
       id:'lesson'+day,group:'1A',shift:'M',start:'08:00',end:'09:00',day:String(day),kind:'lesson',
@@ -131,7 +131,7 @@ def test(engine,width,url):
     expect(page.locator('#holiday-title')).to_be_visible()
     expect(page.locator('.course-sheet')).to_be_hidden()
     expect(page.locator('#classSelect')).to_have_value('6A')
-    assert page.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.endsWith('-course'))))")==dict(group='6A',shift='T')
+    assert page.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.endsWith('-course'))))")==dict(group='6A',shift='M')
     page.click('.course-edit')
     page.locator('.course-picker [name=year][value="1"]').check()
     page.locator('.course-picker [name=shift][value=M]').check()
@@ -171,7 +171,10 @@ def test(engine,width,url):
     expect(page.locator('#exams .find-target')).to_contain_text('Inglés')
     page.evaluate("location.hash='schedule'")
 
+    page.select_option('#classSelect','3B')
+    expect(page.locator('[data-shift=M]')).to_be_hidden()
     page.select_option('#classSelect','6A')
+    expect(page.locator('[data-shift=T]')).to_be_hidden()
     page.select_option('#subgroupSelect','2')
     expect(page.locator('#scheduleCards')).to_contain_text('Finanzas')
     expect(page.locator('#scheduleCards')).to_contain_text('Educación Física')

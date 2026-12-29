@@ -11,7 +11,19 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
   const sameClass=(a,b)=>a.group===b.group && a.shift===b.shift;
   const filter={group:'1A',shift:'M',day:'0'};
   const groups=()=>classes.map(id=>[id,groupLabel(id)]);
-  const shifts=()=>['M','T'].map(id=>[id,label('turn'+id)]);
+  function shiftChoices(group,exam=false){
+    const turns=classTurns(group);
+    if(exam && turns.length===2)turns.unshift('*');
+    return turns.map(id=>[id,examShift(id,tr)]);
+  }
+  function updateShift(pick,group,exam=false){
+    const selected=pick.value;
+    const choices=shiftChoices(group,exam);
+    pick.replaceChildren(...choices.map(([value,text])=>new Option(text,value)));
+    if(choices.some(([id])=>id===selected))pick.value=selected;
+    pick.disabled=choices.length===1;
+    return pick.value;
+  }
   const days=()=>label('days').map((day,i)=>[String(i),day]);
   function select(host,key,caption,options,value) {
     const wrap=element('label',caption);
@@ -50,6 +62,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const state=await rpc({part,action:'read'});
     const rows=(state.draft??state.published??[]).slice().sort(order);
     if(!classes.includes(filter.group))filter.group=filter.group[0]+'A';
+    filter.shift=classShifts.get(filter.group)||filter.shift;
     const hasDraft=state.draft!==null;
     const panel=element('div','','plan-desk');
 
@@ -120,8 +133,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         }),'btn primary plan-pair');
         if(hidden(incomplete)){
           message.textContent=groupLabel(incomplete.group)+' · '+tr(
-            'Habilitá la división para completar el par de Contraturno antes de publicar.',
-            'Enable this division to complete the off-shift pair before publishing.');
+            'Habilitá el turno y la división para completar el par de Contraturno antes de publicar.',
+            'Enable the shift and division to complete the off-shift pair before publishing.');
           box.prepend(message);
         }else box.prepend(message,add);
       } else box.append(tool('check',publishText,()=>update('publish'),'btn primary plan-confirm'));
@@ -140,10 +153,10 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     const count=hasDraft?tr('Borrador compartido','Shared draft'):state.published?tr('Publicado','Published'):tr('Sin publicar','Unpublished');
     panel.append(header,element('p',count+' · '+rows.length+' '+tr('registros','records'),'plan-count'),commands);
     // Keep the complete rows array for saves, otherwise hiding B would erase its lessons.
-    const hidden=item=>item.group?.length===2 && !classes.includes(item.group);
+    const hidden=item=>(weekly||exams) && !fitsClass(item);
     if(rows.some(hidden))panel.append(element('p',tr(
-      'Se conservan los registros de divisiones ocultas. Para editarlos, habilitá la división en Configuración.',
-      'Hidden division records are kept. Enable the division in Settings to edit them.'),'team-note'));
+      'Se conservan los registros ocultos. Para editarlos, habilitá el turno y la división en Configuración.',
+      'Hidden records are kept. Enable the shift and division in Settings to edit them.'),'team-note'));
     let archive=false;
     const matches=item=>exams?past(item)===archive:!weekly || Object.keys(filter).every(key=>filter[key]===item[key]);
     const list=element('div','','plan-list');
@@ -183,9 +196,14 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     if (weekly) {
       const filters=element('div','','plan-filters');
-      for (const [key,caption,options] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],['day',label('thDay'),days()]]) {
+      for (const [key,caption,options] of [['group',label('group'),groups()],['shift',label('shift'),shiftChoices(filter.group)],['day',label('thDay'),days()]]) {
         const pick=select(filters,key,caption,options,filter[key]);
-        pick.onchange=()=>{filter[key]=pick.value;draw()};
+        if(key==='shift')pick.disabled=options.length===1;
+        pick.onchange=()=>{
+          filter[key]=pick.value;
+          if(key==='group')filter.shift=updateShift(filters.querySelector('[name=shift]'),pick.value);
+          draw();
+        };
       }
       panel.append(filters);
     }
@@ -267,11 +285,13 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
           input('time',tr('Hora de Córdoba','Córdoba time'),'time');
           inputs.group=select(head,'group',label('group'),examGroups(),item.group??'1');
           inputs.shift=select(head,'shift',label('shift'),['*','M','T'].map(k=>[k,examShift(k,tr)]),item.shift??'*');
+          inputs.group.onchange=()=>updateShift(inputs.shift,inputs.group.value,true);
+          inputs.group.onchange();
           input('room',tr('Aula (opcional)','Room (optional)'),'text',true,40);
           input('teacher',tr('Docentes (opcional)','Teachers (optional)'),'text',true,160);
         } else input('time',tr('Hora de Córdoba (opcional)','Córdoba time (optional)'),'time',true);
       } else {
-        for (const [key,name,choices] of [['group',label('group'),groups()],['shift',label('shift'),shifts()],
+        for (const [key,name,choices] of [['group',label('group'),groups()],['shift',label('shift'),shiftChoices(item.group??filter.group)],
           ['day',label('thDay'),days()],['kind',tr('Tipo','Type'),[['lesson',tr('Clase','Lesson')],['break',label('break')],
             ['contraturno',label('contraturno')],['pe',label('pe')]]]]) {
           inputs[key]=select(head,key,name,choices,item[key]??filter[key]??'lesson');
@@ -299,6 +319,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         const alternatives=()=>rows.filter(r=>r.kind==='contraturno' && sameClass(r,currentClass()));
         let previous;
         function configure(event) {
+          if(!event || event.target===group)updateShift(shift,group.value);
           const eligible=/^[56]/.test(group.value);
           option.disabled=option.hidden=!eligible;
           if (!eligible && kind.value==='contraturno') kind.value='lesson';
@@ -354,6 +375,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       submit(form,tr('Guardar borrador','Save draft'),()=>{
         const row=Object.fromEntries(Object.entries(inputs).map(([key,node])=>[key,node.value.trim()]));
         row.id=item.id || newId();
+        if(hidden(row))return invalid(tr('Revisá el curso y el turno en Configuración.','Check the class and shift in Settings.'));
         if (row.kind!=='contraturno') delete row.subgroup;
         if (row.kind==='pe') Object.assign(row,{title_es:'Educación Física',title_en:'Physical Education'});
         if (row.kind==='break') Object.assign(row,{title_es:'Recreo',title_en:'Break',teacher:'',room:''});

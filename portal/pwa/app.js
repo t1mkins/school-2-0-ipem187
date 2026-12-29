@@ -185,6 +185,8 @@ export function createApp({projectUrl,element,icon,tr}) {
       next.settings=Object.fromEntries(keys.map(k=>[k,String(config[k]??'')]));
       next.settings.holiday=config.holiday===true;
       next.settings.single_years=config.single_years||'';
+      next.settings.class_shifts=Object.fromEntries(Object.entries(config.class_shifts||{})
+        .filter(([id,turn])=>/^[1-6][AB]$/.test(id) && ['M','T'].includes(turn)));
       next.settings.sections=Object.fromEntries(['news','avisos','contact','about',...Object.keys(fields)]
         .map(k=>[k,config.sections[k]!==false]));
     }

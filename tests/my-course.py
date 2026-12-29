@@ -17,7 +17,8 @@ api="""window.fetch=async (input,init)=>{
     if(location.search==='?offline') return Response.json({code:'offline'},{status:500});
     const entry=(start,end,title_es,title_en,kind='lesson')=>({start,end,group:'2B',shift:'T',
       day:'0',kind,room:'22',teacher:'',title_es,title_en});
-    if(location.search==='?groups') return Response.json({calendar:[],schedule:[
+    if(location.search==='?fixed')return Response.json({settings:{sections:{},class_shifts:{'1A':'T'}},schedule:null});
+    if(location.search==='?groups') return Response.json({settings:{sections:{},class_shifts:{'5B':'T'}},calendar:[],schedule:[
       {...entry('09:00','10:00','Educación Física','Physical Education','pe'),group:'5B'},
       {...entry('14:00','15:00','Legislación','Law','contraturno'),group:'5B',subgroup:'1'},
       {...entry('14:10','15:10','Finanzas','Finance','contraturno'),group:'5B',subgroup:'2'},
@@ -136,6 +137,7 @@ def check(engine,width):
     page.goto(url+'?groups')
     page.click('.course-edit')
     pick('5')
+    expect(get('.course-picker [name=shift][value=M]')).to_be_hidden()
     page.check('.course-picker [name=subgroup][value="2"]')
     snap('groups')
     page.click('.course-picker .primary')
@@ -192,6 +194,12 @@ def check(engine,width):
     page.reload()
     expect(get('.course-choose')).to_have_text('My class')
     expect(get('#quickClass')).to_be_visible()
+    page.goto(url+'?fixed')
+    expect(get('[data-i18n=previewShift]')).to_have_text('Afternoon shift')
+    page.click('#openPreview')
+    expect(get('[data-shift=M]')).to_be_hidden()
+    expect(get('[data-shift=T]')).to_have_attribute('aria-pressed','true')
+    page.goto(url)
     page.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}})")
     page.reload()
     get('.course-choose').click()

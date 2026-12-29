@@ -4,6 +4,12 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
+## 1.99.6 · Turnos por división
+
+En **Cuenta → Configuración → Cursos y divisiones**, elegí **Mañana**, **Tarde** o **Ambos** para cada división. La elección se aplica al publicar. El turno habitual del curso no cambia la hora de Educación Física ni de Contraturno. Los registros de un turno oculto se conservan y vuelven a aparecer cuando lo habilitás.
+
+[Actualización SQL](supabase/README.md) · [Инструкция по обновлению](portal/UPDATE.ru.md)
+
 ## 1.99.5 · Vacaciones y divisiones
 
 En **Cuenta → Configuración → Estado del sitio**, activá **En vacaciones** para reemplazar las clases del inicio por un saludo. Horarios sigue en el menú. En **Cursos y divisiones**, elegí **Solo A** o **A y B** para cada año. Revisá el borrador y publicá para aplicar los cambios en el portal. Se conservan los registros de las divisiones ocultas.

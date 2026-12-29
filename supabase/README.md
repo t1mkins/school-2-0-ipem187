@@ -2,6 +2,12 @@
 
 La demo pública sigue funcionando sin conexión. La [versión conectada](../portal/README.md) se genera por separado. Las migraciones no crean usuarios ni envían invitaciones.
 
+## Turnos por división · 1.99.6
+
+Después de la versión 1.99.5, ejecutá [class_shifts.sql](migrations/20261229000200_class_shifts.sql). El resultado es `class shifts ready`. La migración reemplaza la función de escritura de Configuración sin reescribir filas existentes. Solo la administración puede guardar o publicar.
+
+La propiedad `class_shifts` asocia una división, por ejemplo `1A`, a `M` o `T`. Una clave ausente habilita ambos turnos. Las versiones anteriores que omiten la propiedad conservan los valores existentes. La configuración limita los filtros y editores del portal. No cambia horarios ni revoca el acceso por API a registros publicados.
+
 ## Vacaciones y divisiones · 1.99.5
 
 Con Configuración ya instalada, ejecutá [academic_options.sql](migrations/20261229000100_academic_options.sql) completo. Resultado esperado `academic options ready`. Conserva el control de revisión y el acceso exclusivo de administración. No reescribe datos al instalar. Si instalás desde cero, aplicá las migraciones en orden cronológico.
