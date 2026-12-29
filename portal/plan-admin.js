@@ -1,3 +1,4 @@
+import {pairedText} from './spanish.js';
 import {placeholder} from './loading.js';
 import {topics} from './faq.js';
 import {examGroup,examGroups,examShift,newId,duplicate,parseBatch,past} from './exams.js';
@@ -10,7 +11,13 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
   const subName=id=>tr('Grupo ','Group ')+id;
   const sameClass=(a,b)=>a.group===b.group && a.shift===b.shift;
   const filter={group:'1A',shift:'M',day:'0'};
-  const groups=()=>classes.map(id=>[id,groupLabel(id)]);
+  const groups=turn=>classesFor(turn).map(id=>[id,groupLabel(id)]);
+  function updateGroups(pick,turn){
+    const selected=availableClass(pick.value,turn);
+    updateOptions(pick,groups(turn));
+    pick.value=selected;
+    return selected;
+  }
   function shiftChoices(group,exam=false){
     const turns=classTurns(group);
     if(exam && turns.length===2)turns.unshift('*');
@@ -61,8 +68,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     screen('',parent(),header,placeholder(tr('Cargando…','Loading…')));
     const state=await rpc({part,action:'read'});
     const rows=(state.draft??state.published??[]).slice().sort(order);
-    if(!classes.includes(filter.group))filter.group=filter.group[0]+'A';
-    filter.shift=classShifts.get(filter.group)||filter.shift;
+    if(!classTurns().includes(filter.shift))filter.shift=classTurns()[0];
+    filter.group=availableClass(filter.group,filter.shift);
     const hasDraft=state.draft!==null;
     const panel=element('div','','plan-desk');
 
@@ -114,8 +121,6 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         for (const item of list) {
           const line=record(item);
           line.lastElementChild.remove();
-          const other=tr('en','es');
-          line.firstElementChild.append(element('p',[item['title_'+other],item['detail_'+other]].filter(Boolean).join(' · ')));
           box.append(line);
         }
       }
@@ -196,12 +201,12 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     if (weekly) {
       const filters=element('div','','plan-filters');
-      for (const [key,caption,options] of [['group',label('group'),groups()],['shift',label('shift'),shiftChoices(filter.group)],['day',label('thDay'),days()]]) {
+      for (const [key,caption,options] of [['shift',label('shift'),shiftChoices('')],['group',label('group'),groups(filter.shift)],['day',label('thDay'),days()]]) {
         const pick=select(filters,key,caption,options,filter[key]);
         if(key==='shift')pick.disabled=options.length===1;
         pick.onchange=()=>{
           filter[key]=pick.value;
-          if(key==='group')filter.shift=updateShift(filters.querySelector('[name=shift]'),pick.value);
+          if(key==='shift')filter.group=updateGroups(filters.querySelector('[name=group]'),pick.value);
           draw();
         };
       }
@@ -209,7 +214,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
     }
     panel.append(list);
     if (faq && state.published===null && hasDraft) {
-      panel.insertBefore(element('p',tr('Revisá los textos en ambos idiomas. Las preguntas se verán en el portal cuando las publiques.',
+      panel.insertBefore(element('p',tr('Revisá las preguntas y respuestas. Las preguntas se verán en el portal cuando las publiques.',
         'Check both translations. Questions appear on the portal once published.'),'team-note'),list);
     }
     if (!faq && !exams && state.published===null) {
@@ -234,12 +239,12 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       form.append(backLink(),element('p',tr(
         'Pegá filas de una planilla, sin encabezado. Separá las columnas con tabulaciones o punto y coma.',
         'Paste spreadsheet rows without a header. Use tabs or semicolons between columns.')),
-        element('p',tr('Fecha; Hora; Curso; Turno; Materia ES; Materia EN; Aula; Docentes',
-          'Date; Time; Class; Shift; Subject ES; Subject EN; Room; Teachers'),'team-note'),
+        element('p',tr('Fecha; Hora; Curso; Turno; Materia; Aula; Docentes',
+          'Date; Time; Class; Shift; Subject; Room; Teachers'),'team-note'),
         element('p',tr('Curso 1–6 con división A o B opcional. M mañana, T tarde, * ambos. Aula y docentes opcionales.',
           'Years 1–6 with optional A or B. M morning, T afternoon, * both. Room and teachers optional.')));
       const lines=field(form,'batch',tr('Filas','Rows'),'textarea');
-      lines.placeholder='2027-03-12;08:30;2A;M;Historia;History;12;'+tr('Docente','Teacher');
+      lines.placeholder='2027-03-12;08:30;2A;M;Historia;12;'+tr('Docente','Teacher');
       lines.maxLength=250000;
       const note=element('p','','team-note');
       note.setAttribute('role','alert');
@@ -271,11 +276,8 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
       if (faq) {
         head.classList.add('faq-fields');
         inputs.category=select(head,'category',tr('Categoría','Category'),Object.entries(categories),item.category??'schedule');
-        for (const locale of ['es','en']) {
-          const suffix=' · '+locale.toUpperCase();
-          input('title_'+locale,tr('Pregunta','Question')+suffix,'text',false,180).lang=locale;
-          input('detail_'+locale,tr('Respuesta','Answer')+suffix,'textarea',false,1500).lang=locale;
-        }
+        input('title_es','Pregunta','text',false,180);
+        input('detail_es','Respuesta','textarea',false,1500);
       } else if (!weekly) {
         const date=input('date',tr('Fecha','Date'),'date');
         date.min='2000-01-01';
@@ -291,7 +293,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
           input('teacher',tr('Docentes (opcional)','Teachers (optional)'),'text',true,160);
         } else input('time',tr('Hora de Córdoba (opcional)','Córdoba time (optional)'),'time',true);
       } else {
-        for (const [key,name,choices] of [['group',label('group'),groups()],['shift',label('shift'),shiftChoices(item.group??filter.group)],
+        for (const [key,name,choices] of [['shift',label('shift'),shiftChoices('')],['group',label('group'),groups(item.shift??filter.shift)],
           ['day',label('thDay'),days()],['kind',tr('Tipo','Type'),[['lesson',tr('Clase','Lesson')],['break',label('break')],
             ['contraturno',label('contraturno')],['pe',label('pe')]]]]) {
           inputs[key]=select(head,key,name,choices,item[key]??filter[key]??'lesson');
@@ -302,15 +304,11 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         input('room',label('thRoom'),'text',true,40);
         input('teacher',label('thTeacher'),'text',true,80);
       }
-      if (!faq) for (const lang of ['es','en']) {
-        const suffix=lang==='es'?' · ES':' · EN';
-        input('title_'+lang,(calendar?tr('Título','Title'):label('thSubject'))+suffix).lang=lang;
-      }
-      if (calendar) {
-        for (const lang of ['es','en']) input('detail_'+lang,tr('Descripción','Description')+' · '+lang.toUpperCase(),
-          'textarea',true,1600).lang=lang;
+      if(!faq)input('title_es',calendar?'Título':label('thSubject'));
+      if(calendar){
+        input('detail_es','Descripción','textarea',true,1600);
       } else if (weekly) {
-        const {group,shift,kind,subgroup,title_es,title_en}=inputs;
+        const {group,shift,kind,subgroup,title_es}=inputs;
         const guidance=element('p','','period-hint');
         subgroup.parentNode.after(guidance);
         const option=kind.querySelector('[value=contraturno]');
@@ -319,7 +317,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         const alternatives=()=>rows.filter(r=>r.kind==='contraturno' && sameClass(r,currentClass()));
         let previous;
         function configure(event) {
-          if(!event || event.target===group)updateShift(shift,group.value);
+          if(event?.target===shift)updateGroups(group,shift.value);
           const eligible=/^[56]/.test(group.value);
           option.disabled=option.hidden=!eligible;
           if (!eligible && kind.value==='contraturno') kind.value='lesson';
@@ -341,15 +339,13 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
           const another=split && alternatives().find(r=>r.subgroup===subgroup.value && r.id!==item.id);
           const scope=split?group.value+shift.value+subgroup.value:kind.value;
           if (previous && previous!==scope) {
-            names.set(previous,[title_es.value,title_en.value]);
+            names.set(previous,title_es.value);
             const row=split && alternatives().find(r=>r.subgroup===subgroup.value);
-            [title_es.value,title_en.value]=names.get(scope) || (row?[row.title_es,row.title_en]:['','']);
+            title_es.value=names.get(scope) ?? row?.title_es ?? '';
           }
           previous=scope;
-          for (const field of [title_es,title_en]) {
-            field.parentNode.hidden=pause || sport;
-            field.required=!pause && !sport;
-          }
+          title_es.parentNode.hidden=pause || sport;
+          title_es.required=!pause && !sport;
           for (const field of [inputs.room,inputs.teacher]) field.parentNode.hidden=pause;
           guidance.hidden=!split && !sport;
           guidance.textContent=sport?tr('Elegí el turno habitual del curso y la hora real de Educación Física. Participa todo el curso.',
@@ -379,12 +375,14 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
         if (row.kind!=='contraturno') delete row.subgroup;
         if (row.kind==='pe') Object.assign(row,{title_es:'Educación Física',title_en:'Physical Education'});
         if (row.kind==='break') Object.assign(row,{title_es:'Recreo',title_en:'Break',teacher:'',room:''});
-        if (!row.title_es || !row.title_en) return invalid(tr('Completá ambos idiomas.','Complete both languages.'));
-        if (calendar && !!row.detail_es!==!!row.detail_en) return invalid(tr('Escribí la descripción en ambos idiomas o dejá las dos en blanco.',
-          'Enter both translations of the description or leave both blank.'));
+        if (!row.title_es) return invalid('Completá el título o la materia.');
+        const splitGroup=row.kind==='contraturno';
+        const previous=splitGroup?rows.find(r=>r.kind===row.kind && sameClass(row,r) && r.subgroup===row.subgroup):item;
+        if(!['pe','break'].includes(row.kind))pairedText(row,previous?.kind===row.kind?previous:null,'title');
+        if(calendar || faq)pairedText(row,item,'detail');
         let others=rows.filter(r=>r.id!==item.id);
         if (faq) {
-          if (!row.detail_es || !row.detail_en) return invalid(tr('Completá las dos respuestas.','Complete both answers.'));
+          if (!row.detail_es) return invalid('Completá la respuesta.');
           if (others.length>=100) return invalid(tr('Máximo de 100 preguntas.','Maximum of 100 questions.'));
           if (others.some(r=>['title_es','title_en'].some(k=>r[k].trim().toLowerCase()===row[k].toLowerCase())))
             return invalid(tr('Ya existe esa pregunta.','That question already exists.'));
@@ -397,7 +395,7 @@ export function planAdmin({element,icon,tr,button,tool,screen,field,submit,feedb
           const parallel=r=>split && r.kind==='contraturno' && r.subgroup!==row.subgroup;
           if (split && others.some(r=>sameClass(row,r) && parallel(r) && ['title_es','title_en'].some(
             key=>r[key].trim().toLowerCase()===row[key].toLowerCase()))) {
-            return invalid(tr('Cada grupo necesita una materia distinta en ambos idiomas.',
+            return invalid(tr('Cada grupo necesita una materia distinta.',
               'Use different subject names for the two groups in both languages.'));
           }
           const clash=others.find(r=>sameClass(row,r) && r.day===row.day && !parallel(r) && r.start<row.end && r.end>row.start);

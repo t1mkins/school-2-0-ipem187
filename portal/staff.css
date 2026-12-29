@@ -55,7 +55,7 @@ body:has(#staff[open]){overflow:hidden}
 #staff .confirm-delete .summary{border-bottom:1px solid var(--line);padding-bottom:20px}
 #staff .confirm-delete>p{margin:16px 0}
 #staff .confirm-delete .actions{justify-content:flex-end;margin-top:24px}
-#staff .story-form{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+#staff .story-form{display:grid;grid-template-columns:minmax(0,1fr);gap:0 20px}
 #staff .story-form fieldset{border:none;min-width:0;padding:0;margin:0}
 #staff .story-form legend{color:var(--wine);font:500 25px var(--display);padding:0}
 #staff .story-form .actions{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px}
@@ -258,13 +258,7 @@ body:has(#staff[open]){overflow:hidden}
  #staff .list-heading h2{font-size:23px}
  .flight{width:37%}
 }
-.editor-languages{display:none}
 @media(max-width:640px){
- #staff .editor-languages{display:flex;gap:8px}
- #staff .editor-languages button{flex:1;padding:8px 4px;min-height:44px}
- #staff .editor-languages button[aria-pressed=true]{background:var(--sun);border-color:transparent}
- #staff .story-form[data-language=es] [data-code=en],
- #staff .story-form[data-language=en] [data-code=es],
  #staff .story-form legend{display:none}
  #staff .story-form{gap:0}
  #staff .story-form textarea{min-height:clamp(140px,25dvh,290px)}
@@ -554,7 +548,7 @@ body:has(#staff[open]){overflow:hidden}
 .school-heading small{color:var(--wine);padding:4px 10px;background:var(--butter);border-radius:6px}
 #staff .school-form .plan-fields{margin-block:0}
 .school-hint{font-size:15px}
-.school-texts{gap:0 22px}
+.school-texts{grid-template-columns:minmax(0,1fr);gap:0}
 #staff .school-form h3{margin:12px 0;color:var(--wine)}
 #staff .school-form textarea{min-height:190px}
 #staff .school-form .actions{display:flex;gap:8px;align-items:center}

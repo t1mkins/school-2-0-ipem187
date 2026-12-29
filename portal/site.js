@@ -68,7 +68,6 @@ export function publicSite({element,tr,course}){
     profile.hidden=!profile.textContent;
     empty.textContent=tr('Todavía no se publicaron datos de contacto.','Contact details have not been published yet.');
   }
-  byId('langBtn').addEventListener('click',translate);
   function apply(value){
     if(value?.sections)current={...defaults,...value};
     const maintenance=current.mode==='maintenance';

@@ -47,15 +47,15 @@ def check(engine,reduce):
     expect(page.locator('#staff [name=email]')).to_be_visible()
     page.keyboard.press('Escape')
     expect(page.locator('#staff')).to_be_hidden()
-    page.click('#langBtn')
+    expect(page.locator('#langBtn')).to_have_count(0)
     page.locator('.top-entry').click()
-    expect(page.locator('#staffTitle')).to_have_text('Staff sign-in')
+    expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
     page.click('#staff .exit')
     expect(page.locator('#staff')).to_be_hidden()
     expect(page.locator('.top-entry')).to_be_focused()
     assert not any('/editors-' in name for name in requests)
     assert requests.count(failures[0])==2
-    print('PASS',engine.name,'guest, menu reversal, CSS retry, sign-in open/close, ES/EN, focus, reduced=',reduce)
+    print('PASS',engine.name,'guest, menu reversal, CSS retry, sign-in open/close, Spanish, focus, reduced=',reduce)
     browser.close()
 
 with sync_playwright() as pw:

@@ -1,5 +1,5 @@
 """Restart a browser with the same profile, but never contact a real Auth server."""
-from pwa_assets import fixture
+from pwa_assets import fixture, wait_until
 from base64 import b64decode
 from pathlib import Path
 from json import dumps
@@ -65,7 +65,7 @@ def check(engine,options,width):
             expect(page.locator('#staffTitle')).to_have_text('Ingreso del personal')
             toggle=page.locator('[name=remember]')
             expect(toggle).to_be_visible()
-            expect(page.locator('.panel-version')).to_have_text('Panel 1.99.8'+(' · PWA' if getenv('PWA_TEST') else ''))
+            expect(page.locator('.panel-version')).to_have_text('Panel 1.99.9'+(' · PWA' if getenv('PWA_TEST') else ''))
             if toggle.is_enabled():
                 expect(toggle).to_be_checked()
                 if not remember: toggle.uncheck()
@@ -157,7 +157,7 @@ def check(engine,options,width):
         expect(p.locator('.notebook')).to_be_visible()
         p.close()
         p=visit(None)
-        p.wait_for_function('k=>!localStorage.getItem(k)',arg=session_key)
+        wait_until(p,"!localStorage.getItem("+repr(session_key)+")")
         expect(p.locator('.top-entry')).to_have_attribute('aria-label','Iniciar sesión · Personal de IPEM 187')
         assert not p.evaluate("calls.includes('submissions')")
         p.close()
@@ -166,14 +166,14 @@ def check(engine,options,width):
         expire(p)
         p.close()
         p=visit('admin','window.expired=true')
-        p.wait_for_function('k=>!localStorage.getItem(k)',arg=session_key)
+        wait_until(p,"!localStorage.getItem("+repr(session_key)+")")
         assert not p.evaluate("calls.includes('submissions')")
         p.close()
         p=visit('admin')
         login(p)
         p.close()
         p=visit('admin','window.invalidUser=true')
-        p.wait_for_function('k=>!localStorage.getItem(k)',arg=session_key)
+        wait_until(p,"!localStorage.getItem("+repr(session_key)+")")
         assert not p.evaluate("calls.includes('my_staff_role')")
         p.close()
         p=visit('admin','Object.defineProperty(window,"localStorage",{get(){throw new Error("blocked")}})')

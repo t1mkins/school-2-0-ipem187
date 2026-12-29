@@ -1,5 +1,6 @@
+import {pairedText,searchableText} from './spanish.js';
 import {createClient} from '@supabase/supabase-js';
-import {newsDesk,missingLanguages} from './news-desk.js';
+import {newsDesk} from './news-desk.js';
 import {accountSecurity} from './account-security.js';
 
 export function createStaff({placeholder,projectUrl,publicKey,device,siteName,site,tr,es,element,icons,icon,localized,titleFor,
@@ -9,7 +10,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
   let planner,board,schoolInfo,profiles,workspace,center,media;
   const client=auth=>createClient(projectUrl,publicKey,{auth});
   const supabase=client(device.auth);
-  const panelVersion=__IPEM_APP__?'Panel 1.99.8 · PWA':'Panel 1.99.8';
+  const panelVersion=__IPEM_APP__?'Panel 1.99.9 · PWA':'Panel 1.99.9';
   const dialog = document.querySelector('#staff');
   const title = element('h2');
   title.id='staffTitle';
@@ -170,7 +171,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
         ? tr('Falta la actualización de la base de datos. Aplicá delete-news.sql en Supabase.',
              'Database update required. Run delete-news.sql in Supabase.')
         : error.code==='23514'
-        ? tr('Revisá los títulos y textos en ambos idiomas.','Check both titles and both texts.')
+        ? 'Revisá el título y el texto.'
         : error.code==='P0001'
         ? tr('El registro cambió o ya no existe. Volvé a abrir el panel.','This record changed or no longer exists. Reopen the panel.')
         : accessError ? tr('Acceso denegado. Verificá tu rol.','Access denied. Check your role.')
@@ -327,7 +328,6 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
     if (!role) return;
     await profiles.load();
     if (!role) return;
-    profiles.applyLanguage();
     await dashboard(profiles.start,current);
   }
   async function openDesk() {
@@ -408,8 +408,8 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
         await checkRole(remember.checked);
       }
     },...actions);
-    const hint=link ? tr('En tu correo, mantené presionado “Accept invitation” y copiá el enlace sin abrirlo. Pegalo acá. No lo compartas.',
-      'In your email, press and hold “Accept invitation” and copy the link without opening it. Paste it here. Keep it private.')
+    const hint=link ? tr('En tu correo, mantené presionado el enlace de invitación y copiá el enlace sin abrirlo. Pegalo acá. No lo compartas.',
+      'In your email, press and hold el enlace de invitación and copy the link without opening it. Paste it here. Keep it private.')
       : code ? tr('Usá el código que recibiste por correo.','Use the code in your invitation email.')
       : '';
     form.className='sign-in';
@@ -453,21 +453,9 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
         if (!event.repeat) run(()=>saveHere(event.target));
       }
     });
-    const languages=element('div','','editor-languages');
-    form.append(languages);
-    function selectLanguage(code) {
-      form.dataset.language=code;
-      for (const tab of languages.children) tab.setAttribute('aria-pressed',String(tab.lang===code));
-    }
     const readContent=()=>Object.fromEntries(Object.entries(fields).map(([key,f])=>[key,f.value.trim()]));
     function updateChecks() {
       const content=readContent();
-      const missing=missingLanguages(content);
-      for (const tab of languages.children) {
-        const complete=!missing.includes(tab.lang);
-        tab.querySelector('svg').style.visibility=complete?'visible':'hidden';
-        tab.setAttribute('aria-label',tab.textContent+' · '+(complete?tr('Completo','Complete'):tr('Incompleto','Incomplete')));
-      }
       for (const [key,f] of Object.entries(fields)) {
         counts[key].textContent=f.value.length+' / '+f.maxLength;
         f.setCustomValidity(f.value && !f.value.trim()?tr('Escribí algo más que espacios.','Enter more than spaces.'):'');
@@ -480,11 +468,6 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
     }
     form.oninput=e=>{if (e.target.type!=='file') {dirty=true;updateChecks()}};
     form.addEventListener('mediachange',updateChecks);
-    // Reveal the first missing translation before the browser focuses its field.
-    form.addEventListener('invalid',()=>{
-      const missing=Object.values(fields).find(field=>!field.validity.valid);
-      if (missing) selectLanguage(missing.lang);
-    },true);
     const back=()=>{if (canLeave()) return dashboard(section)};
     const heading=source ? tr('Editar noticia','Edit story') : tr('Nueva noticia','New story');
     const showForm=()=>{
@@ -492,31 +475,20 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
       goBack=back;
     };
     let id=draft?.id;
-    for (const code of ['es','en']) {
-      const language=code==='es'?'Español':'English';
-      const tab=button(language,()=>selectLanguage(code),'btn secondary');
-      tab.append(icon('check'));
-      tab.lang=code;
-      languages.append(tab);
-      const pane=element('fieldset');
-      pane.dataset.code=code;
-      pane.append(element('legend',language));
-      form.append(pane);
-      for (const part of ['title','body']) {
-        const key=part+'_'+code;
-        const header=part==='title';
-        const f=field(pane,key,header?tr('Título','Title'):tr('Texto','Body'),header?'text':'textarea',source?.content[key]||'');
-        f.lang=code;
-        f.maxLength=header?180:20000;
-        fields[key]=f;
-        const count=element('small','','story-count');
-        count.setAttribute('aria-hidden','true');
-        f.before(count);
-        counts[key]=count;
-      }
+    const pane=element('fieldset');
+    pane.dataset.code='es';
+    form.append(pane);
+    for(const part of ['title','body']){
+      const key=part+'_es';
+      const header=part==='title';
+      const f=field(pane,key,header?'Título':'Texto',header?'text':'textarea',source?.content[key]||'');
+      f.maxLength=header?180:20000;
+      fields[key]=f;
+      const count=element('small','','story-count');
+      count.setAttribute('aria-hidden','true');
+      f.before(count);
+      counts[key]=count;
     }
-    const missing=draft?missingLanguages(draft.content):[];
-    selectLanguage(missing.length===1?missing[0]:es()?'es':'en');
     const readiness=element('div','','story-readiness');
     readiness.setAttribute('role','status');
     form.append(readiness);
@@ -541,6 +513,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
       if (!Object.values(content).some(Boolean) && !attachments.items.length) {
         throw {code:'empty_story'};
       }
+      pairedText(content,source?.content,'title','body');
       await attachments.save(content);
       const entry={kind:'news',content};
       if (original) Object.assign(entry,{publication_id:original.id,base_version:original.version});
@@ -578,7 +551,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
         showForm();
         dirty=changed;
         pageArea.scrollTop=scroll;
-      },matchMedia('(max-width:640px)').matches ? form.dataset.language : undefined,attachments.items);
+      },attachments.items);
       dirty=changed;
     }),button(tr('Volver','Back'),back));
     showForm();
@@ -1005,44 +978,27 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
 
   function account() {
     const profile=profiles.header(identity,roleName(),role==='admin');
-    const settings=element('div','','account-options');
-    const change=button(es()?'English':'Español',()=>{
-      document.querySelector('#langBtn').click();
-      account();
-    },'btn secondary');
-    settings.append(element('p',tr('Idioma del portal','Portal language')),change);
     const links=[];
     if(role==='admin'){
       const link=tool('gear',sectionNames().settings,center.open,'settings-link');
       link.append(icon('next'));
       links.push(link);
     }
-    screen(sectionNames().account,profile,...links,sessionSetting(),security.settings(identity,role==='admin'),settings,
+    screen(sectionNames().account,profile,...links,sessionSetting(),security.settings(identity,role==='admin'),
       tool('logout',tr('Cerrar sesión','Sign out'),endSession,'btn primary'),element('small',panelVersion,'panel-version'));
   }
 
   // A local proof only. No draft write and no request to the public feed.
-  function preview(content,back,language=es()?'es':'en',attachments=null) {
-    const picker=element('div','','proof-tabs');
+  function preview(content,back,attachments=null) {
     const article=element('article','','proof');
     const title=element('h3');
     const text=element('p');
     article.append(title);
     media.preview(article,content,attachments);
     article.insertBefore(text,article.querySelector('.story-documents'));
-    function choose(code) {
-      article.lang=code;
-      for (const item of picker.children) item.setAttribute('aria-pressed',String(item.lang===code));
-      title.textContent=content['title_'+code] || tr('Sin título','Untitled');
-      text.textContent=content['body_'+code] || tr('Falta el texto en este idioma.','No text in this language yet.');
-    }
-    for (const [code,label] of [['es','Español'],['en','English']]) {
-      const tab=button(label,()=>choose(code),'btn secondary');
-      tab.lang=code;
-      picker.append(tab);
-    }
-    choose(language);
-    screen(tr('Vista previa','Preview'),tool('back',tr('Volver','Back'),back,'back-link'),picker,article);
+    title.textContent=content.title_es || 'Sin título';
+    text.textContent=content.body_es || 'Falta el texto.';
+    screen('Vista previa',tool('back','Volver',back,'back-link'),article);
     goBack=back;
   }
 
@@ -1107,7 +1063,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
       searchText=input.value;
       const query=normalize(searchText.trim());
       const rows=group.rows.filter(row=>(section!=='draft' || desk.matches(row,draftFilter)) && (!query ||
-        Object.values(row.content).some(value=>normalize(String(value)).includes(query))));
+        searchableText(row.content).some(value=>normalize(value).includes(query))));
       items.replaceChildren(...rows.map(recordItem));
       if (!rows.length) {
         const empty=element('div','','desk-empty');

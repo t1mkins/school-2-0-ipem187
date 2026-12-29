@@ -93,7 +93,7 @@ export async function buildApp(dir,template,js,staffCSS,flight) {
   const sample=template.replace(/<script[^>]*>[\s\S]*?<\/script>/g,'')
     .replace(/<meta name="ipem-[^>]+>|<link rel="modulepreload"[^>]+>/g,'');
   add('example.html',sample,false);
-  template=template.replace(fallback,'<noscript><a class="text-link" href="./example.html#schedule">Ver ejemplo de horarios / View sample timetable</a></noscript>');
+  template=template.replace(fallback,'<noscript><a class="text-link" href="./example.html#schedule">Ver ejemplo de horarios</a></noscript>');
   // These two classic scripts share global lexical bindings with the portal.
   // Keep their order and their top-level names intact.
   const scripts=/<script id="portal-data">([\s\S]*?)<\/script>\s*<script>([\s\S]*?)<\/script>/;

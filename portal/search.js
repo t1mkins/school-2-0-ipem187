@@ -8,9 +8,8 @@ const join=parts=>parts.filter(Boolean).join(' · ');
 
 // Use the same filters as the public timetable, without changing Mi curso.
 function showLesson(row) {
-  byId('classSelect').value=row.group;
+  selectTimetable(row.group,row.shift);
   byId('daySelect').value=String(row.day);
-  shift=row.shift;
   view='detail';
   const subgroup=byId('subgroupSelect');
   subgroup.dataset.scope='';
@@ -99,8 +98,8 @@ export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,boa
     const [lessons,tests,stories,notices,events,questions]=groups;
     const add=(group,row,meta,extra=[],order='',personal=false)=>{
       const c=row.content || row;
-      const title=c[tr('title_es','title_en')] || c.title_es || c.title_en;
-      const text=fold([c.title_es,c.title_en,c.body_es,c.body_en,c.detail_es,c.detail_en,meta,
+      const title=c.title_es;
+      const text=fold([c.title_es,c.body_es,c.detail_es,meta,
         c.group,c.teacher,c.room,c.date,...extra].filter(Boolean).join(' '));
       group.rows.push({row,title,meta,text,order,personal});
     };
@@ -328,7 +327,6 @@ export function portalSearch({faq,element,icon,tr,course,publicPlanner,exams,boa
   window.addEventListener('offline',refresh);
   window.addEventListener('online',refresh);
   window.addEventListener('hashchange',()=>{if (modal.open) modal.close()});
-  byId('langBtn').addEventListener('click',translate);
   translate();
   return {refresh};
 }

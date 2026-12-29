@@ -73,9 +73,8 @@ export function myCourse({element,icon,tr,projectUrl}) {
 
   function useSchedule(day) {
     if (!saved) return;
-    byId('classSelect').value=saved.group;
+    selectTimetable(saved.group,saved.shift);
     byId('daySelect').value=day;
-    shift=saved.shift;
     byId('subgroupSelect').dataset.scope='';
     view=day==='all'?'week':'detail';
     renderSchedule();
@@ -127,10 +126,9 @@ export function myCourse({element,icon,tr,projectUrl}) {
       form.append(set);
       return set;
     }
-    const unique=index=>[...new Set(classes.map(id=>id[index]))];
-    choices('year',tr('Año','Year'),unique(0).map(y=>[y,y+tr('°','')]),initial.group[0]);
+    const shifts=choices('shift','Turno',classTurns().map(s=>[s,label('turn'+s)]),initial.shift);
+    const years=choices('year','Año',['1','2','3','4','5','6'].map(y=>[y,y+'°']),initial.group[0]);
     const divisions=choices('division',tr('División','Group'),['A','B'].map(d=>[d,d]),initial.group[1]);
-    const shifts=choices('shift',tr('Turno','Shift'),['M','T'].map(s=>[s,label('turn'+s)]),initial.shift);
     const help=element('p',tr('Guardamos tu elección en este navegador. Podés cambiarla cuando quieras.',
       'Your choice is saved in this browser. You can change it anytime.'));
     const confirm=element('button',tr('Guardar mi curso','Save my class'),'btn primary');
@@ -144,20 +142,25 @@ export function myCourse({element,icon,tr,projectUrl}) {
     const chosen=new Map();
     if (saved?.subgroup) chosen.set(saved.group+saved.shift,saved.subgroup);
     refreshChoices=()=>{
-      const year=form.elements.year.value;
-      const single=!classes.includes(year+'B');
-      const [a,b]=divisions.querySelectorAll('input');
-      if(single)a.checked=true;
-      b.disabled=single;
-      divisions.hidden=single;
-      const group=year+form.elements.division.value;
-      const turns=classTurns(group);
       for(const input of shifts.querySelectorAll('input')){
-        input.disabled=!turns.includes(input.value);
+        input.disabled=!classTurns().includes(input.value);
         input.parentElement.hidden=input.disabled;
-        if(turns.length===1)input.checked=!input.disabled;
       }
+      if(!classTurns().includes(form.elements.shift.value))shifts.querySelector('input:enabled').checked=true;
       const turn=form.elements.shift.value;
+      const active=classesFor(turn);
+      const group=availableClass(form.elements.year.value+form.elements.division.value,turn);
+      for(const input of years.querySelectorAll('input')){
+        input.disabled=!active.some(id=>id[0]===input.value);
+        input.parentElement.hidden=input.disabled;
+        input.checked=input.value===group[0];
+      }
+      for(const input of divisions.querySelectorAll('input')){
+        input.disabled=!active.includes(group[0]+input.value);
+        input.parentElement.hidden=input.disabled;
+        input.checked=input.value===group[1];
+      }
+      divisions.hidden=divisions.querySelectorAll('input:enabled').length===1 && group[1]==='A';
       const pair=classSubjects(group,turn);
       extra.replaceChildren();
       if (pair.length!==2) return;
@@ -322,7 +325,6 @@ export function myCourse({element,icon,tr,projectUrl}) {
     }
     if (!daily.length) list.append(element('p',tr('Sin clases para este día.','No lessons on this day.')));
   }
-  byId('langBtn').addEventListener('click',render);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) tick()});
   if (saved) useSchedule('all');
   render();
@@ -330,16 +332,10 @@ export function myCourse({element,icon,tr,projectUrl}) {
     get selected(){return saved},
     listen(fn){onChange=fn},
     divisionsChanged(){
-      const choices=classes.map(group=>[group,groupLabel(group)]);
-      for(const id of ['classSelect','quickClass']){
-        const select=byId(id);
-        if(!classes.includes(select.value))select.value=select.value[0]+'A';
-        updateOptions(select,choices);
-      }
       if(saved && !valid(saved)){
         // A subgroup belongs to a particular division and regular shift.
-        const group=classes.includes(saved.group)?saved.group:saved.group[0]+'A';
-        saved=timetableChoice={group,shift:classShifts.get(group)||saved.shift};
+        const turn=classTurns(saved.group[0]).includes(saved.shift)?saved.shift:classTurns(saved.group[0])[0];
+        saved=timetableChoice={group:availableClass(saved.group,turn),shift:turn};
         try {localStorage.setItem(key,JSON.stringify(saved))} catch {temporary=true}
         useSchedule('all');
       }else renderSchedule();

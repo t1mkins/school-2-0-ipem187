@@ -59,8 +59,7 @@ export function schoolSettings({element,icons,tr,rpc,account,denied,changed,canL
     host.append(shell);
     document.body.append(host);
     editor=mountSettings(root,icons,campus,{
-      summary,initial:{...snapshot,lang:tr('es','en')},changed,leave:()=>leave(),reload:()=>leave(true),
-      language:lang=>{if(tr('es','en')!==lang) byId('langBtn').click()},
+      summary,initial:{...snapshot,lang:'es'},changed,leave:()=>leave(),reload:()=>leave(true),
       async write(action,state,doc){
         try{
           const next=await rpc({action,expected:state.revision,contact_expected:state.contactRevision,

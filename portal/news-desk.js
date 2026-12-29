@@ -1,16 +1,9 @@
-// A draft can be partial. The server still validates both languages on publication.
-export function missingLanguages(content) {
-  return ['es','en'].filter(code=>['title','body'].some(part=>!String(content[part+'_'+code]??'').trim()));
-}
-
 export function newsDesk({element,icon,button,tr,titleFor,edit,dashboard}) {
   function progress(content) {
-    const missing=missingLanguages(content);
-    if (!missing.length) return tr('Listo para publicar','Ready to publish');
-    if (missing.length===2) return tr('Completar ambos idiomas','Complete both languages');
-    return missing[0]==='es'?tr('Completar español','Complete Spanish'):tr('Completar inglés','Complete English');
+    const title=content.title_es?.trim(),body=content.body_es?.trim();
+    return title && body?'Listo para publicar':!title && !body?'Faltan título y texto':title?'Falta el texto':'Falta el título';
   }
-  const complete=row=>!missingLanguages(row.content).length;
+  const complete=row=>Boolean(row.content.title_es?.trim() && row.content.body_es?.trim());
   const matches=(row,filter)=>filter==='all' || complete(row)===(filter==='ready');
   function filters(rows,initial,onChange) {
     const tabs=element('div','','draft-filters');
@@ -30,7 +23,7 @@ export function newsDesk({element,icon,button,tr,titleFor,edit,dashboard}) {
     return tabs;
   }
   function status(content) {
-    const ready=!missingLanguages(content).length;
+    const ready=complete({content});
     const note=element('span','','draft-status');
     note.dataset.ready=String(ready);
     note.append(icon(ready?'check':'edit'),progress(content));

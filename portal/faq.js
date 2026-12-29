@@ -111,7 +111,6 @@ export function faqPage({element,icon,tr}) {
     const row=target();
     if (row) reveal(row);
   },true);
-  byId('langBtn').addEventListener('click',render);
   render();
   return {
     get published(){return rows || []},

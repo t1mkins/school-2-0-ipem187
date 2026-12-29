@@ -207,10 +207,9 @@ export function publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,
       }));
       schedule.splice(0,schedule.length,...rows);
       const selected=byId('classSelect');
-      const first=rows.find(r=>r.group===selected.value && r.subject) || rows.find(r=>r.subject);
+      const first=rows.find(r=>r.shift===shift && r.subject) || rows.find(r=>r.subject);
       if (!course.selected && first && !rows.some(r=>r.group===selected.value && r.shift===shift && r.subject)) {
-        selected.value=byId('quickClass').value=first.group;
-        shift=first.shift;
+        selectTimetable(first.group,first.shift);
       }
       renderSchedule();
       renderPreview();
@@ -221,7 +220,6 @@ export function publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,
     if (calendar!==null && location.hash.startsWith('#event-') && !document.querySelector('dialog[open]')) displayPage();
   }
   captions();
-  byId('langBtn').addEventListener('click',captions);
   async function requestPlanner() {
     const request=supabase.rpc('get_school_planner');
     // A connected device may be on an unresponsive network. Use the same
@@ -268,7 +266,6 @@ export function publicPlan({site,faq,refreshSearch,course,exams,element,icon,tr,
           retry.textContent=tr('Reintentar','Retry');
         }
         translate();
-        byId('langBtn').addEventListener('click',translate);
         retry.onclick=()=>{document.querySelectorAll('.plan-unavailable').forEach(n=>n.remove());load()};
         byId(id).querySelector('.page-title').after(warning);
       }

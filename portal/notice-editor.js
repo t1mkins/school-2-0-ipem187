@@ -1,3 +1,4 @@
+import {pairedText} from './spanish.js';
 import {placeholder} from './loading.js';
 export function noticeEditor({board,element,tr,media,tool,screen,field,submit,feedback,canLeave,changed,backTo,dashboard,rpc}){
   const {load,name,local,priorities,audience,when,featured,select,meta}=board;
@@ -71,15 +72,11 @@ export function noticeEditor({board,element,tr,media,tool,screen,field,submit,fe
         element('small',tr('Fechas de Córdoba, último día incluido. Los avisos son públicos para todos.',
           'Córdoba dates include the last day. All notices are public.')),toggle,urgent);
       const texts={};
-      for (const lang of ['es','en']) {
-        form.append(element('h3',lang==='es'?tr('Español','Spanish'):tr('Inglés','English')));
-        for (const key of ['title','body']) {
-          const title=key==='title';
-          const id=key+'_'+lang;
-          texts[id]=field(form,id,title?tr('Título','Title'):tr('Mensaje','Message'),title?'text':'textarea',doc?.[id]??'');
-          texts[id].maxLength=title?180:20000;
-          texts[id].lang=lang;
-        }
+      for (const key of ['title','body']) {
+        const title=key==='title';
+        const id=key+'_es';
+        texts[id]=field(form,id,title?'Título':'Mensaje',title?'text':'textarea',doc?.[id]??'');
+        texts[id].maxLength=title?180:20000;
       }
       const attachments=media.editor(form,doc?.media);
       const error=element('p','','feedback');
@@ -88,8 +85,9 @@ export function noticeEditor({board,element,tr,media,tool,screen,field,submit,fe
       async function save(action) {
         const content={priority:priority.value,audience:audienceBox.value,pinned:pin.checked,starts:start.value,ends:end.value};
         for (const [key,node] of Object.entries(texts)) content[key]=node.value.trim();
+        pairedText(content,doc,'title','body');
         if (!start.value || Object.values(texts).some(node=>!node.value.trim())) {
-          error.textContent=tr('Completá la fecha y los textos en ambos idiomas.','Enter the start date and both translations.');
+          error.textContent='Completá la fecha, el título y el mensaje.';
         } else if (end.value && (end.value<start.value || (action==='publish' && end.value<state.today))) {
           error.textContent=tr('Revisá la fecha de finalización.','Check the end date.');
         } else {

@@ -114,7 +114,7 @@ function tool(key,text,action,cls='') {
   node.prepend(icon(key));
   return node;
 }
-const localized = (row,field) => row.content[field+(es()?'_es':'_en')] || row.content[field+(es()?'_en':'_es')];
+const localized = (row,field) => row.content[field+'_es'] || '';
 const titleFor = row => String(localized(row,'title') || tr('Sin título','Untitled'));
 
 const media=newsMedia({storage,element,icon,tr});
@@ -238,7 +238,6 @@ const reader=storyReader({element,icon,tr,media,titleFor,localized,dateFor,
   stories:()=>articles,status:()=>feedMessage,retry:refresh});
 finder=portalSearch({faq,element,icon,tr,course,publicPlanner,exams,board,reader,dateFor,
   news:()=>articles,feedStatus:()=>feedMessage});
-document.querySelector('#langBtn').addEventListener('click',renderFeed);
 renderFeed();
 
 let loading;

@@ -1,13 +1,12 @@
 /* The header controls share a 44px centre line in both languages. */
-.nav-actions :is(#langBtn,.top-entry,.find-trigger,#menuBtn){
+.nav-actions :is(.top-entry,.find-trigger,#menuBtn){
  height:44px;align-self:center;align-items:center;justify-content:center;line-height:1;padding-block:0;margin-block:0;border-radius:10px
 }
-#langBtn span{display:block;line-height:1}
 .nav-actions .top-entry{border-color:transparent}
 #menuBtn{border:0}
 .school-clock{font-variant-numeric:tabular-nums;color:var(--wine)}
 .school-clock .icon,.course-place .icon{width:16px;height:16px}
-.menu-language,.mobile-dock,#home .quick{display:none}
+.mobile-dock,#home .quick{display:none}
 #staff .account-options :is(p,.btn){margin-block:0;align-self:center}
 #staff .account-options .btn{min-height:46px;padding-block:0;line-height:1.2}
 
@@ -90,9 +89,6 @@
 }
 @media(max-width:1000px){
  .nav-actions{gap:2px}
- .menu-language{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex:none;min-height:48px;line-height:1.2;color:var(--wine);background:var(--butter);padding:0 14px;margin:8px 8px 16px;border-radius:10px}
- .menu-language strong{margin-left:auto;font-weight:500}
- .menu-language+a{border-top:1px solid var(--line);border-radius:0}
  .mobile-dock{display:grid;position:fixed;inset:auto 0 0;z-index:4;grid-template-columns:repeat(4,1fr);background:var(--paper);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
  .mobile-dock a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:64px;font-size:12px;font-weight:500;color:var(--secondary)}
  .mobile-dock a[aria-current]{background:var(--butter);box-shadow:inset 0 3px var(--sun);color:var(--wine)}
@@ -181,3 +177,5 @@
 @media(prefers-reduced-motion:no-preference){
  .on-break .holiday-note{animation:page-in var(--entrance) var(--ease)}
 }
+
+#previewClass{font-weight:600;color:var(--wine);font-size:15px;white-space:nowrap}

@@ -56,10 +56,7 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
     const crest=element('span','','crest');
     crest.setAttribute('aria-hidden','true');
     brand.prepend(crest);
-    const toggle=document.querySelector('#langBtn');
-    const language=control(tr('EN','ES'),()=>toggle.click(),'lang');
-    language.setAttribute('aria-label',toggle.getAttribute('aria-label'));
-    bar.append(back,brand,language);
+    bar.append(back,brand);
     const page=element('article','','reader-page');
     const heading=element('h1');
     heading.id='reader-title';
@@ -85,11 +82,10 @@ export function storyReader({element,icon,tr,media,titleFor,localized,dateFor,st
     end.prepend(icon('back'));
     page.append(end);
     document.title=heading.textContent+' · '+siteName();
-    const switching=reader.contains(document.activeElement) && document.activeElement.classList.contains('lang');
     reader.replaceChildren(bar,page);
     if (!reader.open) reader.showModal();
-    (switching?language:back).focus({preventScroll:true});
-    if (!switching) reader.scrollTop=0;
+    back.focus({preventScroll:true});
+    reader.scrollTop=0;
   }
 
   function sync() {

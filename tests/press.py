@@ -1,4 +1,5 @@
 """Mobile press and release in the built PWA. No external traffic."""
+from pwa_assets import wait_until
 from shutil import which
 from playwright.sync_api import expect, sync_playwright
 from interface import fixture, html, mock, url
@@ -60,7 +61,7 @@ def check(browser, reduced):
         if scroll:
             for offset in (40, 100, 180):
                 touch('touchMove', dict(x=x, y=y-offset))
-            page.wait_for_function('scrollY > 0 && !document.querySelector("[data-touch-press]")')
+            wait_until(page,'scrollY > 0 && !document.querySelector("[data-touch-press]")')
             touch('touchEnd')
             page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
         else:

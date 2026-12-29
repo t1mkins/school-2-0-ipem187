@@ -4,6 +4,14 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
+## 1.99.9 · Cursos por turno y portal en español
+
+En Inicio, usá **Mi curso** para elegir turno, año y división. En Horarios, la grilla y el detalle muestran las divisiones habilitadas para ese turno. Un cambio en **Configuración → Cursos y divisiones** se refleja al publicarlo. Ocultar una división conserva las clases guardadas.
+
+El portal conectado y el panel funcionan en español de Argentina. La escuela puede publicar sin escribir traducciones. El demo histórico en `demo/index.html` sigue separado de la PWA. Desde 1.99.8 no se necesita SQL nuevo.
+
+[Compilación y pruebas](portal/README.md) · [Проверки 1.99.9](docs/testing-1.99.9.ru.txt) · [Обновление](portal/UPDATE.ru.md)
+
 ## 1.99.8 · Seguridad antes del lanzamiento
 
 La PWA incluye una política de seguridad de contenido (CSP) y encabezados para Vercel. El portal se abre en su propia pestaña. Subí el paquete completo con su `vercel.json` cuando se autorice la publicación. Desde 1.99.7 no hace falta cambiar la base. Las pruebas se hicieron localmente.

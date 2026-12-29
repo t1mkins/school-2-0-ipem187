@@ -1,5 +1,5 @@
 """Test real Supabase JS requests on a routed HTTPS page with a fake Auth backend."""
-from pwa_assets import fixture
+from pwa_assets import fixture, wait_until
 from base64 import b64decode
 from os import getenv
 from pathlib import Path
@@ -142,7 +142,7 @@ def check(engine,options,width):
     cancelled=visit(callback)
     expect(cancelled.locator('[name=password]')).to_be_visible()
     cancelled.click('#staff .exit')
-    cancelled.wait_for_function("audit.logout.includes('local')")
+    wait_until(cancelled,"audit.logout.includes('local')")
     assert cancelled.evaluate("audit.updates===0 && !JSON.stringify(localStorage).includes('temporary-reset')")
     cancelled.click('.top-entry')
     expect(cancelled.locator('[name=secret]')).to_be_visible()
@@ -191,32 +191,32 @@ def check(engine,options,width):
     expect(p.locator('.feedback')).to_contain_text('renovación')
     assert p.evaluate('audit.logout')==['others']
     expect(p.locator('.session-switch')).to_have_attribute('aria-checked','true')
-    p.click('.account-options button')
+    expect(p.locator('.account-options button')).to_have_count(0)
     p.click('.change-link')
     for name in ('current','password','repeat'):
         p.fill('[name='+name+']','Current test password')
     p.click('#staff [type=submit]')
-    expect(p.locator('.feedback')).to_contain_text('different password')
+    expect(p.locator('.feedback')).to_contain_text('distinta de la actual')
     assert p.evaluate('audit.updates===0')
     p.fill('[name=current]','wrong')
     p.fill('[name=password]','New test password phrase')
     p.fill('[name=repeat]','New test password phrase')
     snap(p,'change')
     p.click('#staff [type=submit]')
-    expect(p.locator('.feedback')).to_contain_text('current password')
+    expect(p.locator('.feedback')).to_contain_text('contraseña actual')
     assert p.evaluate('audit.updates')==0
     p.fill('[name=current]','Current test password')
     p.click('#staff [type=submit]')
-    expect(p.locator('.feedback')).to_contain_text('Password updated')
+    expect(p.locator('.feedback')).to_contain_text('Contraseña actualizada')
     assert p.evaluate('audit.updates===1 && audit.authorized')
-    expect(p.locator('.forgot-password')).to_have_text('Forgot your password?')
+    expect(p.locator('.forgot-password')).to_have_text('¿Olvidaste tu contraseña?')
     p.reload()
     p.click('.top-entry')
     expect(p.locator('[name=secret]')).to_be_visible()
     assert p.evaluate("!JSON.stringify(localStorage).includes('Current test password') && !JSON.stringify(localStorage).includes('New test password phrase')")
     assert not errors,errors
     browser.close()
-    print('PASS',width,'recovery, isolated session, other profile, cancellation, invalid, expired and reused links, revoked role, rate limit, privacy, strength, password change, other sessions, ES/EN')
+    print('PASS',width,'recovery, isolated session, other profile, cancellation, invalid, expired and reused links, revoked role, rate limit, privacy, strength, password change, other sessions, Spanish')
 
 with sync_playwright() as pw:
     check(pw.chromium,dict(executable_path=which('chromium')),360)

@@ -10,14 +10,6 @@ export function homePage({element,icon,tr}) {
   home.append(home.querySelector('.notice'));
 
   const nav=byId('nav');
-  const langButton=byId('langBtn');
-  const language=element('button','','menu-language');
-  language.type='button';
-  language.onclick=()=>{
-    langButton.click();
-    byId('menuBtn').focus({preventScroll:true});
-  };
-  nav.prepend(language);
   const dock=element('div','','mobile-dock');
   dock.setAttribute('role','navigation');
   const items=['home','schedule','calendar','news'].map(id=>{
@@ -31,9 +23,6 @@ export function homePage({element,icon,tr}) {
   function translate() {
     dock.setAttribute('aria-label',tr('Accesos rápidos','Shortcuts'));
     for (const {link,id,target} of items) link.replaceChildren(icon(id),label(target.querySelector('span').dataset.i18n));
-    language.replaceChildren(langButton.querySelector('svg').cloneNode(true),tr('Idioma','Language'),
-      element('strong',tr('English','Español')));
-    language.setAttribute('aria-label',langButton.getAttribute('aria-label'));
   }
   function highlight() {
     for (const {link,target} of items) {
@@ -41,7 +30,6 @@ export function homePage({element,icon,tr}) {
       else link.removeAttribute('aria-current');
     }
   }
-  langButton.addEventListener('click',translate);
   new MutationObserver(highlight).observe(nav,{subtree:true,attributeFilter:['aria-current']});
   translate();
   highlight();

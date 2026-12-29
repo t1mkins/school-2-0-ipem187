@@ -29,6 +29,12 @@ const fields={
   profile_en:'Orientación · Inglés|Specialization · English',message_es:'Aviso · Español|Notice · Spanish',
   message_en:'Aviso · Inglés|Notice · English'
 };
+if(api){
+  delete fields.profile_en;
+  delete fields.message_en;
+  fields.profile_es='Orientación';
+  fields.message_es='Aviso';
+}
 const baseline={
   short:'IPEM 187',name:'José Américo Malanca',number:'187',city:'Córdoba, Argentina',address:'',phone:'',email:'',
   instagram:'',facebook:'',profile_es:'Economía',profile_en:'Economics',logo:'',
@@ -83,7 +89,7 @@ let page='home',panel='',selected=0,variant='work',target='',query='',returnFocu
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 const duration=()=>calm.matches?0:250;
 function persist() {
-  if(api){api.language(state.lang);return}
+  if(api)return;
   try {localStorage.setItem(key,JSON.stringify(state)); memory=false}
   catch {memory=true}
 }
@@ -100,9 +106,9 @@ function notify(message) {
 }
 function header(){
   if(!api) document.documentElement.lang=state.lang==='es'?'es-AR':'en';
-  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.8</span></div></div>
+  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.9</span></div></div>
     <div class="wrap top spread"><div class="brand">${logo(api?state.live:baseline)}<div><b>${esc(api?state.live.short:baseline.short)}</b><span>${t('Administración|Administration')}</span></div></div>
-    <div class="actions">${button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
+    <div class="actions">${api?'':button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
     ${button('preview',icon('eye')+'<span>'+name('preview')+'</span>','preview',titles.preview)}</div></div>`;
 }
 function footer(){
@@ -154,7 +160,7 @@ function identity(){
   ${button('photo',icon('picture')+t('Cambiar escudo|Change crest'),'outline')}
   ${work.logo?button('remove',icon('restore')+t('Usar original|Use original')):'<small>PNG, JPG, WebP · 5 MB</small>'}
   </div></div><div class="pair">${field('short',true)}${field('number',true)}</div>${field('name',true)}
-  <h2>${t('Orientación|Specialization')}</h2>${field('profile_es')}${field('profile_en')}</section>
+  <h2>${t('Orientación|Specialization')}</h2>${field('profile_es')}${api?'':field('profile_en')}</section>
   <section><h2>${name('contact')}</h2>${field('city',true)}${field('address')}${field('phone',false,'tel')}${field('email',false,'email')}
   <h2>${t('Redes sociales|Social media')}</h2>${field('instagram',false,'url','https://…')}${field('facebook',false,'url','https://…')}</section></div>`;
 }
@@ -218,7 +224,7 @@ function mode(){
   <div role="radiogroup" aria-label="${name('mode')}" class="modes">${Object.entries(modes).filter(([id])=>optionsEnabled||id!=='holiday').map(([id,[title,desc]])=>
     `<label><input name="mode" type="radio" value="${id}" ${currentMode(work)===id?'checked':''}><span><b>${t(title)}</b><small>${t(desc)}</small></span></label>`).join('')}</div></div>
   <section><h2>${t('Aviso de mantenimiento|Maintenance notice')}</h2>
-  ${field('message_es',true)}${field('message_en',true)}<small>${t('Se muestra únicamente durante el mantenimiento.|Shown only during maintenance.')}</small></section></div>`;
+  ${field('message_es',true)}${api?'':field('message_en',true)}<small>${t('Se muestra únicamente durante el mantenimiento.|Shown only during maintenance.')}</small></section></div>`;
 }
 const when=v=>v.time?new Date(v.time).toLocaleString(t('es-AR|en-GB'),{dateStyle:'medium',timeStyle:'short'}):t('Versión inicial|Initial version');
 function historyPage(){

@@ -19,11 +19,12 @@ export function parseBatch(text,rows,tr) {
   for (const [i,line] of text.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     const values=line.split(line.includes('\t')?'\t':';').map(v=>v.trim());
-    const [date,time,group,shift,title_es,title_en,room='',teacher='']=values;
+    const [date,time,group,shift,title_es,room='',teacher='']=values;
+    const title_en=title_es;
     const fail=msg=>{throw new Error(tr('Fila ','Row ')+(i+1)+' · '+msg)};
-    if (values.length<6 || values.length>8 || !title_es || !title_en || title_es.length>120 ||
-        title_en.length>120 || room.length>40 || teacher.length>160)
-      fail(tr('Revisá las columnas y los dos nombres de la materia.','Check the columns and both subject names.'));
+    if (values.length<5 || values.length>7 || !title_es || title_es.length>120 ||
+        room.length>40 || teacher.length>160)
+      fail('Revisá las columnas y el nombre de la materia.');
     const stamp=Date.parse(date+'T12:00:00Z');
     if (!/^20\d\d-\d\d-\d\d$/.test(date) || !Number.isFinite(stamp) ||
         new Date(stamp).toISOString().slice(0,10)!==date || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
@@ -84,7 +85,7 @@ export function examBoard({element,icon,tr,course}) {
     const shown=(source||[]).filter(r=>past(r)===archive && (!date || date===r.date) &&
       (!group || (group==='mine'? course.selected && matchesCourse(r,course.selected) :
         r.group.startsWith(group) || group.startsWith(r.group))) &&
-      (!q || [r.title_es,r.title_en].some(s=>fold(s).includes(q))));
+      (!q || fold(r.title_es).includes(q)));
     if (archive) shown.reverse();
     count.textContent=(archive?tr('Archivo','Archive'):tr('Próximas mesas','Upcoming exams'))+' · '+shown.length;
     list.replaceChildren(...shown.map((r,i)=>row(r,!archive && i===0)));
@@ -153,7 +154,6 @@ export function examBoard({element,icon,tr,course}) {
     draw();
   }
   const follow=()=>{group=course.selected?'mine':'';render()};
-  byId('langBtn').addEventListener('click',render);
   let day=today();
   function rollover() { if (today()!==day) {day=today();render()} }
   document.addEventListener('visibilitychange',rollover);

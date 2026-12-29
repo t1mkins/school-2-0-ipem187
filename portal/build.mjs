@@ -23,10 +23,9 @@ const flight = await read('flight.svg');
 const launch=(await read('launch.html')).replace('<!-- flight -->',()=>flight);
 const launchStyle=await read('launch.css')+await read('loading.css');
 // Mark the document before its first paint, even with a streaming HTML response.
-// Without scripting the existing bilingual static preview remains available.
+// Without scripting the static schedule example remains available.
 const start=`<script>
 document.documentElement.dataset.starting='';
-try { if(localStorage.getItem('school2.lang')==='en')document.documentElement.lang='en' } catch {}
 </script>`;
 let template = demo.replace('<meta charset="UTF-8">',tag=>tag+start)
   .replace('<body>',()=>'<body>'+launch+`<script>
@@ -35,6 +34,18 @@ window.setTimeout(function(){
  if(reload){reload.hidden=false;reload.onclick=()=>location.reload()}
 },10000);
 </script>`);
+// The connected portal is Spanish-only, including the no-script fallback.
+// The independent historical demo can still be used to compare locales.
+template=template
+  .replace(/<input [^>]*id="english"[^>]*>/,'')
+  .replace(/<label for="english".*?<\/label>/,'')
+  .replace(/<button [^>]*id="langBtn".*?<\/button>/,'')
+  .replace(/<label class="live">[^\n]*id="quickClass".*?<\/label>/,'<span id="previewClass"></span>')
+  .replace(/<label class="preview-only">[^\n]*id="paperClass"[\s\S]*?<\/label>/,'<span class="preview-only">1° Año A</span>')
+  .replace(/<div class="preview-set g1B">[\s\S]*?<!-- END generated monday -->/,'<!-- END generated monday -->')
+  .replaceAll(' Para guardar el idioma, abrí el HTML en un navegador.','')
+  .replace(/<span lang="en">[\s\S]*?<\/span>/g,'')
+  .replaceAll('Menú / Menu','Menú').replaceAll('Cerrar / Close','Cerrar');
 // Remove sample stories from both locations before loading the test feed.
 template = template.replace(/<div class="cards">\s*<article (?:id="story-1" )?class="news-card">[\s\S]*?<\/article>\s*<\/div>/g,
   '<div class="cards feed" aria-live="polite"></div>');
@@ -53,10 +64,11 @@ template = template
   .replace('</style>', () => css + launchStyle + '</style>')
   .replace('</head>', '<meta name="referrer" content="no-referrer"></head>')
   .replace('</body>', () => '<template id="paper-flight">'+flight+'</template><dialog id="staff" aria-labelledby="staffTitle"></dialog><script>'+code+'</script></body>');
+template=template.replace(/<x-en\b[^>]*>[\s\S]*?<\/x-en>/g,'');
 if (app) template=template.replace('</head>',`
     <meta name="ipem-project" content="IPEM_PROJECT_URL">
     <meta name="ipem-key" content="IPEM_PUBLIC_KEY">
-    <meta name="ipem-version" content="1.99.8">
+    <meta name="ipem-version" content="1.99.9">
     </head>`);
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
   if (template.split(token).length !== 2) throw new Error('Missing or duplicate configuration');

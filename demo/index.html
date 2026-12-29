@@ -1423,6 +1423,13 @@ function classTurns(group = '') {
   return ['M','T'].filter(turn => classes.some(id =>
     id.startsWith(group) && (!classShifts.has(id) || classShifts.get(id) === turn)));
 }
+function classesFor(turn) {
+  return classes.filter(id=>!classShifts.has(id) || classShifts.get(id)===turn);
+}
+function availableClass(group,turn) {
+  const options=classesFor(turn);
+  return options.includes(group)?group:options.find(id=>id[0]===group?.[0]) || options[0];
+}
 function fitsClass(row) {
   const turns = classTurns(row.group);
   return row.shift === '*' ? turns.length > 0 : turns.includes(row.shift);
@@ -1538,13 +1545,16 @@ function updateOptions(select, options) {
 }
 
 function renderPreview() {
-  const group = byId('quickClass').value;
-  const available = schedule.filter(r => r.group === group && r.subject && fitsClass(r));
+  const group = (byId('quickClass') || byId('classSelect')).value;
+  const available = schedule.filter(r => r.group === group && r.subject && fitsClass(r) && (byId('quickClass') || r.shift===shift));
   const first = available[0];
   const lessons = available.filter(r => r.shift === first.shift && r.day === first.day);
+  const caption=byId('previewClass');
+  if(caption)caption.textContent=first?groupLabel(group):'';
   if (first && !first.published) {
-    document.querySelector('[data-i18n="previewShift"]').textContent =
-      first.shift === 'M' ? label('previewShift') : lang === 'es' ? 'Turno tarde' : 'Afternoon shift';
+    byId('previewTitle').textContent = label('days')[first.day];
+    byId('openPreview').hidden=false;
+    document.querySelector('[data-i18n="previewShift"]').textContent = first.shift === 'M' ? label('previewShift') : lang === 'es' ? 'Turno tarde' : 'Afternoon shift';
   } else {
     byId('previewTitle').textContent = first ? label('days')[first.day] : groupLabel(group);
     document.querySelector('[data-i18n="previewShift"]').textContent = first ? label('turn'+first.shift) : label('missingDay');
@@ -1607,18 +1617,31 @@ function dayCard(rows, day) {
   return `<section class="schedule-day">${heading}${lessons || label('missingDay')}</section>`;
 }
 
+function selectTimetable(group,turn) {
+  const turns=classTurns();
+  shift=turns.includes(turn)?turn:turns[0];
+  const select=byId('classSelect');
+  const available=classesFor(shift);
+  const next=availableClass(group,shift);
+  if(select.dataset.locale!==lang || available.join()!==Array.from(select.options,o=>o.value).join()){
+    updateOptions(select,available.map(id=>[id,groupLabel(id)]));
+    select.dataset.locale=lang;
+  }
+  select.value=next;
+  return next;
+}
 function renderSchedule() {
-  const group = byId('classSelect').value;
-  const turns = classTurns(group);
-  if (!turns.includes(shift)) shift = turns[0];
+  const group=selectTimetable(byId('classSelect').value,shift);
+  const turns=classTurns();
   const control = byId('shiftLabel').nextElementSibling;
   control.classList.toggle('fixed-shift', turns.length === 1);
   for (const button of control.querySelectorAll('[data-shift]')) {
     button.hidden = !turns.includes(button.dataset.shift);
     button.disabled = turns.length === 1;
   }
-  if (byId('quickClass').value !== group) {
-    byId('quickClass').value = group;
+  const quick=byId('quickClass');
+  if (!quick || quick.value!==group) {
+    if(quick)quick.value=group;
     renderPreview();
   }
   const day = byId('daySelect').value;
@@ -1650,13 +1673,13 @@ function renderSchedule() {
 }
 
 // Keep the class selected on the cover when opening the timetable and returning.
-byId('quickClass').onchange = () => {
+if(byId('quickClass'))byId('quickClass').onchange = () => {
   byId('classSelect').value = byId('quickClass').value;
   renderPreview();
   renderSchedule();
 };
 byId('openPreview').onclick = () => {
-  const first = schedule.find(r => r.group === byId('quickClass').value && r.subject && fitsClass(r));
+  const first = schedule.find(r => r.group === byId('classSelect').value && (byId('quickClass') || r.shift===shift) && r.subject && fitsClass(r));
   if (!first) return;
   shift = first.shift;
   view = 'detail';
@@ -1675,33 +1698,30 @@ document.querySelectorAll('[data-shift]').forEach(button => button.onclick = () 
 byId('subgroupSelect').onchange = byId('daySelect').onchange = byId('classSelect').onchange = renderSchedule;
 byId('resetFilters').onclick = () => {
   byId('daySelect').value = 'all';
-  byId('classSelect').value = classes[0];
-  shift = 'M';
+  selectTimetable(classes[0],'M');
   renderSchedule();
   byId('classSelect').focus();
 };
 
 function setLang(next) {
   lang = next;
-  byId('english').checked = lang === 'en';
+  if(byId('english'))byId('english').checked = lang === 'en';
   document.documentElement.lang = lang === 'es' ? 'es-AR' : 'en';
-  byId('langBtn').querySelector('span').textContent = lang === 'es' ? 'EN' : 'ES';
-  byId('langBtn').setAttribute('aria-label', label('switchLanguage'));
+  if(byId('langBtn'))byId('langBtn').querySelector('span').textContent = lang === 'es' ? 'EN' : 'ES';
+  byId('langBtn')?.setAttribute('aria-label', label('switchLanguage'));
   byId('menuBtn').setAttribute('aria-label', label('menu'));
   byId('nav').setAttribute('aria-label', label('navigation'));
 
-  const groups = classes.map(group => [group, groupLabel(group)]);
-  updateOptions(byId('quickClass'), groups);
-  updateOptions(byId('classSelect'), groups);
+  if(byId('quickClass'))updateOptions(byId('quickClass'),classes.map(group=>[group,groupLabel(group)]));
   updateOptions(byId('daySelect'), [['all',label('allDays')], ...label('days').map((d,i) => [i,d])]);
   renderSchedule();
   renderPreview();
 }
-byId('langBtn').onclick = () => {
+if(byId('langBtn'))byId('langBtn').onclick = () => {
   setLang(lang === 'es' ? 'en' : 'es');
   try { localStorage.setItem('school2.lang', lang); } catch { /* Almacenamiento bloqueado. */ }
 };
-try { if (localStorage.getItem('school2.lang') === 'en') lang = 'en'; } catch { /* Usar español. */ }
+try { if (byId('langBtn') && localStorage.getItem('school2.lang') === 'en') lang = 'en'; } catch { /* Usar español. */ }
 setLang(lang);
 
 const nav = byId('nav');

@@ -1,5 +1,5 @@
 """Connected first-paint checks. Hold the public planner until the test releases it."""
-from pwa_assets import fixture
+from pwa_assets import fixture, wait_until
 from base64 import b64decode
 from os import getenv
 from pathlib import Path
@@ -54,11 +54,11 @@ def run(engine,width,lang,mode,reduce=False,timeout=False):
     page.route('**/*',lambda r:fixture(r,url,html))
     page.add_init_script(f"localStorage.setItem('school2.lang','{lang}');window.mode='{mode}';"+mock)
     page.goto(url+('#news' if mode=='public' else '#schedule'))
-    page.wait_for_function("typeof release==='function'")
+    wait_until(page,"typeof release==='function'")
     page.wait_for_timeout(300)
     layer=page.locator('#launch')
     expect(layer).to_be_visible()
-    expect(layer.locator('.launch-title [lang="'+('es-AR' if lang=='es' else 'en')+'"]')).to_be_visible()
+    expect(layer.locator('.launch-title [lang="'+'es-AR'+'"]')).to_be_visible()
     expect(layer.locator('.launch-title span:visible')).to_have_count(1)
     assert page.evaluate('beforeReady.length && beforeReady.every(Boolean)'),page.evaluate('beforeReady')
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('#launch').scrollWidth<=innerWidth")
@@ -70,7 +70,7 @@ def run(engine,width,lang,mode,reduce=False,timeout=False):
         expect(page.locator('.app-status')).to_be_visible()
         expect(page.locator('#scheduleCards')).to_be_hidden()
         page.locator('.app-status button').click()
-        page.wait_for_function('attempts===2')
+        wait_until(page,'attempts===2')
     page.evaluate('release()')
     expect(layer).to_have_count(0)
     if mode=='maintenance':
@@ -83,9 +83,9 @@ def run(engine,width,lang,mode,reduce=False,timeout=False):
         assert page.url.endswith('#home')
     else:
         expect(page.locator('#schedule')).to_be_visible()
-        expect(page.locator('#scheduleCards')).to_contain_text('Música' if lang=='es' else 'Music')
-    page.locator('#langBtn').click()
-    expect(page.locator('html')).to_have_attribute('lang','en' if lang=='es' else 'es-AR')
+        expect(page.locator('#scheduleCards')).to_contain_text('Música')
+    expect(page.locator('#langBtn')).to_have_count(0)
+    expect(page.locator('html')).to_have_attribute('lang','es-AR')
     assert not errors,errors
     print('PASS',engine.name,width,lang,mode,'reduced' if reduce else 'motion','timeout/retry' if timeout else '')
     browser.close()

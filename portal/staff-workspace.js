@@ -1,3 +1,4 @@
+import {searchableText} from './spanish.js';
 import {today,dateLabel,eventOrder} from './plan-public.js';
 
 // Only the authenticated workspace calls the private readers. A shared plan or
@@ -165,7 +166,7 @@ export function staffWorkspace({element,button,icon,tr,dashboard,sectionNames,ti
       field.append(icon('search'),input);
       page.append(field);
       const fold=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-      const index=rows.map(row=>fold([row.label,row.hint,...Object.values(row.doc||{}).filter(x=>typeof x==='string')].join(' ')));
+      const index=rows.map(row=>fold([row.label,row.hint,...searchableText(row.doc)].join(' ')));
       input.oninput=()=>{
         const terms=fold(input.value.trim()).split(/\s+/);
         const hits=rows.filter((_,i)=>terms.every(term=>index[i].includes(term)));

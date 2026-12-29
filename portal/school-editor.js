@@ -1,3 +1,4 @@
+import {pairedText} from './spanish.js';
 import {placeholder} from './loading.js';
 export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,media,feedback,changed,dashboard,canLeave,backTo,rpc}){
   const {names,lang,render,load,page,networks,profile,email,phone,live}=pages;
@@ -53,13 +54,8 @@ export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,med
     let photos;
     if (about) {
       const pair=element('div','','school-texts');
-      for (const code of ['es','en']) {
-        const block=element('div');
-        block.append(element('h3',code==='es'?tr('Español','Spanish'):tr('Inglés','English')));
-        add(block,'title_'+code,tr('Título','Title'),'text',180).lang=code;
-        add(block,'body_'+code,tr('Descripción','Description'),'textarea',20000).lang=code;
-        pair.append(block);
-      }
+      add(pair,'title_es','Título','text',180);
+      add(pair,'body_es','Descripción','textarea',20000);
       form.append(pair);
       photos=media.editor(form,doc.media,{photosOnly:true});
     } else {
@@ -72,8 +68,7 @@ export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,med
       form.append(pair);
       add(form,'email',tr('Correo electrónico','Email'),'email',254);
       const hours=element('div','','school-texts');
-      add(hours,'hours_es',tr('Atención · Español','Office hours · Spanish')).lang='es';
-      add(hours,'hours_en',tr('Atención · Inglés','Office hours · English')).lang='en';
+      add(hours,'hours_es','Horario de atención').lang='es';
       form.append(hours,element('h3',tr('Redes sociales','Social media')),
         element('small',tr('Pegá el enlace al perfil oficial, sin parámetros.','Paste the official profile link without query parameters.')));
       for (const [key,title] of Object.entries(networks)) {
@@ -86,10 +81,9 @@ export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,med
     const read=()=>Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]));
     function validate(data,complete) {
       if (complete && about && Object.values(data).some(v=>!v))
-        return tr('Completá los títulos y las descripciones en ambos idiomas.','Complete both titles and descriptions.');
+        return 'Completá el título y la descripción.';
       if (about) return '';
       if (complete && !Object.values(data).some(Boolean)) return tr('Ingresá un dato de contacto.','Enter at least one contact detail.');
-      if (complete && !!data.hours_es!==!!data.hours_en) return tr('Completá los horarios en ambos idiomas.','Enter office hours in both languages.');
       if ([data.phone,data.phone2].some(v=>v && !phone(v))) return tr('Revisá los teléfonos. Usá de 6 a 15 dígitos.','Check the phone numbers. Use 6 to 15 digits.');
       if (data.email && !email.test(data.email)) return tr('Revisá el correo electrónico.','Check the email address.');
       for (const [key,title] of Object.entries(networks)) {
@@ -101,6 +95,8 @@ export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,med
       let data;
       if (['save','publish'].includes(action)) {
         data=read();
+        if(about)pairedText(data,doc,'title','body');
+        else pairedText(data,doc,'hours');
         error.textContent=validate(data,action==='publish');
         if (error.textContent) {error.scrollIntoView({block:'center'});return}
         if (action==='publish' && !confirm(tr('¿Publicar los cambios en ','Publish changes to ')+names()[part]+'?')) return;
@@ -137,17 +133,11 @@ export function schoolEditor({pages,element,icon,tool,tr,screen,field,submit,med
         see.focus();
       };
       const done=tool('back',tr('Seguir editando','Continue editing'),resume,'back-link');
-      function show(code) {
-        const other=code==='es'?'en':'es';
-        const bar=element('div','','list-heading');
-        bar.append(done,tool('eye',other==='es'?'Español':'English',()=>show(other)));
-        preview.replaceChildren(bar,page(part,data,code,photos?.items,media));
-        done.focus();
-      }
+      preview.replaceChildren(done,page(part,data,'es',photos?.items,media));
       backTo(resume);
       form.hidden=true;
       preview.hidden=false;
-      show(lang());
+      done.focus();
     }
     const see=tool('eye',tr('Vista previa','Preview'),showPreview,'school-see');
     submit(form,tr('Publicar','Publish'),()=>update('publish'),

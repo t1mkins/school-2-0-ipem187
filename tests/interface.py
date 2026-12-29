@@ -5,7 +5,7 @@ from pathlib import Path
 from re import search
 from shutil import which
 from playwright.sync_api import sync_playwright, expect
-from pwa_assets import fixture
+from pwa_assets import fixture, wait_until
 
 root = Path(__file__).resolve().parents[1]
 template = search("const template = '([^']+)'", (root/'portal/dist/setup-pwa.html').read_text())[1]
@@ -68,7 +68,7 @@ def check(engine,width,lang,role):
         for route,layout in [('schedule','week'),('calendar','dates'),('exams','dates'),('home','lesson')]:
             page.goto(url+params+'&wait&saved&case='+route+'#'+route)
             expect(g('#launch')).to_have_attribute('data-layout',layout)
-            page.wait_for_function("!!resume.get_school_planner")
+            wait_until(page,"!!resume.get_school_planner")
             snap(route)
             page.evaluate("resume.get_school_planner()")
             expect(g('#launch')).to_have_count(0)
@@ -82,15 +82,15 @@ def check(engine,width,lang,role):
     assert pending.evaluate("el=>el.getAnimations({subtree:true}).length>0") != reduced
     page.evaluate("resume.publications()")
     expect(g('#news .photo-pending')).to_have_count(1)
-    page.wait_for_function("resume['a'.repeat(32)+'.jpg']!==undefined")
+    wait_until(page,"resume['a'.repeat(32)+'.jpg']!==undefined")
     page.evaluate("resume['a'.repeat(32)+'.jpg']()")
-    expect(g('#news .photo-tile')).to_contain_text('Photo unavailable' if reduced else 'Foto no disponible')
+    expect(g('#news .photo-tile')).to_contain_text('Foto no disponible')
     expect(g('#news .placeholder')).to_have_count(0)
     page.evaluate("location.hash='announcements'")
     expect(g('.notice-board .placeholder')).to_be_visible()
     page.evaluate("resume.get_school_notices()")
     expect(g('.notice-board .placeholder')).to_have_count(0)
-    expect(g('.notice-board')).to_contain_text('no active notices' if reduced else 'No hay avisos')
+    expect(g('.notice-board')).to_contain_text('No hay avisos')
     page.evaluate("location.hash='home'")
     expect(g('.exam-jump')).to_be_visible()
     assert g('.exam-jump').evaluate("el=>getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'")
@@ -107,7 +107,7 @@ def check(engine,width,lang,role):
             Object.defineProperty(visualViewport,key,{value,configurable:true});
           visualViewport.dispatchEvent(new Event('resize'));
         }""")
-        g('.find-field input').fill('Meeting' if reduced else 'Encuentro')
+        g('.find-field input').fill('Encuentro')
         expect(g('.find-hit').first).to_be_visible()
         expect(g('.find-close .icon')).to_be_visible()
         expect(g('.find-close span')).to_be_hidden()
@@ -128,7 +128,9 @@ def check(engine,width,lang,role):
     assert page.evaluate("calls.filter(n=>n==='publications').length===1")
     page.goto(url+params+'&work&hold')
     entry=g('.maintenance .open-staff')
-    expect(entry).to_have_text('Sign in' if reduced else 'Iniciar sesión')
+    expect(g('html')).to_have_attribute('lang','es-AR')
+    expect(g('#langBtn,#english,#quickClass,.menu-language')).to_have_count(0)
+    expect(entry).to_have_text('Iniciar sesión')
     def centered():
         assert entry.evaluate("""el=>Math.abs(el.getBoundingClientRect().left+el.offsetWidth/2-innerWidth/2)<2 &&
           !el.querySelector('small')""")
@@ -136,7 +138,7 @@ def check(engine,width,lang,role):
     snap('work')
     entry.click()
     expect(g('#staff .sign-in')).to_be_visible()
-    expect(g('#staff')).not_to_contain_text('For invited staff only' if reduced else 'Solo para personal invitado')
+    expect(g('#staff')).not_to_contain_text('Solo para personal invitado')
     if width==360:
         assert g('#staff').bounding_box()['height']<540
     snap('sign-in')
@@ -145,7 +147,7 @@ def check(engine,width,lang,role):
     g('#staff button[type=submit]').click()
     expect(g('.workspace .placeholder')).to_be_visible()
     page.evaluate('resume.submissions()')
-    expected=('Administration' if reduced else 'Administración') if role=='admin' else ('Staff' if reduced else 'Personal')
+    expected=('Administración') if role=='admin' else ('Personal')
     expect(g('#staffTitle')).to_have_text(expected)
     expect(g('.workspace .placeholder')).to_have_count(0)
     snap(role)
@@ -169,7 +171,7 @@ def check(engine,width,lang,role):
         g('.list-heading button').click()
         expect(g('#staff .plan-desk')).to_be_visible()
     g('#staff .exit').click()
-    expect(entry).to_have_text('Open my panel' if reduced else 'Abrir mi panel')
+    expect(entry).to_have_text('Abrir mi panel')
     centered()
     snap('work-signed')
     assert not errors,errors

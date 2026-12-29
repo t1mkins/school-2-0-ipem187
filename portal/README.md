@@ -4,6 +4,33 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.99.9 · Portal en español y cursos por turno
+
+Los cambios de divisiones entran en vigencia al publicar la configuración. Tanto la vista semanal como el detalle filtran los cursos del turno activo. En Inicio solo se elige el curso desde **Mi curso**. Si se quita la división guardada, se conserva el turno y se selecciona la primera división disponible del mismo año. La preferencia queda en el dispositivo.
+
+La versión conectada usa `es-AR` aunque el navegador tenga una preferencia anterior. `spanish.js` conserva las traducciones que ya tienen contenido y completa los pares nuevos con texto en español. Al borrar una descripción opcional de un evento o el horario de atención se vacían los dos campos según la validación de la base. No se necesita una migración. Para importar mesas, usá fecha, hora, curso, turno, materia y, opcionalmente, aula y docentes. Ejemplo ficticio en formato de planilla.
+
+```text
+2027-03-12;08:30;2A;M;Historia;12;Equipo docente
+```
+
+Para probar la versión actual, instalá las dependencias de `portal` y `tests` con `npm ci --prefix portal` y `npm ci --prefix tests` y usá Python con Playwright, Chromium y Firefox. Ejecutá desde la raíz. Reemplazá las rutas de los ZIP por las de los paquetes locales. Para probar el sitio en el navegador, serví el ZIP descomprimido con `python -m http.server 8000 --bind 127.0.0.1 --directory CARPETA`. Un ZIP configurado se conecta a su proyecto real. Usá los datos simulados de los tests para probar escrituras.
+
+```sh
+node portal/build.mjs
+IPEM_CSP_ORIGIN="$SUPABASE_URL" node portal/build.mjs --pwa
+node tests/spanish.mjs
+npm test --prefix tests
+PWA_TEST=1 python tests/planner.py
+PWA_TEST=1 python tests/session.py
+PWA_TEST=1 python tests/account-security.py
+for test in interface modules press launch search my-course news-desk connected pwa; do
+  python "tests/$test.py" || exit 1
+done
+python tests/security-headers.py ../IPEM187-PWA-1.99.9.zip
+python tests/pwa-install.py ../IPEM187-PWA-1.99.9.zip ../IPEM187-PWA-1.99.8.zip
+```
+
 ## 1.99.8 · PWA security headers
 
 Use a trusted project origin for the target build. Set `IPEM_CSP_ORIGIN` to the same public project URL used in setup, without a trailing slash. This narrows the generated connection policy to that origin. Leaving it unset builds a portable template that permits HTTPS requests to Supabase subdomains. Use an exact origin for a school release. Changing the project requires rebuilding the package. The standalone HTML does not have Vercel response headers.

@@ -22,11 +22,6 @@ export function staffProfiles({element,tool,button,field,submit,screen,tr,feedba
   account,sectionNames,rpc}) {
   let data=null,missing=false,epoch=0;
   function clear() { epoch++; data=null; missing=false; }
-  function applyLanguage() {
-    if (data?.language && data.language!=='auto' && data.language!==tr('es','en')) {
-      document.querySelector('#langBtn').click();
-    }
-  }
   async function load() {
     clear();
     const version=epoch;
@@ -129,7 +124,6 @@ export function staffProfiles({element,tool,button,field,submit,screen,tr,feedba
       fields.append(wrap);
       inputs[key]=select;
     }
-    option('language',tr('Idioma al entrar','Language on entry'),{auto:tr('Usar el del sitio','Use site language'),es:'Español',en:'English'});
     option('start',tr('Abrir al entrar','Open on entry'),{home:tr('Inicio','Home'),news:tr('Noticias','News'),draft:tr('Borradores de noticias','News drafts')});
     const opt=element('label','','remember-device');
     const signature=element('input');
@@ -149,7 +143,7 @@ export function staffProfiles({element,tool,button,field,submit,screen,tr,feedba
       if (!error.querySelector('button')) error.textContent='';
     };
     submit(form,tr('Guardar perfil','Save profile'),async()=>{
-      const doc={photo,signature:signature.checked};
+      const doc={photo,signature:signature.checked,language:data.language||'auto'};
       for (const [key,input] of Object.entries(inputs)) doc[key]=input.value.trim();
       if (doc.signature && !doc.first) {
         error.textContent=tr('Escribí tu nombre para firmar.','Enter your first name to sign stories.');
@@ -161,7 +155,6 @@ export function staffProfiles({element,tool,button,field,submit,screen,tr,feedba
         const saved=await rpc('my_school_profile',{doc,expected:data.revision});
         if (!form.isConnected || current!==epoch) return;
         data=saved;
-        applyLanguage();
         account();
         feedback.textContent=tr('Perfil guardado.','Profile saved.');
       } catch (e) {
@@ -198,5 +191,5 @@ export function staffProfiles({element,tool,button,field,submit,screen,tr,feedba
     screen(tr('Actividad','Activity'),list);
     backTo(account);
   }
-  return {clear,header,greeting,load,applyLanguage,get start(){return data?.start||'home'}};
+  return {clear,header,greeting,load,get start(){return data?.start||'home'}};
 }

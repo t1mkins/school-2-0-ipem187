@@ -155,7 +155,6 @@ export function createApp({projectUrl,element,icon,tr}) {
     help.close();
     render();
   });
-  byId('langBtn').addEventListener('click',render);
   if (supported) {
     navigator.serviceWorker.register(new URL('sw.js',base),{scope:base.href,updateViaCache:'none'})
       .then(reg=>{

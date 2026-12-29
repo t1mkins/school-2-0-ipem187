@@ -76,7 +76,7 @@ def check(engine,width):
     box.fill('privado')
     expect(g('.find-empty')).to_contain_text('Sin coincidencias')
     g('.find-clear').click()
-    box.fill('mathematics 5b')
+    box.fill('matematica 5b')
     hit('schedule').click()
     expect(g('#schedule .find-target')).to_be_visible()
     expect(g('#daySelect')).to_have_value('2')
@@ -84,7 +84,7 @@ def check(engine,width):
     if width==360:
         expect(g('#scheduleCards .find-target .lesson-details').first).to_have_text('Aula 12')
     snap('schedule')
-    look('finance')
+    look('finanzas')
     box.press('Enter')
     expect(g('#subgroupSelect')).to_have_value('2')
     expect(g('#schedule .find-target').last).to_contain_text('Finanzas')
@@ -118,13 +118,13 @@ def check(engine,width):
     expect(box).to_be_focused()
     page.keyboard.press('Escape')
     expect(box).not_to_be_visible()
-    g('#langBtn').click()
+    expect(g('#langBtn')).to_have_count(0)
     look('matematica')
-    expect(g('.find-status')).to_have_text('6 results')
-    expect(hit('calendar')).to_contain_text('Mathematics contest')
-    snap('english')
+    expect(g('.find-hit')).to_have_count(6)
+    expect(hit('calendar')).not_to_contain_text('Mathematics contest')
+    snap('reopen')
     box.fill('zzzz')
-    expect(g('.find-empty')).to_contain_text('No matches')
+    expect(g('.find-empty')).to_contain_text('Sin coincidencias')
     g('.find-close').click()
     for size in (320,360,390,768,1001,1024,1091,1221,1280,1321,1440):
         page.set_viewport_size(dict(width=size,height=820))
@@ -137,7 +137,7 @@ def check(engine,width):
     look('matematica')
     expect(g('.find-group[data-section=schedule]')).to_have_count(0)
     assert not errors,errors
-    print('PASS',engine.name,width,'public search, five sections, ranking, ES/EN, no fetch, links, filters, keyboard, pagination, empty, layout')
+    print('PASS',engine.name,width,'public search, five sections, ranking, Spanish, no fetch, links, filters, keyboard, pagination, empty, layout')
     browser.close()
 
 with sync_playwright() as pw:

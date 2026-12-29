@@ -12,7 +12,7 @@ template=search("const template = '([^']+)'",(root/'portal/dist/setup-pwa.html')
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 url='https://news.example.org/'
 mock="""const story={title_es:'Feria de ciencias',body_es:'Los cursos presentan sus proyectos.',title_en:'Science fair',body_en:'Students present their projects.'};
-window.drafts=[{id:'a',content:{...story,title_es:'Salida al museo',title_en:'',body_en:''}},
+window.drafts=[{id:'a',content:{...story,title_es:'Salida al museo',body_es:''}},
               {id:'b',content:{...story,title_es:'Encuentro de familias',title_en:'Family meeting'}}];
 window.posts=[{id:'n',content:story,published_at:'2026-03-09T14:00:00Z',version:1}];
 window.writes=[];
@@ -79,6 +79,8 @@ def check(engine,width):
     snap('home')
     page.click('.panel-find')
     expect(get('.rail-menu [data-section=academic],.rail-menu [data-section=content]')).to_have_count(0)
+    page.fill('.panel-hub input','Family meeting')
+    expect(get('.panel-results .jump')).to_have_count(0)
     page.fill('.panel-hub input','Encuentro')
     expect(get('.panel-results .jump')).to_have_count(1)
     page.click('[data-section=home]')
@@ -91,19 +93,19 @@ def check(engine,width):
     expect(get('.draft-stack')).to_contain_text('Encuentro')
     page.click('[data-filter=writing]')
     page.click('.draft-stack .jump')
-    expect(get('.story-form')).to_have_attribute('data-language','en')
-    expect(get('.story-readiness')).to_contain_text('Completar inglés')
+    expect(get('[name=title_en],[name=body_en],.editor-languages')).to_have_count(0)
+    expect(get('.story-readiness')).to_contain_text('Falta el texto')
     snap('resume')
-    page.fill('[name=title_en]','Museum visit')
-    page.fill('[name=body_en]','   ')
+    page.fill('[name=title_es]','Visita al museo')
+    page.fill('[name=body_es]','   ')
     page.click('.story-form [type=submit]')
     assert page.evaluate('writes.length')==0
-    page.fill('[name=body_en]','Visit to the museum.')
+    page.fill('[name=body_es]','Visita escolar.')
     page.evaluate('window.failSave=true')
     page.click('.save-here')
     expect(get('#staff .feedback')).to_contain_text('conexión')
     expect(get('.save-state')).to_have_text('Sin guardar')
-    expect(get('[name=title_en]')).to_have_value('Museum visit')
+    expect(get('[name=title_es]')).to_have_value('Visita al museo')
     page.evaluate('window.failSave=false')
     page.click('.save-here')
     expect(get('.save-state')).to_contain_text('Guardado')
@@ -129,21 +131,18 @@ def check(engine,width):
     expect(get('.draft-stack .jump')).to_have_count(3)
     expect(get('.draft-stack .jump').first).to_contain_text('Día del libro')
     page.click('#staff .exit')
-    page.click('#langBtn')
+    assert page.evaluate("drafts[0].content.title_en==='Science fair' && drafts[0].content.body_en==='Students present their projects.'")
+    assert page.evaluate("drafts[2].content.body_en===drafts[2].content.body_es")
     page.click('.top-entry')
-    expect(get('.draft-queue')).to_contain_text('My drafts')
-    expect(get('.draft-stack')).to_contain_text('Complete English')
-    snap('english')
-    page.click('[data-filter=writing]')
-    page.click('.draft-stack .jump')
-    page.fill('[name=title_en]','Book day')
-    page.fill('[name=body_en]','Reading in the schoolyard.')
+    expect(get('.draft-stack')).to_contain_text('Listo para publicar')
+    page.click('[data-filter=ready]')
+    get('.draft-stack .jump').filter(has_text='Día del libro').click()
     page.click('.story-form [type=submit]')
-    expect(get('#staff .feedback')).to_have_text('Story published.')
+    expect(get('#staff .feedback')).to_have_text('Noticia publicada.')
     assert page.evaluate('posts.length===2 && drafts.length===2')
-    assert not page.evaluate("JSON.stringify(localStorage).includes('Museum visit')")
+    assert not page.evaluate("JSON.stringify(localStorage).includes('Visita al museo')")
     assert not errors,errors
-    print('PASS',engine.name,width,'employee queue, filters, translation, validation, error, quick save, shortcut, one draft, EN/ES, publish')
+    print('PASS',engine.name,width,'employee queue, filters, saved translation, validation, error, quick save, shortcut, one draft, Spanish-only publish')
     browser.close()
 
 with sync_playwright() as pw:
