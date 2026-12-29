@@ -9,7 +9,7 @@ export function createStaff({placeholder,projectUrl,publicKey,device,siteName,si
   let planner,board,schoolInfo,profiles,workspace,center,media;
   const client=auth=>createClient(projectUrl,publicKey,{auth});
   const supabase=client(device.auth);
-  const panelVersion=__IPEM_APP__?'Panel 1.99.6 · PWA':'Panel 1.99.6';
+  const panelVersion=__IPEM_APP__?'Panel 1.99.7 · PWA':'Panel 1.99.7';
   const dialog = document.querySelector('#staff');
   const title = element('h2');
   title.id='staffTitle';

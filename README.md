@@ -4,9 +4,11 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
-## 1.99.6 · Turnos por división
+## 1.99.7 · Cursos por turno y estado del sitio
 
-En **Cuenta → Configuración → Cursos y divisiones**, elegí **Mañana**, **Tarde** o **Ambos** para cada división. La elección se aplica al publicar. El turno habitual del curso no cambia la hora de Educación Física ni de Contraturno. Los registros de un turno oculto se conservan y vuelven a aparecer cuando lo habilitás.
+En **Cuenta → Configuración → Cursos y divisiones**, elegí **Mañana** o **Tarde** arriba. Marcá **Solo A** o **A y B** para cada año. Podés revisar los dos turnos antes de guardar. Si ocultás una división, se conservan sus clases y exámenes. La hora de Educación Física y de Contraturno se mantiene.
+
+En **Estado del sitio**, elegí una de las cuatro opciones. **En vacaciones** reemplaza las clases del inicio por un saludo y mantiene disponible Horarios. Para volver, elegí el estado que corresponda y publicá los cambios. La versión 1.99.7 usa la misma base que 1.99.6.
 
 [Actualización SQL](supabase/README.md) · [Инструкция по обновлению](portal/UPDATE.ru.md)
 

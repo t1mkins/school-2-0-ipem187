@@ -179,6 +179,28 @@ def check(browser,width,local=False,reduced=False):
     click('all')
     expect(g('#count')).to_contain_text('8 of 8')
     if reduced:assert all(m[3]==0 for m in p.evaluate('motions'))
+    # The per-division editor allowed B-only and empty shifts. Reading a tab
+    # or editing another year must keep those assignments intact.
+    p.evaluate("""() => {
+      const key='ipem187.preview.settings.1971';
+      const state=JSON.parse(localStorage.getItem(key));
+      state.draft.class_shifts={'1A':'M','1B':'T','2A':'M','2B':'M'};
+      state.draft.mode='public';
+      localStorage.setItem(key,JSON.stringify(state));
+    }""")
+    p.reload()
+    click('divisions')
+    g('main [name=divisionShift][value=T]').check()
+    expect(g('main .division-line small')).to_have_text(['B only','No classes'])
+    expect(action('save')).to_be_disabled()
+    g('main [name=year-3][value=A]').check()
+    click('home')
+    click('mode')
+    g('main [value=holiday]').check()
+    click('save')
+    saved=p.evaluate("JSON.parse(localStorage.getItem('ipem187.preview.settings.1971')).draft")
+    assert saved['class_shifts']=={'1A':'M','1B':'T','2A':'M','2B':'M','3B':'M'}
+    assert saved['holiday'] and saved['mode']=='public'
     p.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}})")
     p.reload()
     click('sections')

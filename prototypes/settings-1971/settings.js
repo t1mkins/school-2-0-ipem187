@@ -19,7 +19,8 @@ const titles={
 const modes={
   prototype:['Prototipo|Prototype','Muestra el aviso de prototipo y los ejemplos identificados.|Shows the prototype label and marked examples.'],
   maintenance:['Mantenimiento|Maintenance','Las familias ven un aviso. El personal conserva el acceso.|Families see a notice. Staff keep access.'],
-  public:['Público|Public','Solo contenido publicado. Requiere autorización de la escuela.|Published content only. Requires school approval.']
+  public:['Público|Public','Solo contenido publicado. Requiere autorización de la escuela.|Published content only. Requires school approval.'],
+  holiday:['En vacaciones|School holidays','En el inicio, «¡Felices vacaciones!» reemplaza a las clases. Horarios sigue disponible.|The home page shows “Enjoy your break!” instead of lessons. The timetable stays available.']
 };
 const fields={
   short:'Nombre corto|Short name',name:'Nombre de la escuela|School name',number:'Número|Number',
@@ -48,21 +49,23 @@ else try {
 const years=['1','2','3','4','5','6'];
 const optionsEnabled=!api || state.academicOptions===true;
 const shiftsEnabled=!api || state.classShifts===true;
-const shiftNames={M:'Mañana|Morning',T:'Tarde|Afternoon','*':'Ambos|Both'};
+const shiftNames={M:'Mañana|Morning',T:'Tarde|Afternoon'};
 const turnOf=(doc,id)=>doc.class_shifts?.[id]||'*';
 const single=v=>v.single_years||'';
-const holiday='En vacaciones|School holidays';
+let selectedShift='M';
 const greeting='¡Felices vacaciones!|Enjoy your break!';
 const yearName=y=>t(y+'° Año|Year '+y);
-const choices=['A y B|A and B','Solo A|A only'];
-const statusName=v=>t(v.holiday && v.mode!=='maintenance'?holiday:modes[v.mode][0]);
+const choices={A:'Solo A|A only',AB:'A y B|A and B'};
+const divisionName=letters=>t(choices[letters]||(letters==='B'?'Solo B|B only':'Sin cursos|No classes'));
+const currentMode=v=>v.holiday && v.mode!=='maintenance'?'holiday':v.mode;
+const statusName=v=>t(modes[currentMode(v)][0]);
 const needsUpdate=()=>'<p class="warning">'+t('Instalá la actualización 1.99.5 en Supabase para habilitar esta opción.|Install the 1.99.5 Supabase update to enable this option.')+'</p>';
 function normalize(){
   if(!optionsEnabled)return;
   for(const v of [state.live,state.draft,...state.history.map(entry=>entry.data)]){
     v.holiday??=false;
     v.single_years??='';
-    if(shiftsEnabled)v.class_shifts??={};
+    if(shiftsEnabled)v.class_shifts=Object.fromEntries(Object.entries(v.class_shifts||{}).sort());
   }
 }
 normalize();
@@ -97,7 +100,7 @@ function notify(message) {
 }
 function header(){
   if(!api) document.documentElement.lang=state.lang==='es'?'es-AR':'en';
-  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.6</span></div></div>
+  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.7</span></div></div>
     <div class="wrap top spread"><div class="brand">${logo(api?state.live:baseline)}<div><b>${esc(api?state.live.short:baseline.short)}</b><span>${t('Administración|Administration')}</span></div></div>
     <div class="actions">${button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
     ${button('preview',icon('eye')+'<span>'+name('preview')+'</span>','preview',titles.preview)}</div></div>`;
@@ -134,7 +137,7 @@ function home(){
   ${row('identity','about',name('identity'),t('Escudo, nombre y contacto|Crest, name and contact'))}
   ${row('sections','web',name('sections'),count(work)+t(' de 8 visibles| of 8 visible'))}
   ${row('mode','mode',name('mode'),statusName(work))}
-  ${row('divisions','schedule',name('divisions'),optionsEnabled?(12-single(work).length)+t(' divisiones · 1° a 6°| divisions · Years 1–6'):t('Actualización requerida|Update required'))}
+  ${row('divisions','schedule',name('divisions'),optionsEnabled?divisionSummary():t('Actualización requerida|Update required'))}
   ${row('history','history',name('history'),state.history.length?t('Versiones anteriores|Previous versions'):t('Versión inicial|Initial version'))}
   <div class="aux">${button('discard',icon('restore')+name('discard'))}${api?button('reload',icon('reload')+t('Actualizar|Reload')):button('reset',name('reset'))}</div>
   </div></div>`;
@@ -166,36 +169,54 @@ function refreshCount(){
   $('#count').textContent=count(work)+t(' de 8 visibles| of 8 visible');
   $('[data-act=all]').disabled=count(work)===8;
 }
-function shiftRow(y,division){
-  const id=y+division;
-  const hidden=division==='B' && single(work).includes(y);
-  return `<div class="class-turn${hidden?' collapsed':''}" ${hidden?'inert':''}>
-    <div class="shift-options" role="radiogroup" aria-label="${t('Turno de |Shift for ')+id}">
-      <strong>${id}</strong>
-      ${Object.entries(shiftNames).map(([k,text])=>`<label>
-        <input type="radio" name="turn-${id}" data-class-turn="${id}" value="${k}" ${turnOf(work,id)===k?'checked':''}>
-        <span>${t(text)}</span></label>`).join('')}
-    </div></div>`;
+// Keep the other shift intact, including old assignments with B only or no class.
+function lettersFor(v,y,shift){
+  const letters=single(v).includes(y)?['A']:['A','B'];
+  return letters.filter(letter=>['*',shift].includes(turnOf(v,y+letter))).join('');
+}
+function divisionSummary(){
+  if(!shiftsEnabled)return (12-single(work).length)+t(' divisiones · 1° a 6°| divisions · Years 1–6');
+  return Object.keys(shiftNames).map(k=>t(shiftNames[k])+' · '+years.reduce((n,y)=>n+lettersFor(work,y,k).length,0)).join(' / ');
+}
+function setDivisions(y,letters){
+  const other=selectedShift==='M'?'T':'M';
+  const kept=shiftsEnabled?lettersFor(work,y,other):'';
+  if(shiftsEnabled){
+    for(const letter of ['A','B']){
+      const here=letters.includes(letter),there=kept.includes(letter);
+      if(here===there)delete work.class_shifts[y+letter];
+      else work.class_shifts[y+letter]=here?selectedShift:other;
+    }
+    work.class_shifts=Object.fromEntries(Object.entries(work.class_shifts).sort());
+  }
+  const onlyA=!(letters+kept).includes('B');
+  work.single_years=years.filter(year=>year===y?onlyA:single(work).includes(year)).join('');
+}
+function divisionRows(){
+  return years.map(y=>{
+    const letters=lettersFor(work,y,selectedShift);
+    const title=yearName(y)+(shiftsEnabled?' · '+t(shiftNames[selectedShift]):'');
+    return `<div class="division-line" role="radiogroup" aria-label="${title}">
+      <b>${yearName(y)}${choices[letters]?'':'<small>'+divisionName(letters)+'</small>'}</b>
+      ${Object.entries(choices).map(([value,label])=>`<label><input type="radio" name="year-${y}" data-year="${y}" value="${value}" ${letters===value?'checked':''}><span>${t(label)}</span></label>`).join('')}
+    </div>`;
+  }).join('');
 }
 function divisions(){
   if(!optionsEnabled)return needsUpdate();
   return `<div class="narrow division-list">
-    <p>${t('Elegí las divisiones y el turno habitual de cada curso. Si hay una sola división, es A.|Choose each class’s divisions and regular shift. A single division is always A.')}</p>
-    ${shiftsEnabled?'':`<p class="warning">${t('Instalá la actualización 1.99.6 en Supabase para elegir los turnos.|Install the 1.99.6 Supabase update to choose shifts.')}</p>`}
-    ${years.map(y=>`<div class="division-year">
-      <div class="division-line" role="radiogroup" aria-label="${yearName(y)}"><b>${yearName(y)}</b>
-        ${choices.map((label,i)=>`<label><input type="radio" name="year-${y}" data-year="${y}" value="${i}" ${Number(single(work).includes(y))===i?'checked':''}><span>${t(label)}</span></label>`).reverse().join('')}
-      </div>
-      ${shiftsEnabled?shiftRow(y,'A')+shiftRow(y,'B'):''}
-    </div>`).join('')}
-    <p class="local">${icon('lock')}${t('Los horarios de los turnos y divisiones que ocultes se conservan. Volvé a habilitarlos para mostrarlos.|Hidden shifts and divisions keep their timetables. Enable them again to show them.')}</p>
+    ${shiftsEnabled?`<div class="division-shift" role="radiogroup" aria-label="${t('Turno|Shift')}">
+      ${Object.entries(shiftNames).map(([k,label])=>`<label><input type="radio" name="divisionShift" value="${k}" ${selectedShift===k?'checked':''}><span>${t(label)}</span></label>`).join('')}
+    </div>`:`<p class="warning">${t('Instalá la actualización 1.99.6 en Supabase para elegir los turnos.|Install the 1.99.6 Supabase update to choose shifts.')}</p>`}
+    <div class="division-rows">${divisionRows()}</div>
+    <p class="local">${icon('lock')}${t('Si ocultás una división, su horario se conserva.|Hiding a division keeps its timetable intact.')}</p>
   </div>`;
 }
 function mode(){
   return `<div class="columns"><div><h2>${t('Acceso de visitantes|Visitor access')}</h2>
-  ${optionsEnabled?`<label class="switch holiday-toggle"><span><b>${t(holiday)}</b><small>${t('En el inicio se muestra «¡Felices vacaciones!» en lugar de las clases. Horarios sigue disponible. El mantenimiento tiene prioridad.|The home page shows “Enjoy your break!” instead of lessons. The timetable remains available. Maintenance takes priority.')}</small></span><input type="checkbox" role="switch" name="holiday" ${work.holiday?'checked':''}><i></i></label>`:needsUpdate()}
-  <div role="radiogroup" aria-label="${name('mode')}" class="modes">${Object.entries(modes).map(([id,[title,desc]])=>
-    `<label><input name="mode" type="radio" value="${id}" ${work.mode===id?'checked':''}><span><b>${t(title)}</b><small>${t(desc)}</small></span></label>`).join('')}</div></div>
+  ${optionsEnabled?'':needsUpdate()}
+  <div role="radiogroup" aria-label="${name('mode')}" class="modes">${Object.entries(modes).filter(([id])=>optionsEnabled||id!=='holiday').map(([id,[title,desc]])=>
+    `<label><input name="mode" type="radio" value="${id}" ${currentMode(work)===id?'checked':''}><span><b>${t(title)}</b><small>${t(desc)}</small></span></label>`).join('')}</div></div>
   <section><h2>${t('Aviso de mantenimiento|Maintenance notice')}</h2>
   ${field('message_es',true)}${field('message_en',true)}<small>${t('Se muestra únicamente durante el mantenimiento.|Shown only during maintenance.')}</small></section></div>`;
 }
@@ -258,13 +279,14 @@ function differences(a,b){
   for(const k of Object.keys(fields)) if(a[k]!==b[k])changes.push(t(fields[k]));
   if(a.logo!==b.logo)changes.push(t('Escudo|Crest'));
   for(const k in sections)if(a.sections[k]!==b.sections[k])changes.push(name(k)+' · '+(b.sections[k]?t('Visible'):t('Oculta|Hidden')));
-  if(!!a.holiday!==!!b.holiday)changes.push(t(holiday)+' · '+t(b.holiday?'Sí|Yes':'No'));
-  for(const y of years)if(single(a).includes(y)!==single(b).includes(y))
-    changes.push(yearName(y)+' · '+t(choices[Number(single(b).includes(y))]));
-  for(const y of years)for(const id of [y+'A',y+'B']){
-    if(turnOf(a,id)!==turnOf(b,id))changes.push(id+' · '+t('Turno|Shift')+' · '+t(shiftNames[turnOf(b,id)]));
+  for(const shift of shiftsEnabled?Object.keys(shiftNames):['*']){
+    for(const y of years){
+      const letters=lettersFor(b,y,shift);
+      if(lettersFor(a,y,shift)!==letters)
+        changes.push([yearName(y),shiftsEnabled?t(shiftNames[shift]):'',divisionName(letters)].filter(Boolean).join(' · '));
+    }
   }
-  if(a.mode!==b.mode)changes.push(name('mode')+' · '+t(modes[b.mode][0]));
+  if(currentMode(a)!==currentMode(b)||a.mode!==b.mode)changes.push(name('mode')+' · '+statusName(b));
   return '<ul>'+changes.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 }
 const examples={
@@ -470,22 +492,21 @@ root.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='logo')photo(el.files[0]);
   if(el.dataset.section){work.sections[el.dataset.section]=el.checked;refreshCount()}
-  if(el.name==='holiday')work.holiday=el.checked;
+  if(el.name==='divisionShift'){
+    selectedShift=el.value;
+    $('.division-rows').innerHTML=divisionRows();
+    return;
+  }
   if(el.dataset.year){
-    work.single_years=years.filter(y=>y===el.dataset.year?el.value==='1':single(work).includes(y)).join('');
-    const row=el.closest('.division-year').querySelector('.class-turn:last-child');
-    if(row){
-      row.inert=el.value==='1';
-      row.classList.toggle('collapsed',row.inert);
-    }
+    setDivisions(el.dataset.year,el.value);
+    el.closest('.division-line').querySelector('small')?.remove();
   }
-  if(el.dataset.classTurn){
-    const id=el.dataset.classTurn;
-    if(el.value==='*')delete work.class_shifts[id];
-    else work.class_shifts[id]=el.value;
-    work.class_shifts=Object.fromEntries(Object.entries(work.class_shifts).sort());
+  if(el.name==='mode'){
+    // Holidays share the saved site's visibility rules. Never promote a prototype
+    // to public because of an intermediate click or a maintenance window.
+    if(optionsEnabled)work.holiday=el.value==='holiday';
+    work.mode=el.value==='holiday'?(state.draft.mode==='public'?'public':'prototype'):el.value;
   }
-  if(el.name==='mode')work.mode=el.value;
   update();
 });
 root.addEventListener('click',async e=>{

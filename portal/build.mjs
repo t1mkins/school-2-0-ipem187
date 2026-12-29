@@ -56,7 +56,7 @@ template = template
 if (app) template=template.replace('</head>',`
     <meta name="ipem-project" content="IPEM_PROJECT_URL">
     <meta name="ipem-key" content="IPEM_PUBLIC_KEY">
-    <meta name="ipem-version" content="1.99.6">
+    <meta name="ipem-version" content="1.99.7">
     </head>`);
 for (const token of ['IPEM_PROJECT_URL','IPEM_PUBLIC_KEY']) {
   if (template.split(token).length !== 2) throw new Error('Missing or duplicate configuration');
