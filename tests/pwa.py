@@ -11,6 +11,7 @@ from shutil import copytree, which
 from tempfile import TemporaryDirectory
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
+from pwa_assets import security_headers, wait_until
 
 root=Path(__file__).resolve().parents[1]
 dist=root/'portal/dist'
@@ -18,6 +19,10 @@ template=search("const template = '([^']+)'",(dist/'setup-pwa.html').read_text()
 html=b64decode(template).decode().replace('IPEM_PROJECT_URL','https://'+'x'*20+'.supabase.co').replace('IPEM_PUBLIC_KEY','sb_publishable_'+'x'*25)
 
 class Static(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        for key,value in security_headers().items():
+            self.send_header(key,value)
+        super().end_headers()
     extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.webmanifest':'application/manifest+json'}
     def log_message(self,*args): pass
 
@@ -76,8 +81,8 @@ def test(engine,width,url):
     ctx.set_default_timeout(12000)
     page=ctx.new_page()
     page.goto(url)
-    page.wait_for_function('navigator.serviceWorker.controller!==null')
-    page.wait_for_function("""async()=>!!await caches.match(new URL('published-planner.json',location.href).href)""")
+    wait_until(page,'navigator.serviceWorker.controller!==null')
+    wait_until(page,"""async()=>!!await caches.match(new URL('published-planner.json',location.href).href)""")
     if engine.name=='chromium':
         cdp=ctx.new_cdp_session(page)
         manifest=cdp.send('Page.getAppManifest')
@@ -136,7 +141,7 @@ def test(engine,width,url):
     page.locator('.course-picker [name=year][value="1"]').check()
     page.locator('.course-picker [name=shift][value=M]').check()
     page.click('.course-picker .primary')
-    page.wait_for_function("""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href);return c && (await c.json()).settings.holiday===true}""")
+    wait_until(page,"""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href);return c && (await c.json()).settings.holiday===true}""")
     page.close()
     ctx.set_offline(True)
     page=ctx.new_page()
@@ -207,7 +212,7 @@ def test(engine,width,url):
     page.evaluate("localStorage.mockTitle='empty'")
     page.click('.app-status button')
     expect(page.locator('#scheduleEmpty')).to_be_visible()
-    page.wait_for_function("""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href); return c && !(await c.text()).includes('Música')}""")
+    wait_until(page,"""async()=>{const c=await caches.match(new URL('published-planner.json',location.href).href); return c && !(await c.text()).includes('Música')}""")
     keys=page.evaluate("""async()=>{let urls=[];for(const key of await caches.keys()){
       const c=await caches.open(key);urls.push(...(await c.keys()).map(req=>req.url))}return urls}""")
     expected=loads(search(r'Object.entries\((\{.*?\})\)',(dist/'pwa/sw.js').read_text())[1])

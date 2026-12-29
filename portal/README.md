@@ -4,6 +4,23 @@
 
 The standalone demo remains usable offline. This separate build includes the official Supabase JS client and embeds the existing planner. It removes sample stories before connecting to a test feed. Calendar and timetable samples are replaced independently on first publication. Other school data remains illustrative. The portal treats news as plain text.
 
+## 1.99.8 · PWA security headers
+
+Use a trusted project origin for the target build. Set `IPEM_CSP_ORIGIN` to the same public project URL used in setup, without a trailing slash. This narrows the generated connection policy to that origin. Leaving it unset builds a portable template that permits HTTPS requests to Supabase subdomains. Use an exact origin for a school release. Changing the project requires rebuilding the package. The standalone HTML does not have Vercel response headers.
+
+```sh
+node portal/build.mjs
+IPEM_CSP_ORIGIN="$SUPABASE_URL" node portal/build.mjs --pwa
+PWA_REPORT_ONLY=1 python tests/security-headers.py
+python tests/security-headers.py
+PWA_TEST=1 python tests/account-security.py
+PWA_TEST=1 python tests/session.py
+python tests/pwa.py
+python tests/pwa-install.py ../IPEM187-PWA-1.99.8.zip ../IPEM187-PWA-1.99.7.zip
+```
+
+Use the generated `portal/dist/pwa/vercel.json` alongside the matching HTML and assets. The build calculates the two launch script hashes and updates the worker version when the configuration changes. The report-only flag affects local test fixtures only. To verify an assembled release and the exact project restriction, pass the ZIP as the argument to both runs of `tests/security-headers.py`. The test substitutes a synthetic origin and key before the browser opens. Only local data is used.
+
 ## 1.99.7 · Divisions by shift and site status
 
 The two shift tabs share the existing 1.99.6 schema. If upgrading from 1.99.5, apply the class shifts migration once. Build with `node portal/build.mjs` and `node portal/build.mjs --pwa`. Keep the separate SQL copy helper `portal/dist/class-shifts-install.html` outside the public package.

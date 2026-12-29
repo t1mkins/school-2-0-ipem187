@@ -100,7 +100,7 @@ function notify(message) {
 }
 function header(){
   if(!api) document.documentElement.lang=state.lang==='es'?'es-AR':'en';
-  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.7</span></div></div>
+  $('header').innerHTML=`<div class="strip"><div class="wrap spread"><span>${t('Prototipo no oficial|Unofficial prototype')}</span><span>${api?'Panel':'Demo'} · 1.99.8</span></div></div>
     <div class="wrap top spread"><div class="brand">${logo(api?state.live:baseline)}<div><b>${esc(api?state.live.short:baseline.short)}</b><span>${t('Administración|Administration')}</span></div></div>
     <div class="actions">${button('lang',icon('world')+'<span>'+(state.lang==='es'?'EN':'ES')+'</span>','lang','Cambiar a inglés|Switch to Spanish')}
     ${button('preview',icon('eye')+'<span>'+name('preview')+'</span>','preview',titles.preview)}</div></div>`;

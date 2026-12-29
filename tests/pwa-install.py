@@ -13,6 +13,7 @@ from threading import Thread
 from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
+from pwa_assets import security_headers, wait_until
 
 dist = Path(__file__).resolve().parents[1]/'portal/dist'
 types = {'svg':'image/svg+xml','css':'text/css','woff2':'font/woff2','html':'text/html; charset=utf-8','png':'image/png','webmanifest':'application/manifest+json','js':'application/javascript'}
@@ -47,6 +48,8 @@ class Static(BaseHTTPRequestHandler):
         fresh = self.headers.get('if-none-match')==etag
         self.server.log.append((name,0 if fresh else len(data),self.headers.get('cookie')))
         self.send_response(304 if fresh else 200)
+        for key,value in security_headers(self.server.files['vercel.json']).items():
+            self.send_header(key,value)
         self.send_header('Cache-Control','public, max-age=31536000, immutable' if '/' in name else 'public, max-age=0, must-revalidate')
         self.send_header('Content-Type',types[name.split('.')[-1]])
         self.send_header('Vary','Accept-Encoding')
@@ -70,6 +73,9 @@ window.fetch=async(input,init)=>{
 """
 
 def cached(page,files):
+    if files is new:
+        policy=security_headers(files['vercel.json'])['Content-Security-Policy']
+        assert page.evaluate("async()=> (await caches.match('./')).headers.get('content-security-policy')")==policy
     assert page.evaluate("""async()=>{const r=await caches.match('./');
         if(!r)return null;
         const digest=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
@@ -104,7 +110,7 @@ def install(browser,files,suffix='',count=1):
     ctx.add_cookies([{'url':base,'name':'fixture','value':'test'}])
     page=ctx.new_page()
     page.goto(base+suffix)
-    page.wait_for_function('navigator.serviceWorker.controller!==null',timeout=12000)
+    wait_until(page,'navigator.serviceWorker.controller!==null',timeout=12000)
     cached(page,files)
     pages=[row for row in server.log if row[0]=='index.html']
     print(browser.browser_type.name,'old' if files is old else 'new',suffix or '/', 'html', [row[1] for row in pages], 'total',sum(row[1] for row in server.log))
@@ -124,7 +130,7 @@ def upgrade(page):
       navigator.serviceWorker.addEventListener('controllerchange',()=>window.changed=true,{once:true});
       await reg.update();
     }""")
-    page.wait_for_function("window.changed && navigator.serviceWorker.controller.state==='activated'",timeout=12000)
+    wait_until(page,"window.changed && navigator.serviceWorker.controller.state==='activated'",timeout=12000)
     cached(page,new)
     pages=[row for row in server.log if row[0]=='index.html']
     assert len(pages)==1 and not pages[0][2],pages
@@ -134,7 +140,7 @@ def upgrade(page):
     # already-decoded body again. Check the real document and the cached bytes.
     assert response.from_service_worker and response.status==200
     page.wait_for_selector('.app-status',state='visible')
-    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.99.7'
+    assert page.locator('meta[name=ipem-version]').get_attribute('content')=='1.99.8'
     page.locator('#langBtn').click()
     assert page.locator('html').get_attribute('lang')=='en'
     cached(page,new)
@@ -159,7 +165,7 @@ def reject_mixed_release(browser,asset=False):
       });
       await reg.update();
     }''')
-    page.wait_for_function('window.rejected',timeout=10000)
+    wait_until(page,'window.rejected',timeout=10000)
     cached(page,new)
     print('PASS mismatched', 'CSS' if asset else 'HTML', 'rejected, working cache preserved')
     page.context.close()

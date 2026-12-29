@@ -12,13 +12,20 @@ let stage = 'manifest';
 
 async function run() {
   const start = performance.now();
+  const checked=new Set();
   for (const line of read('SHA256SUMS').toString().trim().split('\n')) {
     const [digest, filename] = line.split('  ');
-    assert.match(filename, /^(media\/)?[\w.-]+$/);
+    assert.match(filename, /^(?:media\/)?[\w-][\w.-]*$/);
+    assert.ok(!checked.has(filename));
     assert.ok(createHash('sha256').update(read(filename)).digest('hex') === digest);
+    checked.add(filename);
   }
+  for(const file of ['public.json','restore-public.sql','site.zip','source.zip','snapshot.txt','README.ru.txt'])
+    assert.ok(checked.has(file));
   const bytes = read('public.json');
   const data = JSON.parse(bytes);
+  assert.equal(data.format,1);
+  for(const file of data.media)assert.ok(checked.has('media/'+file));
   const template = readFileSync(join(__dirname, '../scripts/restore-public.sql'), 'utf8');
   const sql = template.replace('__SNAPSHOT_HEX__', bytes.toString('hex'));
   assert.ok(sql === read('restore-public.sql').toString());

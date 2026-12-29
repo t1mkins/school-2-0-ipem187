@@ -114,10 +114,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site_zip", type=Path)
     parser.add_argument("new_folder", type=Path)
+    parser.add_argument("--key-file", type=Path,
+                        help="New file on separate storage, outside Git and the archive folder")
     args = parser.parse_args()
     dest = args.new_folder.resolve()
     if dest.is_relative_to(ROOT) or dest.exists():
         parser.error("Use a new folder outside the repository")
+    key_path = dest / "IPEM187-Recovery-Key.txt"
+    if args.key_file:
+        key_path = args.key_file.resolve()
+        if (key_path.is_relative_to(ROOT) or key_path.is_relative_to(dest)
+                or not key_path.parent.is_dir() or key_path.exists() or args.key_file.is_symlink()):
+            parser.error("Choose a new key file in an existing folder outside Git and the snapshot")
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
         parser.error("Commit source changes first")
     with tempfile.TemporaryDirectory(dir=dest.parent) as scratch:
@@ -136,9 +144,13 @@ def main():
                 raise ValueError("Verification failed")
         subprocess.run(["node", "tests/recovery.cjs", check / folder.name], cwd=ROOT, check=True)
         dest.mkdir(mode=0o700)
-        (dest / "IPEM187-Recovery-Key.txt").write_text(key + "\n")
+        with key_path.open("x", encoding="ascii") as handle:
+            handle.write(key + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
         archive.rename(dest / archive.name)
-        print("Archive verified. Move the key to separate storage.")
+        print("Archive verified. Key saved separately." if args.key_file else
+              "Archive verified. Move the key to separate storage.")
 
 
 if __name__ == "__main__":

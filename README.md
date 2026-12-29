@@ -4,6 +4,12 @@
 
 [План до версии 2.0 и журнал изменений на русском](PROJECT.ru.txt) · [Проверка прав доступа 1.99](docs/access-1.99.ru.txt) · [Восстановление публичной части 1.99.2](docs/recovery.ru.txt)
 
+## 1.99.8 · Seguridad antes del lanzamiento
+
+La PWA incluye una política de seguridad de contenido (CSP) y encabezados para Vercel. El portal se abre en su propia pestaña. Subí el paquete completo con su `vercel.json` cuando se autorice la publicación. Desde 1.99.7 no hace falta cambiar la base. Las pruebas se hicieron localmente.
+
+[Проверки и ограничения](docs/security-1.99.8.ru.txt) · [Обновление](portal/UPDATE.ru.md) · [Проверка копий](docs/recovery.ru.txt)
+
 ## 1.99.7 · Cursos por turno y estado del sitio
 
 En **Cuenta → Configuración → Cursos y divisiones**, elegí **Mañana** o **Tarde** arriba. Marcá **Solo A** o **A y B** para cada año. Podés revisar los dos turnos antes de guardar. Si ocultás una división, se conservan sus clases y exámenes. La hora de Educación Física y de Contraturno se mantiene.
